@@ -1,3 +1,5 @@
+import {startLudo,tickLudo,leftLudo,ludoAction} from './ludo.mjs'
+import {circuits} from './motor.mjs'
 import {tracks,verifyRun,raceDuration} from './race.mjs'
 import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
@@ -40,6 +42,8 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
    return {...base,prompt:q.q,options:order.map(k=>q.o[k]),answer:order.indexOf(q.c),emoji:q.e||'🧠',img:qi%3===1?'arcade/reference/'+category+'.svg':null,explanation:q.explanation||`La respuesta del banco es «${q.o[q.c]}». Puedes repasarla al terminar.`};
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
+  if(kind==='ludo')return {...base,prompt:'Ludo'};
+  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Recarga el nitro en las placas verdes y actívalo en las rectas.'};
   if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
@@ -76,6 +80,7 @@ export function createMatch({code,seed=1,settings={}}={}){
 export function addPlayer(room,{id,name,avatar,look},now=Date.now()){
  name=String(name||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,20);
  if(!name)throw new Error('Escribe tu nombre para entrar.');
+ if(room.settings.mode==='ludo'&&room.players.length>=4)throw Error('La mesa de Ludo ya tiene 4 jugadores.');
  if(room.players.length>=MAX_PLAYERS)throw new Error('La sala ya tiene 30 jugadores.');
  if(room.phase!=='lobby'&&room.phase!=='karaoke')throw new Error('La partida ya empezó. Espera a la siguiente.');
  if(room.locked)throw new Error('El anfitrión cerró el ingreso a la sala.');
@@ -88,7 +93,8 @@ export function begin(room,now=Date.now(),bank=[]){
  if(!['lobby','results'].includes(room.phase))throw new Error('Ya hay una partida en curso.');
  if(room.settings.mode==='karaoke'){room.phase='karaoke';return;}
  if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3)throw new Error('Impostor necesita al menos 3 personas.');
- room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank});
+ if(room.settings.mode==='ludo'&&(room.players.length>4||room.players.filter(p=>p.connected).length<2))throw Error('Ludo necesita de 2 a 4 personas.');
+ room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='ludo'?1:room.settings.mode==='motor'?circuits.length:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank});
  room.players.forEach(p=>{p.score=0;p.correct=0;p.streak=0;p.bestStreak=0;});
  room.history=[];room.index=-1;nextRound(room,now);
 }
@@ -96,14 +102,15 @@ export function nextRound(room,now=Date.now()){
  if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3){room.phase='results';room.deadline=0;return;}
  room.index++;room.answers={};
  if(room.index>=room.rounds.length){room.phase='results';room.deadline=0;return;}
+ if(room.settings.mode==='ludo'){startLudo(room,now);return;}
  if(room.settings.mode==='bingo'){startBingo(room,now,seeded(room.seed));return;}
  if(room.settings.mode==='bachillerato'){room.bach=null;room.phase='bach-ready';room.startedAt=room.deadline=0;return;}
  if(room.settings.mode==='impostor'){startImpostor(room,now,seeded(room.seed+room.index*17));return;}
- room.phase='countdown';room.startedAt=now+(room.code==='SOLO'?(room.index===0||room.settings.mode==='race'?1800:0):3000);
+ room.phase='countdown';room.startedAt=now+(room.code==='SOLO'?(room.index===0||['race','motor'].includes(room.settings.mode)?1800:0):3000);
  if(room.startedAt===now)room.phase='playing';
  const q=room.rounds[room.index];
  if(q.kind==='golf')room.golf=Object.fromEntries(room.players.map(p=>[p.id,{x:q.course.start[0],y:q.course.start[1],strokes:0,sunk:false,readyAt:0,path:[],at:0}]));
- room.deadline=room.startedAt+(q.kind==='race'?raceDuration:q.kind==='golf'?90000:(q.studyMs||0)+(q.waitMs||0)+room.settings.time*1000);
+ room.deadline=room.startedAt+(['race','motor'].includes(q.kind)?raceDuration:q.kind==='golf'?90000:(q.studyMs||0)+(q.waitMs||0)+room.settings.time*1000);
 }
 export function evaluate(q,value){
  if(q.kind==='words')return typeof value==='string'&&normalize(value)===normalize(q.answer);
@@ -119,7 +126,7 @@ export function answer(room,playerId,value,roundId,now=Date.now()){
  if(room.answers[playerId])return room.answers[playerId];
  if(q.studyMs&&now<room.startedAt+q.studyMs)throw new Error('Primero observa las fichas.');
  if((q.options&&(!Number.isInteger(value)||value<0||value>=q.options.length))||(q.kind==='words'&&(typeof value!=='string'||value.length>200))||(q.kind==='reaction'&&value!=='go'))throw new Error('Respuesta no válida.');
- if(['race','golf','impostor'].includes(q.kind))throw new Error('Usa los controles de este minijuego.');
+ if(['race','motor','golf','impostor'].includes(q.kind))throw new Error('Usa los controles de este minijuego.');
  const early=q.kind==='reaction'&&now<room.startedAt+q.waitMs;
  const correct=!early&&evaluate(q,value);
  const elapsed=Math.max(0,now-room.startedAt-(q.studyMs||q.waitMs||0));
@@ -137,10 +144,13 @@ export function reveal(room,now=Date.now()){
  room.deadline=room.settings.study?0:now+6500;
 }
 export function tick(room,now=Date.now()){
+ if(room.phase==='ludo'){tickLudo(room,now);return;}
  if(room.phase.startsWith('bach-')){tickBach(room,now,(...a)=>scoreBach(room,...a));return;}
  if(room.phase.startsWith('spy-')){tickSpy(room,now,(...a)=>finishSpy(room,...a));return;}
  if(room.phase==='playing'&&room.settings.mode==='golf')settleGolf(room,now,award,reveal);
- if(room.phase==='playing'&&room.players.some(p=>p.connected)&&room.players.filter(p=>p.connected).every(p=>room.answers[p.id]))reveal(room,now);
+ // A driver can still be sending telemetry when the presence check is delayed.
+ const racing=['motor','race'].includes(room.settings.mode)
+ if(room.phase==='playing'&&room.players.some(p=>p.connected)&&room.players.every(p=>room.answers[p.id]||(!racing&&!p.connected)))reveal(room,now);
  if(room.phase==='countdown'&&now>=room.startedAt)room.phase='playing';
  if(room.phase==='playing'&&now>=room.deadline)reveal(room,now);
  if(room.phase==='reveal'&&room.deadline&&now>=room.deadline)nextRound(room,now);
@@ -152,10 +162,10 @@ export function snapshot(room,playerId,now=Date.now()){
   question={...safe,study:study&& (now<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
   if(room.phase==='reveal')Object.assign(question,{answer,explanation,study});
  }
- return {code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
+ return {code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
 }
 export function validSettings(input={}){
- const s={};if(MODES.some(m=>m.id===input.mode&&m.id!=='cruci'))s.mode=input.mode;
+ const s={};if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&m.id!=='cruci'))s.mode=input.mode;
  if([6,8,10,15,20,30].includes(+input.count))s.count=+input.count;
  if([15,25,40,60].includes(+input.time))s.time=+input.time;
  if(['easy','normal','hard'].includes(input.difficulty))s.difficulty=input.difficulty;
@@ -167,6 +177,7 @@ export function validSettings(input={}){
 function award(room,p,result){const priorStreak=p.streak,priorBestStreak=p.bestStreak;p.streak=result.correct?p.streak+1:0;p.bestStreak=Math.max(p.bestStreak,p.streak);if(result.correct)p.correct++;p.score+=result.points;room.answers[p.id]={...result,playerId:p.id,priorStreak,priorBestStreak};return room.answers[p.id];}
 function finishSpy(room,winner,now,reason){const s=room.impostor;s.outcome={winner,reason};for(const p of room.players){const spy=s.impostors.includes(p.id),won=spy?winner==='impostors':winner==='detectives',voteRight=!spy&&s.impostors.includes(s.votes[p.id]),bonus=voteRight&&winner!=='cancelled'?200:0;award(room,p,{value:s.votes[p.id]||'Sin voto',correct:won,points:(won?800:0)+bonus,basePoints:won?800:0,speedBonus:0,streakBonus:bonus,elapsed:now-room.startedAt});}room.phase='reveal';room.history.push({id:room.rounds[room.index].id,prompt:room.rounds[room.index].prompt,kind:'impostor',answer:s.word,explanation:reason,answers:structuredClone(room.answers)});room.deadline=room.settings.study?0:now+12000;}
 export function gameAction(room,p,a,now=Date.now()){
+ if(a.type==='ludo')return ludoAction(room,p,a,now);
  if(a.type==='bingo')return bingoAction(room,p,a,now,n=>finishBingo(room,n));
  if(a.type==='bach'&&a.kind==='draw'){
    if(room.phase!=='bach-ready'||room.settings.mode!=='bachillerato'||p.id!==room.hostId||a.roundId!==room.rounds[room.index].id)throw Error('Solo el anfitrión puede sortear la letra al inicio de la ronda.')
@@ -179,9 +190,9 @@ export function gameAction(room,p,a,now=Date.now()){
    if(!run.finish)throw Error('Aún no cruzas la meta.')
    if(room.answers[p.id])return
    const elapsed=Math.round(run.finish*1000/30)
-   const points=Math.max(100,1800-Math.round(elapsed/40))
+   const points=room.settings.mode==='motor'?Math.max(100,3200-Math.round(elapsed/20)):Math.max(100,1800-Math.round(elapsed/40))
    award(room,p,{value:(elapsed/1000).toFixed(2)+' s',elapsed,points,basePoints:points,speedBonus:0,streakBonus:0,correct:true})
-   if(room.players.filter(x=>x.connected).every(x=>room.answers[x.id]))reveal(room,now)
+   if(room.players.every(x=>room.answers[x.id]))reveal(room,now)
    return
  }
  if(a.type==='golf')return golfShot(room,p.id,a,now,award,reveal);
@@ -193,4 +204,4 @@ export function gameAction(room,p,a,now=Date.now()){
 function finishBingo(room,now){room.phase='results';room.deadline=0;room.history=[{id:room.rounds[0].id,prompt:'Bingo del club',kind:'bingo',answer:'Ganador: '+room.players.find(p=>p.id===room.bingo.winner)?.name,explanation:'300 puntos para la primera línea; 1000 para el primer cartón completo. Los números marcados se verifican contra las bolitas sorteadas.',answers:Object.fromEntries(room.players.map(p=>[p.id,{playerId:p.id,points:p.score,correct:p.id===room.bingo.winner}]))}];}
 function scoreBach(room,now){if(room.phase!=='bach-review')return;const rows=calculateBach(room);room.bach.scoreRows=rows;for(const row of rows){const p=room.players.find(p=>p.id===row.id);award(room,p,{value:row.cells.map(c=>c.value).join(' · '),correct:row.total>0,points:row.total,basePoints:row.cells.reduce((n,c)=>n+c.base,0),speedBonus:0,streakBonus:row.cells.reduce((n,c)=>n+c.bonus,0),elapsed:now-room.startedAt});}room.phase='bach-score';room.deadline=0;room.history.push({id:room.rounds[room.index].id,prompt:'Bachillerato · letra '+room.bach.letter,kind:'bachillerato',answer:'100 por respuesta válida; 50 repetida; bono único de 10 si alguien no respondió.',explanation:'Puntaje de esta ronda: revisado por el grupo. Las casillas vacías, «No sé», con otra inicial o rechazadas por mayoría suman 0.',answers:structuredClone(room.answers)});}
 
-export function playerLeft(room,now=Date.now()){if(!room.phase.startsWith('spy-'))return;finishSpy(room,'cancelled',now,'Una persona salió. Esta ronda se anula sin sumar puntos; los puntos anteriores se conservan.');if(room.players.length<3)room.phase='results';}
+export function playerLeft(room,now=Date.now()){if(room.phase==='ludo')return leftLudo(room,now);if(!room.phase.startsWith('spy-'))return;finishSpy(room,'cancelled',now,'Una persona salió. Esta ronda se anula sin sumar puntos; los puntos anteriores se conservan.');if(room.players.length<3)room.phase='results';}

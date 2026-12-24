@@ -1,8 +1,16 @@
 # GameQuiz · Copa Relámpago
 
-GameQuiz 6.0 reúne 17 juegos, una copa diaria y los clásicos.
+GameQuiz 7.0 reúne 19 juegos, una copa diaria y los clásicos.
 
-## Novedades de GameQuiz 6.0
+## Novedades de GameQuiz 7.0
+
+- **Costa Nitro 3D** es una copa de tres carreras. En Costa Esmeralda, Cañón del Sol y Bahía Neón el auto acelera solo. Mantén pulsada una flecha o usa A y D para doblar. Las placas verdes recargan el nitro. Pulsa Nitro o la barra espaciadora cuando la carga esté completa. Los golpes contra las barreras te quitan velocidad. En solitario hay tres rivales automáticos y en sala pueden correr hasta 30 personas.
+- En **Costa Nitro** y **Salto Turbo** puedes competir contra tu mejor recorrido individual. El rival violeta y la marca de la barra de progreso reproducen tus controles guardados en este navegador. Al final de la pista verás tu mejor tiempo. Cada persona tiene 75 segundos para terminar.
+- **Ludo** admite de dos a cuatro participantes. Elige rivales automáticos, comparte un teléfono o crea una sala para jugar desde distintos dispositivos. En Exprés partes con una ficha fuera y gana quien lleve una de sus dos fichas al centro. En Clásico debes llevar las cuatro. Sales con un seis y necesitas el número exacto para entrar. Capturar o sacar seis te da otra tirada. Las estrellas protegen a todos. En línea la mesa tira o mueve automáticamente si pasan 25 segundos sin actuar.
+- **Compartir** abre el juego desde un enlace. El botón **Desafiar a un amigo** al terminar una prueba compatible incluye la marca y los ajustes. En los minijuegos individuales de preguntas y agilidad también reproduce la misma serie. Son retos amistosos y el puntaje del enlace se puede editar. Para competir en directo usa el enlace de la sala.
+- **Revancha** reinicia la partida local o reabre la sala del grupo. En **Juegos**, el botón **Al azar** elige un juego individual distinto al anterior.
+
+## Cambios de la versión 6.0
 
 - **Salto Turbo 3D** recorre Puerto Brisa, Islas de menta, Fábrica de dulces, Molinos del sol y Cumbre neón. En solitario corres frente a tres robots. En grupo juegan hasta 30 personas. El robot avanza solo. Usa los controles laterales o A y D para esquivar, y Saltar o la barra espaciadora para superar barras y huecos. Las placas verdes aceleran. Tras una caída vuelves al último punto de control. Tienes 75 segundos por pista. El servidor reproduce los controles y puntúa el tiempo al cruzar la meta.
 - **Minigolf 3D** tiene ocho hoyos. Toca el césped para apuntar, ajusta la potencia y pulsa Golpear. Usa Ver campo para planificar los rebotes y Acercar para volver detrás de la pelota.

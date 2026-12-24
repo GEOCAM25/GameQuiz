@@ -1,3 +1,4 @@
+import {driver,drive,circuits} from './motor.mjs'
 // El cliente y la sala reproducen los mismos controles a 30 pasos por segundo.
 // Distancias en metros. Los intervalos sin plataforma no admiten aterrizaje.
 export const tracks=[
@@ -62,8 +63,9 @@ export function step(p,track,key){
 }
 export function verifyRun(room,player,data,now){
  const q=room.rounds[room.index],keys=data.keys
- if(q?.kind!=='race'||room.phase!=='playing'||q.id!==data.roundId||now>=room.deadline)throw Error('La pista está cerrada.')
+ if(!['motor','race'].includes(q?.kind)||room.phase!=='playing'||q.id!==data.roundId||now>=room.deadline)throw Error('La pista está cerrada.')
  if(typeof keys!=='string'||keys.length>raceDuration*hz/1000||!/^[0-5]+$/.test(keys)||keys.length>Math.floor((now-room.startedAt)*hz/1000)+4)throw Error('Espera la sincronización de la pista.')
+ if(q.kind==='motor'){const car=driver();for(const key of keys)drive(car,circuits[q.track],+key);return car}
  const p=runner()
  for(const key of keys)step(p,tracks[q.track],+key)
  return p

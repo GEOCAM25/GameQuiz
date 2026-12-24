@@ -7,7 +7,7 @@ export function header(room) {
   const player=room.players.find(x=>x.id===room.me)
   const title=room.settings.practice?'Repaso':room.settings.day?'Copa Relámpago':local(room)?'Individual':'Sala '+room.code
   const count=room.index+1
-  const pause=local(room)&&['countdown','playing'].includes(room.phase)&&!['race','golf'].includes(room.settings.mode)
+  const pause=local(room)&&['countdown','playing'].includes(room.phase)&&!['motor','race','golf'].includes(room.settings.mode)
   return `<div class="round-head">
     <button class="round-exit" data-action="leave" aria-label="Salir de la partida">×</button>
     <b>${esc(title)}</b>
