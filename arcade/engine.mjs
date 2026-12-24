@@ -1,5 +1,5 @@
 import {startLudo,tickLudo,leftLudo,ludoAction} from './ludo.mjs'
-import {circuits} from './motor.mjs'
+import {circuits,model} from './motor.mjs'
 import {tracks,verifyRun,raceDuration} from './race.mjs'
 import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
@@ -43,7 +43,7 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
   if(kind==='ludo')return {...base,prompt:'Ludo'};
-  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Recarga el nitro en las placas verdes y actívalo en las rectas.'};
+  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Gira hacia el interior de la curva para derrapar y recargar. Salta con las rampas moradas y reserva el nitro para las rectas.'};
   if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
@@ -77,7 +77,7 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
 export function createMatch({code,seed=1,settings={}}={}){
  return {code,seed,settings:{mode:'party',count:8,time:25,difficulty:'normal',category:'learn',study:true,...settings},phase:'lobby',players:[],hostId:null,rounds:[],index:-1,startedAt:0,deadline:0,answers:{},history:[],messages:[],version:0,createdAt:Date.now(),updatedAt:Date.now(),locked:false,karaoke:{queue:[],now:null,playing:false,revision:0}};
 }
-export function addPlayer(room,{id,name,avatar,look},now=Date.now()){
+export function addPlayer(room,{id,name,avatar,look,vehicle},now=Date.now()){
  name=String(name||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,20);
  if(!name)throw new Error('Escribe tu nombre para entrar.');
  if(room.settings.mode==='ludo'&&room.players.length>=4)throw Error('La mesa de Ludo ya tiene 4 jugadores.');
@@ -86,7 +86,7 @@ export function addPlayer(room,{id,name,avatar,look},now=Date.now()){
  if(room.locked)throw new Error('El anfitrión cerró el ingreso a la sala.');
  if(room.players.some(p=>normalize(p.name)===normalize(name)))throw new Error('Ese nombre ya está en uso.');
  const chosen=reserveLook(room.players,look),a=characterFor(chosen).emoji;
- const p={id,name,avatar:a,look:chosen,emote:null,chatMuted:false,score:0,correct:0,streak:0,bestStreak:0,ready:false,connected:true,lastSeen:now,joinedAt:now};
+ const p={id,name,avatar:a,look:chosen,vehicle:model(vehicle).id,emote:null,chatMuted:false,score:0,correct:0,streak:0,bestStreak:0,ready:false,connected:true,lastSeen:now,joinedAt:now};
  room.players.push(p);if(!room.hostId)room.hostId=id;return p;
 }
 export function begin(room,now=Date.now(),bank=[]){

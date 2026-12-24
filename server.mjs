@@ -21,7 +21,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
  function getSession(req){const token=(req.headers.authorization||'').replace(/^Bearer /,'');const s=sessions.get(token);if(!s)throw new Error('La sesión terminó. Vuelve a entrar con el código.');const room=rooms.get(s.code);const p=room?.players.find(p=>p.id===s.playerId);if(!p)throw new Error('La sala ya no está disponible.');p.lastSeen=clock();if(!p.connected){p.connected=true;send(room);}return {...s,token,room,p};}
  function send(room){room.version++;room.updatedAt=clock();for(const s of sessions.values())if(s.code===room.code&&s.stream&&!s.stream.destroyed){if(s.stream.writableLength>262144){s.stream.destroy();continue;}s.stream.write(`event: state\ndata: ${JSON.stringify(snapshot(room,s.playerId,clock()))}\n\n`);}}
  async function bank(category){if(['learn','english'].includes(category))return [];if(!/^[a-z]{2,20}$/.test(category))throw new Error('Categoría inválida.');if(!banks.has(category)){try{banks.set(category,JSON.parse(await readFile(path.join(ROOT,'data',category+'.json'),'utf8')).questions||[]);}catch{throw new Error('No se pudo cargar esa categoría.');}}return banks.get(category);}
- function join(room,data){const token=id(),playerId=id();addPlayer(room,{id:playerId,name:data.name,avatar:data.avatar,look:data.look},clock());sessions.set(token,{code:room.code,playerId,stream:null});send(room);return {token,state:snapshot(room,playerId,clock())};}
+ function join(room,data){const token=id(),playerId=id();addPlayer(room,{id:playerId,name:data.name,avatar:data.avatar,look:data.look,vehicle:data.vehicle},clock());sessions.set(token,{code:room.code,playerId,stream:null});send(room);return {token,state:snapshot(room,playerId,clock())};}
  function remove(room,playerId){room.players=room.players.filter(p=>p.id!==playerId);for(const [token,s]of sessions)if(s.code===room.code&&s.playerId===playerId){s.stream?.end('event: ended\ndata: {}\n\n');sessions.delete(token);}if(room.hostId===playerId)room.hostId=room.players.find(p=>p.connected)?.id||room.players[0]?.id||null;if(!room.players.length){rooms.delete(room.code);return;}playerLeft(room,clock());send(room);}
  const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
@@ -30,7 +30,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    if(route.startsWith('/api/')){
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'7.0.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'8.0.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){

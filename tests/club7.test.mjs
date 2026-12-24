@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createMatch,addPlayer,begin,gameAction,tick,snapshot,playerLeft,makeRounds,seeded} from '../arcade/engine.mjs'
 import {moves,goal} from '../arcade/ludo.mjs'
-import {driver,drive,circuits,autoDrive} from '../arcade/motor.mjs'
+import {driver,drive,circuits,autoDrive,vehicles} from '../arcade/motor.mjs'
 import {verifyRun} from '../arcade/race.mjs'
 import {challengeURL,parseChallenge,scoreStats} from '../arcade/challenge.mjs'
 function room(mode='ludo',n=2,variant='quick'){
@@ -61,7 +61,7 @@ test('Ludo · simulación completa con cuatro participantes, ambos formatos',t=>
 test('Costa Nitro valida entradas, turbo, barreras y los tiempos de los tres trazados',()=>{
  const p=driver()
  drive(p,circuits[0],4);assert.ok(p.boost>0&&p.charge<1)
- p.z=105.9;p.x=4;drive(p,circuits[0],1);assert.ok(p.hit)
+ p.z=55.9;p.x=4;drive(p,circuits[0],1);assert.ok(p.hit)
  for(const [index,c] of circuits.entries()){
    const r=room('motor',1);r.index=index;tick(r,3100)
    const player=r.players[0],roundId=r.rounds[index].id
@@ -87,4 +87,59 @@ test('Los enlaces de desafío reproducen una serie individual y omiten la sala',
  assert.deepEqual(makeRounds({...config,seed:config.challengeSeed}),r.rounds)
  assert.equal(parseChallenge('https://example.org/?juego=otro'),null)
  assert.equal(parseChallenge('https://example.org/?juego=ludo&marca=90').config.target,undefined)
+})
+test('Ludo automático · una jugada, elección con seis, captura y turno sin salida',t=>{
+ const single=room(),choice=room(),capture=room(),start=room('ludo',2,'classic'),blocked=room(),win=room()
+ let n=4
+ t.mock.method(Math,'random',()=> (n-.5)/6)
+ const roll=r=>gameAction(r,r.players[r.ludo.turn],{type:'ludo',kind:'roll',seq:r.ludo.seq,roundId:r.rounds[0].id},300)
+ roll(single)
+ assert.deepEqual(single.ludo.seats[0].pieces,[4,-1])
+ assert.equal(single.ludo.die,0)
+ assert.equal(single.ludo.turn,1)
+ capture.ludo.seats[1].pieces[0]=30
+ roll(capture)
+ assert.equal(capture.ludo.seats[1].pieces[0],-1)
+ assert.equal(capture.ludo.turn,0)
+ blocked.ludo.seats[0].pieces[0]=goal-2
+ roll(blocked)
+ assert.equal(blocked.ludo.turn,1)
+ assert.equal(blocked.ludo.seats[0].pieces[0],goal-2)
+ win.ludo.seats[0].pieces[0]=goal-4
+ roll(win)
+ assert.equal(win.phase,'results')
+ n=6
+ roll(choice)
+ assert.deepEqual(moves(choice.ludo),[0,1])
+ act(choice,1)
+ assert.deepEqual(choice.ludo.seats[0].pieces,[0,0])
+ roll(start)
+ assert.deepEqual(start.ludo.seats[0].pieces,[0,-1,-1,-1])
+ assert.equal(start.ludo.turn,0)
+})
+test('Costa Nitro · doce combinaciones de circuito y vehículo, saltos y repetición del servidor',()=>{
+ assert.deepEqual(circuits.map(c=>c.spans.filter(s=>s.dir).length),[12,15,19])
+ assert.equal(vehicles.length,4)
+ for(const [index,c] of circuits.entries()){
+   assert.ok(c.spans.some(s=>!s.dir&&s.end-s.at>=100))
+   const ramp=c.items.find(a=>a.type==='ramp')
+   for(const {id} of vehicles){
+     const p=driver(0,id)
+     p.z=ramp.z-.1;p.x=ramp.x
+     drive(p,c,1)
+     assert.equal(p.jumps,1)
+     while(p.air)drive(p,c,1)
+     assert.equal(p.miss,0)
+     const r=room('motor',1),player=r.players[0],car=driver(0,id)
+     player.vehicle=id;r.index=index;tick(r,3100)
+     let keys=''
+     while(!car.finish&&car.f<2250){
+       const k=autoDrive(car,c,0);keys+=k;drive(car,c,k)
+     }
+     assert.ok(car.finish)
+     const now=r.startedAt+Math.ceil(car.finish*1000/30)
+     const replay=verifyRun(r,player,{roundId:r.rounds[index].id,keys},now)
+     assert.equal(replay.finish,car.finish)
+   }
+ }
 })

@@ -1,3 +1,4 @@
+import {vehicles} from '../arcade/motor.mjs'
 import {begin,nextRound,answer,validSettings,gameAction} from '../arcade/engine.mjs';
 // Both transports run the same commands. Only the server can reveal answers or award points.
 export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,bank}){
@@ -29,6 +30,10 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
       if(room.hostId!==p.id)throw new Error('Cambió el anfitrión. Vuelve a intentarlo.');
       if(room.phase==='lobby'&&room.players.some(x=>x.id!==p.id&&x.connected&&!x.ready))throw new Error('Espera a que todos marquen «Estoy listo».');
       begin(room,clock(),qs);room.rounds.forEach(q=>q.id=id());
+     }
+     else if(a.type==='vehicle'){
+       if(room.phase!=='lobby'||room.settings.mode!=='motor'||!vehicles.some(v=>v.id===a.vehicle))throw Error('Selecciona un vehículo en la sala antes de salir.')
+       p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
      else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(room,p,a,clock());

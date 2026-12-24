@@ -2,7 +2,7 @@ import {esc,toast,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
 import {tracks,runner,hz,step,pilot} from './race.mjs'
 import {course} from './course.mjs'
-import {circuits,driver,drive,autoDrive} from './motor.mjs'
+import {circuits,driver,drive,autoDrive,model,vehicles} from './motor.mjs'
 import {coast} from './coast.mjs'
 import {green} from './green.mjs'
 
@@ -11,15 +11,17 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  const q=s.question,motor=q.kind==='motor',golf=q.kind==='golf',solo=s.code==='SOLO',level=motor?circuits[q.track]:golf?q.course:tracks[q.track],$=sel=>root.querySelector(sel)
  const controller=new AbortController()
  const on=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal})
- const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,look:{color:['#bcff23','#ff9137','#ff54aa'][i]}})):[]
+ const vehicle=model(s.players.find(p=>p.id===s.me)?.vehicle)
+ const rivals=vehicles.filter(v=>v!==vehicle).sort((a,b)=>b.top-a.top)
+ const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,vehicle:rivals[i].id,look:{color:motor?rivals[i].color:['#bcff23','#ff9137','#ff54aa'][i]}})):[]
  const people=[...s.players,...bots],others=new Map(),live=new Map()
- const init=motor?driver:runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
+ const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
  const run=init()
- const recordKey='gq7-best-'+q.kind+'-'+q.track
+ const recordKey=motor?'gq8-best-'+vehicle.id+'-'+q.track:'gq7-best-'+q.kind+'-'+q.track
  const saved=solo&&!golf?storage.get(recordKey,null):null
  const ghost=typeof saved==='string'&&/^[0-5]{1,2250}$/.test(saved)?init():null
- if(ghost)people.push({id:'record',look:{color:'#913dff'}})
- const delay=i=>motor?[5,28,64][i]:4+i*6
+ if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{color:'#913dff'}})
+ const delay=i=>motor?[7,32,49][i]:4+i*6
  let keys='',direction=0,jump=0,lastPost=-1e5,posting=false,lastTry=0,noticeUntil=0
  let angle=0,power=.5,ready=false
  if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
@@ -28,10 +30,11 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
-    <div><small>${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:''}</small><b>${esc(level.name)}</b></div>
+    <div><small>${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:motor?' · '+vehicle.name:''}</small><b>${esc(level.name)}</b></div>
     <strong id="seconds"></strong>
    </div>
    <div class="sport-hud"><b id="sport-label"></b>${golf?'<button id="zoom">Ver campo</button>':'<b id="place"></b>'}</div>
+   ${motor?'<div class="road-info"><span id="road8"></span><span id="combo8"></span></div>':''}
    <div class="sport-tip" role="status"></div>
    ${golf?`<div class="swing">
       <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
@@ -60,6 +63,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    panel.innerHTML=`<div><small>${esc(level.name)}</small><h2>${end?status:golf?'Hoyo terminado':'¡Meta!'}</h2>
     <b>${end?(mine?.correct?esc(golf?self:mine.value)+' · ':'')+'+'+(mine?.points||0)+' puntos':self}</b>
     ${solo&&!golf&&run.finish?`<p class="record7">${record&&ghost?'¡Nuevo récord! · ':''}Mejor tiempo · ${((record?run.finish:saved.length)/hz).toFixed(2)} s</p>`:''}
+    ${motor?`<p class="stats8">${run.jumps} saltos · ${run.slides} derrapes · Racha ×${run.best}</p>`:''}
     ${bots.length?`<ol>${places.map(p=>`<li class="${p.name==='Tú'?'self7':''}">${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
     `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${esc(p.avatar)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
     ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}</div>`
@@ -91,7 +95,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  }
  function initRace(){
    game=(motor?coast:course)(cv,level,people,s.me)
-   say(ghost?'El violeta marca tu mejor carrera':motor?'Placas verdes = nitro · Evita el rojo':solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
+   say(ghost?'El violeta marca tu mejor carrera':motor?'Verde recarga · Morado te lanza':solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
    for(const b of root.querySelectorAll('[data-steer]')){
      b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);direction=+b.dataset.steer}
      b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{if(direction===+b.dataset.steer)direction=0}
@@ -126,10 +130,12 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    while(!run.finish&&run.f<goal){
      const k=direction+1+(jump?3:0)
      if(jump)jump=run.y>0?jump-1:0
-     const hits=run.miss,pads=run.pads
+     const hits=run.miss,pads=run.pads,jumps=run.jumps,slides=run.slides
      keys+=k;simulate(run,level,k)
      if(motor){
        if(run.miss!==hits)say('¡Choque! Recupera velocidad',760)
+       else if(run.jumps!==jumps)say('¡En el aire!',740)
+       else if(run.slides!==slides)say('¡Derrape! + Nitro',750)
        else if(run.pads!==pads)say('¡Recarga!',650)
        else if(run.boost===56)say('¡Nitro!',700)
        continue
@@ -152,12 +158,16 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    for(const [id,p] of live){
      const v=others.get(id)
      for(const k of ['x','y','z'])v[k]+=(p[k]-v[k])*.16
-     v.f++;v.finish=p.finish
+     v.f++;v.finish=p.finish;v.boost=p.boost;v.air=p.air;v.dx=p.dx
    }
    others.delete('record')
    const pos=1+[...others.values()].filter(p=>p.z>run.z||p.finish&&p.finish<run.finish).length
    $('#place').textContent=pos+'º de '+(bots.length+s.players.length)
    if(motor){
+     const span=level.spans.find(a=>a.end>run.z+12)||level.spans.at(-1)
+     const ramp=level.items.find(a=>a.type==='ramp'&&a.z>run.z&&a.z-run.z<48)
+     $('#road8').textContent=ramp?'Rampa '+(ramp.x===0?'↑':ramp.x<0?'↖':'↗'):span.dir?(span.dir<0?'↰ Izquierda':'↱ Derecha')+(span.strong?' · cerrada':''):'↑ Recta'
+     $('#combo8').textContent=run.streak>1?'Racha ×'+run.streak:''
      $('#sport-label').textContent=Math.round(run.speed*108)+' km/h · '+Math.ceil(level.length-run.z)+' m'
      $('#jump').textContent=run.boost?'¡Turbo!':run.charge>=100?'Nitro ⚡':Math.floor(run.charge)+'%'
      $('#jump').disabled=run.boost>0||run.charge<100

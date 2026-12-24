@@ -1,8 +1,16 @@
 # GameQuiz · Copa Relámpago
 
-GameQuiz 7.0 reúne 19 juegos, una copa diaria y los clásicos.
+GameQuiz 8.0 reúne 19 juegos, una copa diaria y los clásicos.
 
-## Novedades de GameQuiz 7.0
+## Novedades de GameQuiz 8.0
+
+**Ludo 3D** mueve la ficha automáticamente cuando solo hay una jugada posible. Si todas las opciones parten de la misma casilla, elige la primera ficha equivalente. Un seis permite decidir entre salir de casa y avanzar cuando ambas opciones están disponibles. Puedes cambiar entre perspectiva y vista superior. La máquina evalúa los riesgos de captura.
+
+**Costa Nitro 3D** tiene tres trazados renovados con 12, 15 y 19 curvas, respectivamente. Elige tu vehículo en el garaje o en la sala antes de la salida. Rayo GT acelera rápido, Titán 4×4 pierde menos velocidad en un choque, Fórmula X alcanza la mayor velocidad y Duna RS se agarra mejor a las curvas.
+
+Gira hacia el interior de una curva para derrapar. Usa las rampas moradas para saltar barreras y las placas verdes para recargar. Encadena maniobras sin chocar para aumentar la recarga y activa el nitro en las rectas. Los récords de los nuevos trazados se guardan por vehículo en cada dispositivo.
+
+## Cambios de la versión 7.0
 
 - **Costa Nitro 3D** es una copa de tres carreras. En Costa Esmeralda, Cañón del Sol y Bahía Neón el auto acelera solo. Mantén pulsada una flecha o usa A y D para doblar. Las placas verdes recargan el nitro. Pulsa Nitro o la barra espaciadora cuando la carga esté completa. Los golpes contra las barreras te quitan velocidad. En solitario hay tres rivales automáticos y en sala pueden correr hasta 30 personas.
 - En **Costa Nitro** y **Salto Turbo** puedes competir contra tu mejor recorrido individual. El rival violeta y la marca de la barra de progreso reproducen tus controles guardados en este navegador. Al final de la pista verás tu mejor tiempo. Cada persona tiene 75 segundos para terminar.

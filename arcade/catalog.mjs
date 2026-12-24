@@ -1,7 +1,7 @@
 export const AVATARS = ['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🚀','🌵','🍄','👾'];
 export const MODES = [
- {id:'motor',name:'Costa Nitro 3D',icon:'zap',tag:'3 CARRERAS · HASTA 30',color:'blue',desc:'Aceleras automáticamente. Toma las curvas con las flechas, esquiva barreras y pisa las placas verdes para recargar el nitro. Actívalo con el botón o la barra espaciadora.',skill:'Pilotaje',minutes:'2–4 min',glyph:'⚡'},
- {id:'ludo',name:'Ludo',icon:'grid',tag:'EXPRÉS O CLÁSICO',color:'purple',desc:'¡Corre al centro! Con un 6 sales de casa. Si capturas a un rival, repites. Las estrellas te protegen. En línea juegan de 2 a 4.',skill:'Estrategia',minutes:'3–30 min',glyph:'⚄'},
+ {id:'motor',name:'Costa Nitro 3D',icon:'zap',tag:'3 CARRERAS · HASTA 30',color:'blue',desc:'Elige tu vehículo. Gira con las flechas, salta en las rampas moradas y usa el nitro en las rectas.',skill:'Pilotaje',minutes:'2–4 min',glyph:'⚡'},
+ {id:'ludo',name:'Ludo 3D',icon:'grid',tag:'EXPRÉS O CLÁSICO',color:'purple',desc:'Saca un 6 para salir. Si solo hay una jugada, tu ficha avanza sola. Captura para repetir y usa las estrellas para protegerte.',skill:'Estrategia',minutes:'3–30 min',glyph:'⚄'},
  {id:'cruci',name:'Cruci Quiz Chile',icon:'letters',tag:'20 NIVELES · TU PROGRESO',color:'blue',desc:'Pistas de acá, palabras cruzadas y una clave por descubrir.',skill:'Vocabulario y cultura',minutes:'A tu ritmo',glyph:'▦'},
  {id:'bingo',name:'Bingo del club',icon:'grid',tag:'CARTONES DE 90 NÚMEROS',color:'yellow',desc:'Marca las bolitas, completa una línea y canta bingo.',skill:'Atención y números',minutes:'10–20 min',glyph:'90'},
  {id:'bachillerato',name:'Bachillerato STOP',icon:'letters',tag:'5 RONDAS + REVANCHA',color:'peach',desc:'Una letra, seis categorías y un minuto. ¡Que no te ganen el STOP!',skill:'Vocabulario y rapidez',minutes:'10–15 min',glyph:'STOP'},

@@ -65,13 +65,13 @@ export function verifyRun(room,player,data,now){
  const q=room.rounds[room.index],keys=data.keys
  if(!['motor','race'].includes(q?.kind)||room.phase!=='playing'||q.id!==data.roundId||now>=room.deadline)throw Error('La pista está cerrada.')
  if(typeof keys!=='string'||keys.length>raceDuration*hz/1000||!/^[0-5]+$/.test(keys)||keys.length>Math.floor((now-room.startedAt)*hz/1000)+4)throw Error('Espera la sincronización de la pista.')
- if(q.kind==='motor'){const car=driver();for(const key of keys)drive(car,circuits[q.track],+key);return car}
+ if(q.kind==='motor'){const car=driver(0,player.vehicle);for(const key of keys)drive(car,circuits[q.track],+key);return car}
  const p=runner()
  for(const key of keys)step(p,tracks[q.track],+key)
  return p
 }
 export function racePoint(p,id){
- return {id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),f:p.f,finish:p.finish}
+ return {id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),f:p.f,finish:p.finish,...(p.vehicle?{boost:p.boost,air:p.air,dx:+p.dx.toFixed(2)}:{})}
 }
 
 // Sparring partners respond to the same distance and collision rules as the player.

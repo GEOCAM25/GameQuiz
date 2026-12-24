@@ -9,7 +9,7 @@ export function moves(g){
 function schedule(room,now){
  const g=room.ludo
  g.seq++
- room.deadline=g.seats[g.turn].cpu?now+(g.die?540:820):room.code==='SOLO'?0:now+25000
+ room.deadline=g.seats[g.turn].cpu?now+(g.die?630:1150):room.code==='SOLO'?0:now+25000
 }
 export function startLudo(room,now){
  const quick=room.settings.variant!=='classic'
@@ -45,7 +45,11 @@ function roll(room,now){
  const g=room.ludo
  g.die=1+Math.floor(Math.random()*6);g.rolls++
  const s=g.seats[g.turn]
- if(!moves(g).length){
+ const legal=moves(g)
+ // Pawns on the same square (including home) have the same outcome.
+ if(legal.length&&legal.every(i=>s.pieces[i]===s.pieces[legal[0]])){
+   move(room,legal[0],now)
+ }else if(!legal.length){
    g.note=s.name+' sacó '+g.die+' y no puede mover.'
    advance(room,now)
  }else{
@@ -82,7 +86,16 @@ export function tickLudo(room,now){
  else{
    const rate=i=>{
      const d=s.pieces[i]===-1?0:s.pieces[i]+g.die
-     return d===goal?500:victims(g,d).length*110+(d===0?45:d)+(safeSquares.includes(square(s,d))?15:0)
+     const target=square(s,d)
+     const risk=pos=>pos<0||safeSquares.includes(pos)?0:g.seats.reduce((n,r)=>{
+       if(r.left||r===s)return n
+       return n+r.pieces.filter(v=>{
+         const gap=(pos-square(r,v)+52)%52
+         return v>=0&&gap>0&&gap<=6&&v+gap<=50
+       }).length
+     },0)
+     const escape=risk(square(s,s.pieces[i]))-risk(target)
+     return d===goal?500:victims(g,d).length*110+escape*23+(d===0?g.quick?18:48:d)+(safeSquares.includes(target)?15:0)
    }
    move(room,moves(g).sort((a,b)=>rate(b)-rate(a))[0],now)
  }

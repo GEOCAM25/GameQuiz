@@ -1,0 +1,50 @@
+.ludo8{max-width:560px;padding-top:0}
+.ludo8 .ludo-players{margin:10px 0}
+.table8{background:radial-gradient(ellipse at 56% 115%,#774ae7,transparent 64%),linear-gradient(133deg,#342783,#1b164d);border-radius:26px;box-shadow:inset 0 3px #6657bc,0 5px #1d1559,0 12px 24px #31215e30;padding:9px 3px 4px}
+.table-head{display:flex;justify-content:space-between;align-items:center;padding:0 12px 3px}
+.table-head small{font-size:15px;font-weight:bold;color:#ffdb4e;letter-spacing:.1px}
+.table-head small span{color:white}
+.table-head button{font-weight:bold;background:#ffffff1d;color:white;border:1px solid #ffffff50;padding:6px 12px;border-radius:50px;font-size:13px;cursor:pointer}
+.board8{position:relative;aspect-ratio:1.1;width:min(100%,max(275px,calc((100dvh - 345px)*1.1)));margin:auto;filter:drop-shadow(0 5px 6px #0e063999)}
+.board8.overhead{aspect-ratio:1;width:min(100%,max(275px,100dvh - 345px))}
+.board8 canvas{display:block;width:100%;height:100%}
+.pick8{position:absolute;translate:-50% -50%;background:#fff;border:2px solid #ffd646;color:#282050;width:clamp(20px,5vw,28px);aspect-ratio:1;border-radius:50%;padding:0;box-shadow:0 0 0 3px #4623b0;font-weight:bold;line-height:1}
+.pick8:after{content:"";position:absolute;inset:-5px;border-radius:100%}
+.ludo8 .ludo-turn{border:1px solid #e6e2fc;margin-top:14px}
+.ludo8 .dice-line{margin:11px 0;gap:5px}
+.ludo8 .move7{line-height:1.2}
+.move7 small{display:block;color:#ffda4d;font-size:13px}
+.ludo8 .roll7{background:linear-gradient(115deg,#5431da,#8352ff)}
+.ludo8 .roll7:disabled{opacity:.82}
+.dice8{width:54px;height:50px;flex:none;display:grid;place-items:center;margin:0 7px 1px 0;perspective:330px;filter:drop-shadow(1px 4px 2px #39307845)}
+.dice8>div{position:relative;transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(-19deg);width:42px;height:42px}
+.dice8 span{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);position:absolute;inset:0;border-radius:8px;background:#ffc047;border:1px solid #fff1bd;gap:2px;padding:5px;backface-visibility:hidden}
+.dice8 span:first-child{background:linear-gradient(140deg,#fffcec,#ffdf81)}
+.dice8 span:nth-child(3){background:#fff5c6}
+.dice8 i{border-radius:50%;background:#2f2259;box-shadow:inset 1px 1px 1px #100635}
+.roll8{animation:dice8 .36s cubic-bezier(.2,.6,.2,1)}
+@keyframes dice8{0%{transform:rotateX(165deg) rotateY(-288deg)}55%{transform:translateY(-8px) rotateX(-48deg) rotateY(33deg)}}
+@media(max-height:680px){.ludo8 .ludo-players{margin:6px 0}.ludo8 .ludo-turn{padding:8px 10px}.ludo8 .dice-line{margin:7px 0}.ludo8 .ludo-turn p{font-size:13px}}
+@media(max-height:510px) and (orientation:landscape) and (min-width:600px){.ludo8{display:grid;grid-template-columns:1fr 1fr;max-width:850px;column-gap:13px;align-items:center}.table8{grid-column:1;grid-row:1/4}.board8,.board8.overhead{width:min(100%,100dvh - 75px)}.ludo8 .ludo-turn{margin:0}.ludo8 .ludo-title{grid-column:2}}
+
+.garage8{border-radius:21px;padding:7px 10px 12px;background:linear-gradient(165deg,#34298a,#1e2058);color:white;margin:10px 0 13px}
+.garage8[hidden]{display:none!important}
+.garage-stage{display:grid;position:relative;align-items:center;height:clamp(108px,18dvh,175px);background:radial-gradient(ellipse,#6c6df6,transparent 68%)}
+.garage-stage canvas{width:100%;height:100%;position:absolute;inset:0}
+.garage-stage button{position:absolute;color:white;border:1px solid #ffffff33;background:#ffffff21;border-radius:50%;font-size:30px;width:37px;height:37px;display:grid;place-content:center;line-height:1;cursor:pointer}
+.garage-stage button:last-child{right:0}
+.vehicle-title{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:4px 3px 10px}
+.vehicle-title b{font-size:18px;white-space:nowrap}
+.vehicle-title span{text-align:right;font-size:13px;color:#cccaff;line-height:1.15}
+.garage-list{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.garage-list button{background:#ffffff16;border:0;border-radius:11px;padding:5px 2px;font-size:13px;line-height:1.15;min-height:44px;color:white;cursor:pointer}
+.garage-list button[aria-pressed=true]{background:#ffe05f;color:#282049;box-shadow:0 3px #f49332}
+#setup-form:has(.garage8:not([hidden])) .form-grid{grid-template-columns:1fr}
+.road-info{position:absolute;left:50%;top:calc(145px + env(safe-area-inset-top));transform:translateX(-50%);width:min(94%,650px);display:flex;justify-content:space-between;pointer-events:none}
+.road-info span{color:#20204c;background:#ffea89;box-shadow:0 2px #804d2f55;border-radius:11px;font-weight:bold;padding:5px 10px;font-size:14px}
+.road-info #combo8{background:#813cdd;color:white}
+.road-info span:empty{display:none}
+.driving .sport-tip{top:max(177px,24%)}
+.stats8{font-size:14px;color:#504b74;margin:6px 0 2px}
+@media(max-width:420px){.garage-list{grid-template-columns:1fr 1fr}.garage-list button{min-height:35px}.vehicle-title b{font-size:16px}.vehicle-title span{font-size:12px}.driving .sport-top small{font-size:11.5px}.driving .sport-top b{font-size:15px}.driving .sport-tip{font-size:13px}}
+@media(max-height:535px) and (orientation:landscape){.road-info{top:82px}.driving .sport-tip{top:28%}}
