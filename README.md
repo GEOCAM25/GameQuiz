@@ -1,23 +1,38 @@
-# Game Quiz · Party Studio 4.0
+# GameQuiz · Copa Relámpago
 
-Juegos para hasta **30 participantes**, personajes 3D personalizables y 2.100 preguntas nuevas. Incluye Cruci Quiz Chile, minigolf, impostor, bingo y bachillerato. Los juegos originales siguen disponibles en **Explorar clásicos**.
+Esta versión parte de Party Studio 4.0. Incluye los 15 modos del ZIP y el nuevo Duelo en mesa, los bancos de trivia y el acceso a los juegos clásicos.
 
-## Empezar
+## Para jugar
 
-1. Descomprime toda la carpeta.
-2. Instala Node.js 22 o superior.
-3. Abre `INICIAR-WINDOWS.bat` o `INICIAR-MAC.command`. También puedes ejecutar `npm start` desde esta carpeta.
-4. Abre **http://localhost:3000** y deja el servidor encendido.
+En Inicio toca **Jugar ahora**. Hay seis desafíos diarios comunes para todas las personas, con cambio de fecha a medianoche de Chile continental. Puedes reintentar la misma serie. Cada acierto vale 800 puntos, más hasta 150 por rapidez y hasta 150 por racha. Se obtiene bronce con dos aciertos, plata con cuatro y oro con seis. El botón de compartir envía la marca y el enlace solo si el jugador lo decide.
 
-No requiere `npm install`. No abras `index.html` directamente: los módulos y bancos necesitan HTTP.
+En **Juegos** puedes buscar retos por tipo o tocar un corazón para agregarlos a **Favoritos**. Las preferencias, el personaje, los niveles del crucigrama y el historial de las últimas 50 partidas quedan en el navegador. Si borras los datos del sitio también se borra ese progreso.
 
-## Jugar desde varios teléfonos
+En **En grupo** elige un juego y crea una sala. Comparte el enlace o los cinco caracteres. Cada invitado debe elegir un apodo diferente y marcar **Estoy listo**. El anfitrión puede cerrar los ingresos, transferir su rol y moderar el chat. La partida admite hasta 30 jugadores. Impostor también se puede jugar pasando un solo teléfono entre tres o más personas.
 
-En la misma Wi-Fi, cada persona abre la dirección de red que imprime el servidor, por ejemplo `http://192.168.1.20:3000`. `localhost` solo sirve en el equipo que ejecuta el servidor. Crea una sala, comparte el código de cinco caracteres y espera a que los invitados marquen **Estoy listo**. La capacidad se comprueba en el servidor, incluidos ingresos simultáneos.
+La pausa manual y automática al ocultar la pestaña se aplica a los retos individuales con reloj de preguntas. El grupo comparte un reloj que sigue avanzando. El karaoke con archivos propios funciona en el navegador. Los videos de YouTube, el micrófono y el servicio Supabase de los clásicos dependen de sus respectivos permisos y servicios externos.
 
-Para jugar desde lugares distintos necesitas alojar este servidor Node en internet con HTTPS. Acepta `PORT`, escucha en `0.0.0.0` y utiliza SSE; el proxy debe permitir conexiones largas sin búfer. Esta entrega contiene el proyecto, **no una URL pública desplegada**. GitHub Pages permite los modos locales, pero no ejecuta las salas nuevas.
+## Novedades de GameQuiz 5.1
 
-Las salas viven en la memoria de un solo proceso. Reiniciar el servidor borra las salas; no uses varias réplicas independientes. Recargar la misma pestaña recupera su sesión mientras la sala exista. El anfitrión se puede transferir y cambia si pierde su conexión. No se necesita crear cuentas.
+En **Duelo en mesa**, dos personas usan un solo teléfono. Apoya el teléfono en vertical sobre la mesa y siéntense en lados opuestos. El botón de giro permite que las dos mitades se lean desde el mismo lado. Las dos personas deben marcar **Estoy listo**. En computador, el lado izquierdo usa las teclas Q, W, A y S. El derecho usa U, I, J y K.
+
+La primera respuesta determina el punto. Un error le da el punto al rival. Si se agota el tiempo, nadie puntúa. Tras dos rondas sin respuesta el juego espera a que ambos estén listos. Gana quien alcance la meta elegida de 3, 5 o 7 puntos. La revancha mantiene el marcador de la serie. Los resultados del duelo se guardan en este navegador por separado del progreso individual.
+
+En la **Copa Relámpago** y los retos individuales de preguntas, usa **Repasar fallos** desde la pantalla de resultados. Las preguntas omitidas o incorrectas vuelven con alternativas barajadas. Puedes repetir los retos que aún queden pendientes y volver al resultado original sin modificar tus puntos, medallas ni intentos.
+
+## Desarrollo local
+
+Usa Node.js 22.13 o superior. Ejecuta `npm start` desde la carpeta del proyecto y abre [localhost](http://localhost:3000). También puedes abrir INICIAR-MAC.command o INICIAR-WINDOWS.bat con Node instalado. No se necesitan paquetes de terceros. Para jugar con otros teléfonos en la misma red, abre la dirección Wi-Fi que muestra la consola y mantén el proceso en ejecución. El servidor local usa eventos SSE y conserva las salas en memoria mientras está activo.
+
+## Edición local de GameQuiz 5.1
+
+La aplicación publicada está en [GameQuiz · Copa Relámpago](https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site). El sitio publicado y el servidor de este ZIP mantienen salas independientes. Todos los participantes de una sala deben usar el mismo sitio.
+
+Para continuar el desarrollo, abre arcade/app.mjs. La portada y las tarjetas están en arcade/home.mjs, la lógica diaria en arcade/cup.mjs y la vista de ronda en arcade/round.mjs. arcade/club.css define el estilo. El servidor de Node utiliza hosting/actions.mjs y comparte las reglas de arcade/engine.mjs con la práctica individual.
+
+Para comprobar esta distribución local, ejecuta `npm test`. Las pruebas cubren las categorías, los duelos, el repaso, los 15 modos anteriores, el reto diario, la puntuación, las cartas del bingo, los roles del impostor y las salas Node. El servidor de producción en la nube se administra por separado. No se necesitan sus credenciales para usar esta edición.
+
+Se mantienen los archivos originales de Roku, las utilidades, el esquema de Supabase y el material de los juegos clásicos. El ZIP no instala ni modifica bases de datos remotas. Nunito se distribuye con su licencia en arcade/media/OFL.txt.
 
 ## Colección
 
@@ -77,26 +92,7 @@ Chile; One Piece; Rápido y Furioso; Los Simpsons; Harry Potter; gastronomía; C
 
 Son 2.100 preguntas distintas, organizadas en varias preguntas por personaje, lugar, obra o concepto. Los otros 2.749 registros de los bancos originales se mantienen. Hay ilustraciones ambientales originales en algunas preguntas de todas las categorías; representan el tema general, no la respuesta.
 
-**Completa la letra y la canción** mezcla fragmentos breves o títulos incompletos, intérpretes y comprensión de canciones: no son 150 letras extensas ni incluye grabaciones comerciales. Predominan canciones en español. Comerciales mezcla campañas catalogadas y reconocimiento de marcas/productos. Telenovelas recoge producciones conocidas en Chile, no un ranking certificado de audiencia. Consulta `docs/CONTENIDO.md` para alcances y fuentes.
+**Completa la letra y la canción** mezcla fragmentos breves o títulos incompletos, intérpretes y comprensión de canciones: no son 150 letras extensas ni incluye grabaciones comerciales. Predominan canciones en español. Comerciales mezcla campañas catalogadas y reconocimiento de marcas/productos. Telenovelas recoge producciones conocidas en Chile, no un ranking certificado de audiencia. Las fuentes disponibles se incluyen en los bancos correspondientes.
 
 En trivia: **800** por acierto, hasta **150** por rapidez y hasta **150** por racha. El error da cero y reinicia la racha. El desglose aparece después de revelar la solución. El cliente no puede enviar una cifra de puntos para otorgársela.
 
-## Personajes, sala, chat y sonido
-
-40 personajes procedurales en 3D, ocho colores, seis vestuarios y accesorios. Una sala reserva un personaje diferente para cada participante; si el elegido está ocupado, asigna uno libre conservando ropa y color. Se puede bailar, saludar, saltar o girar en la sala de espera y cámara de puntos. Hay alternativa visual si WebGL no está disponible y un control de movimiento reducido.
-
-El chat permanece disponible durante la partida, permite respuestas y reacciones, y el anfitrión puede eliminar mensajes o pausar el chat de un participante. En la sala, **Sticker** bajo otra persona abre el selector: solo emisor y destinatario reciben ese mensaje. Las respuestas a ese sticker siguen siendo privadas. Al empezar la partida se pliega el chat para dejar libres los controles.
-
-**No hay música ambiental ni carpeta Music.** Solo efectos locales de botones, cuenta regresiva, aciertos, golpes y victoria. Cada dispositivo controla efectos y volumen; los stickers y mensajes no activan sonido remoto. Los efectos clásicos de ganador de `audio/` se conservan y se reproducen localmente. La reproducción de karaoke es una acción explícita, separada de estos efectos.
-
-## Karaoke y clásicos
-
-Karaoke permite una cola de hasta 50 solicitudes, tres pendientes por persona, reordenación y avance del anfitrión. El anfitrión reproduce el escenario; los invitados no reciben audio reproducido automáticamente. YouTube requiere internet y que el video permita inserción. También puedes abrir un archivo de audio propio con letra `.lrc`, ajustar el desfase, tamaño de texto y usar el micrófono como medidor. No evalúa profesionalmente la afinación; el micrófono requiere permiso y HTTPS o localhost.
-
-`classic.html` conserva los juegos anteriores y su conexión Supabase. Para su capacidad de 30 aplica **supabase-capacity-30.sql** después del esquema original en tu base de datos. Esta migración no se ha ejecutado remotamente. Las salas de Party Studio usan el servidor Node y no requieren Supabase. Los nuevos personajes y modos corresponden a Party Studio.
-
-## Desarrollo y verificación
-
-Ejecuta `npm test`. Los bancos nuevos se regeneran con `python3 tools/build-banks.py` a partir de las especificaciones finales de `tools/banks/`. Las preguntas de Cruci Quiz están en `data/cruci-chile.json` y su repertorio de palabras en `tools/cruci-words.txt`.
-
-Consulta `docs/VERIFICACION.md`: pruebas de motor/API, 30 clientes HTTP, banco de contenidos y navegación real en Chromium. No se ha realizado una prueba con 30 teléfonos físicos ni desplegado un servidor público. Los clásicos externos, dispositivos Roku y la reproducción real de YouTube/micrófono requieren comprobación en el entorno donde se use el juego.

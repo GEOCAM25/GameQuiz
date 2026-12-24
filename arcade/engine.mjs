@@ -1,4 +1,4 @@
-import {AVATARS,MODES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
+import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
 import {reserveLook,characterFor,EMOTES} from './characters.mjs';
 import {courseFor,golfShot,settleGolf} from './golf.mjs';
 import {startImpostor,spyPublic,spyAction,tickSpy} from './impostor.mjs';
@@ -75,12 +75,14 @@ export function begin(room,now=Date.now(),bank=[]){
  room.history=[];room.index=-1;nextRound(room,now);
 }
 export function nextRound(room,now=Date.now()){
+ if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3){room.phase='results';room.deadline=0;return;}
  room.index++;room.answers={};
  if(room.index>=room.rounds.length){room.phase='results';room.deadline=0;return;}
  if(room.settings.mode==='bingo'){startBingo(room,now,seeded(room.seed));return;}
  if(room.settings.mode==='bachillerato'){startBach(room,now,seeded(room.seed+room.index*197));return;}
  if(room.settings.mode==='impostor'){startImpostor(room,now,seeded(room.seed+room.index*17));return;}
- room.phase='countdown';room.startedAt=now+3000;
+ room.phase='countdown';room.startedAt=now+(room.code==='SOLO'?(room.index===0?1800:0):3000);
+ if(room.startedAt===now)room.phase='playing';
  const q=room.rounds[room.index];
  if(q.kind==='golf')room.golf=Object.fromEntries(room.players.map(p=>[p.id,{x:q.course.start[0],y:q.course.start[1],strokes:0,sunk:false,readyAt:0,path:[],at:0}]));
  room.deadline=room.startedAt+(q.kind==='golf'?90000:(q.studyMs||0)+(q.waitMs||0)+room.settings.time*1000);
@@ -98,6 +100,7 @@ export function answer(room,playerId,value,roundId,now=Date.now()){
  if(roundId!==q.id)throw new Error('La ronda cambió. Vuelve a intentarlo.');
  if(room.answers[playerId])return room.answers[playerId];
  if(q.studyMs&&now<room.startedAt+q.studyMs)throw new Error('Primero observa las fichas.');
+ if((q.options&&(!Number.isInteger(value)||value<0||value>=q.options.length))||(q.kind==='words'&&(typeof value!=='string'||value.length>200))||(q.kind==='reaction'&&value!=='go'))throw new Error('Respuesta no válida.');
  if(['golf','impostor'].includes(q.kind))throw new Error('Usa los controles de este minijuego.');
  const early=q.kind==='reaction'&&now<room.startedAt+q.waitMs;
  const correct=!early&&evaluate(q,value);
@@ -119,6 +122,7 @@ export function tick(room,now=Date.now()){
  if(room.phase.startsWith('bach-')){tickBach(room,now,(...a)=>scoreBach(room,...a));return;}
  if(room.phase.startsWith('spy-')){tickSpy(room,now,(...a)=>finishSpy(room,...a));return;}
  if(room.phase==='playing'&&room.settings.mode==='golf')settleGolf(room,now,award,reveal);
+ if(room.phase==='playing'&&room.players.some(p=>p.connected)&&room.players.filter(p=>p.connected).every(p=>room.answers[p.id]))reveal(room,now);
  if(room.phase==='countdown'&&now>=room.startedAt)room.phase='playing';
  if(room.phase==='playing'&&now>=room.deadline)reveal(room,now);
  if(room.phase==='reveal'&&room.deadline&&now>=room.deadline)nextRound(room,now);
@@ -130,14 +134,14 @@ export function snapshot(room,playerId,now=Date.now()){
   question={...safe,study:study&& (now<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
   if(room.phase==='reveal')Object.assign(question,{answer,explanation,study});
  }
- return {code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
+ return {code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
 }
 export function validSettings(input={}){
  const s={};if(MODES.some(m=>m.id===input.mode&&m.id!=='cruci'))s.mode=input.mode;
  if([6,8,10,15,20,30].includes(+input.count))s.count=+input.count;
  if([15,25,40,60].includes(+input.time))s.time=+input.time;
  if(['easy','normal','hard'].includes(input.difficulty))s.difficulty=input.difficulty;
- if(typeof input.category==='string'&&/^[a-z]{2,20}$/.test(input.category))s.category=input.category;
+ if(CATEGORIES.some(([key])=>key===input.category))s.category=input.category;
  if(Array.isArray(input.omitLetters)){const omitted=[...new Set(input.omitLetters.filter(x=>LETTERS.includes(x)))];if(omitted.length<LETTERS.length)s.omitLetters=omitted;}
  if(typeof input.study==='boolean')s.study=input.study;return s;
 }

@@ -1,9 +1,9 @@
 {
   "name": "gamequiz-party-studio",
-  "version": "4.0.0",
+  "version": "5.1.0",
   "private": true,
   "type": "module",
-  "description": "Game Quiz: 30 jugadores, minigolf, impostor, 3D y 2100 preguntas nuevas",
+  "description": "GameQuiz · Copa Relámpago y salas de juego",
   "engines": {
     "node": ">=22"
   },

@@ -1,13 +1,13 @@
 {
-  "name": "Game Quiz · Party Studio",
-  "short_name": "Game Quiz",
+  "name": "GameQuiz · Copa Relámpago",
+  "short_name": "GameQuiz",
   "description": "Retos, trivia y karaoke para hasta 30 personas",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f6f7f2",
-  "theme_color": "#295e49",
+  "background_color": "#f4f5ff",
+  "theme_color": "#6646ef",
   "icons": [
     {
       "src": "icons/icon-192.png",

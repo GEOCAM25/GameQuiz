@@ -5,9 +5,10 @@ import {readFile,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
-import {createMatch,addPlayer,begin,nextRound,answer,tick,snapshot,validSettings,gameAction,playerLeft} from './arcade/engine.mjs';
+import {applyAction} from './hosting/actions.mjs';
+import {createMatch,addPlayer,tick,snapshot,validSettings,playerLeft} from './arcade/engine.mjs';
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
-const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
+const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 const id=()=>randomBytes(24).toString('base64url');
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>codes[randomInt(codes.length)]).join('');
@@ -21,20 +22,6 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
  async function bank(category){if(['learn','english'].includes(category))return [];if(!/^[a-z]{2,20}$/.test(category))throw new Error('Categoría inválida.');if(!banks.has(category)){try{banks.set(category,JSON.parse(await readFile(path.join(ROOT,'data',category+'.json'),'utf8')).questions||[]);}catch{throw new Error('No se pudo cargar esa categoría.');}}return banks.get(category);}
  function join(room,data){const token=id(),playerId=id();addPlayer(room,{id:playerId,name:data.name,avatar:data.avatar,look:data.look},clock());sessions.set(token,{code:room.code,playerId,stream:null});send(room);return {token,state:snapshot(room,playerId,clock())};}
  function remove(room,playerId){room.players=room.players.filter(p=>p.id!==playerId);for(const [token,s]of sessions)if(s.code===room.code&&s.playerId===playerId){s.stream?.end('event: ended\ndata: {}\n\n');sessions.delete(token);}if(room.hostId===playerId)room.hostId=room.players.find(p=>p.connected)?.id||room.players[0]?.id||null;if(!room.players.length){rooms.delete(room.code);return;}playerLeft(room,clock());send(room);}
- function karaoke(room,p,cmd){
-  const k=room.karaoke,host=room.hostId===p.id;
-  if(cmd.kind==='add'){
-   if(k.queue.length>=50)throw new Error('La cola tiene 50 canciones. Espera a que avance.');
-   if(k.queue.filter(q=>q.by===p.id).length>=3)throw new Error('Puedes tener hasta 3 canciones pendientes.');
-   if(!/^[a-zA-Z0-9_-]{11}$/.test(String(cmd.video||'')))throw new Error('Pega un enlace válido de YouTube.');
-   k.queue.push({id:id(),video:cmd.video,title:String(cmd.title||'Mi canción').slice(0,90),singer:p.name,by:p.id});
-  }else if(!host)throw new Error('Solo el anfitrión controla el escenario.');
-  else if(cmd.kind==='next'){k.now=k.queue.shift()||null;k.playing=!!k.now;}
-  else if(cmd.kind==='toggle')k.playing=!k.playing;
-  else if(cmd.kind==='remove')k.queue=k.queue.filter(q=>q.id!==cmd.item);
-  else if(cmd.kind==='move'){const i=k.queue.findIndex(q=>q.id===cmd.item);if(i>0)[k.queue[i-1],k.queue[i]]=[k.queue[i],k.queue[i-1]];}
-  k.revision++;
- }
  const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   try{
@@ -42,7 +29,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    if(route.startsWith('/api/')){
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'4.0.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'5.1.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -69,39 +56,9 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
     }
     if(route==='/api/action'&&req.method==='POST'){
      if(limited('act:'+s.token,180,60000))return json(res,429,{error:'Demasiadas acciones. Espera un momento.'});
-     const a=await body(req),host=room.hostId===p.id;
-     const hostActions=['settings','start','next','replay','kick','lock','transfer','chatDelete','chatMute','bachExtend'];
-     if(hostActions.includes(a.type)&&!host)return json(res,403,{error:'Esta acción corresponde al anfitrión.'});
-     if(a.type==='settings'){if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');room.settings={...room.settings,...validSettings(a.settings)};}
-     else if(a.type==='start'){
-      if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
-      const qs=await bank(room.settings.category);
-      if(room.hostId!==p.id)throw new Error('Cambió el anfitrión. Vuelve a intentarlo.');
-      if(room.phase==='lobby'&&room.players.some(x=>x.id!==p.id&&x.connected&&!x.ready))throw new Error('Espera a que todos marquen «Estoy listo».');
-      begin(room,clock(),qs);room.rounds.forEach(q=>q.id=id());
-     }
-     else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(room,p,a,clock());
-     else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
-     else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
-     else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.seed=randomInt(0x7fffffff);room.index=-1;room.players.forEach(x=>x.ready=false);}
-     else if(a.type==='leave'){remove(room,p.id);return json(res,200,{ok:true});}
-     else if(a.type==='kick'){if(a.player===p.id)throw new Error('Usa Salir para abandonar la sala.');remove(room,a.player);}
-     else if(a.type==='lock')room.locked=!room.locked;
-     else if(a.type==='transfer'){if(!room.players.some(x=>x.id===a.player&&x.connected))throw new Error('Ese jugador no está conectado.');room.hostId=a.player;}
-     else if(a.type==='chatDelete'){room.messages=room.messages.filter(m=>m.id!==a.message);}
-     else if(a.type==='chatMute'){const target=room.players.find(x=>x.id===a.player);if(!target)throw new Error('Jugador no encontrado.');target.chatMuted=!target.chatMuted;}
-     else if(a.type==='sticker'){if(p.chatMuted)throw new Error('El anfitrión pausó tus mensajes.');if(limited('chat:'+s.token,12,10000))throw new Error('Envía stickers con un poco más de pausa.');if(!['👏','💚','🔥','🥳','😎','🤝','🏆','😂','🦊','🐸','🦖','🌟'].includes(a.emoji))throw new Error('Sticker inválido.');const target=room.players.find(x=>x.id===a.target);if(!target||target.id===p.id)throw new Error('Elige otra persona de la sala.');room.messages.push({id:id(),playerId:p.id,name:p.name,avatar:p.avatar,text:a.emoji,time:clock(),to:target.id,toName:target.name,sticker:true,reactions:{}});room.messages=room.messages.slice(-80);}
-     else if(a.type==='chatReact'){if(!['💚','😂','👏','🔥','🤔'].includes(a.emoji))throw new Error('Reacción inválida.');const msg=room.messages.find(m=>m.id===a.message);if(!msg||(msg.to&&msg.to!==p.id&&msg.playerId!==p.id))throw new Error('El mensaje no está disponible.');msg.reactions??={};msg.reactions[p.id]=msg.reactions[p.id]===a.emoji?undefined:a.emoji;}
-     else if(a.type==='chat'){
-      if(p.chatMuted)throw new Error('El anfitrión pausó tus mensajes en esta sala.');
-      if(limited('chat:'+s.token,12,10000))throw new Error('Envía los mensajes con un poco más de pausa.');
-      const text=String(a.text||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,240);if(!text)throw new Error('Escribe un mensaje.');
-      const clean=text.replace(/\b(ctm|csm|we[oó]n|hue[oó]n|puta|puto|mierda|culiao|fuck|shit|bitch)\b/gi,'***');
-      const reply=room.messages.find(m=>m.id===a.replyTo&&(!m.to||m.to===p.id||m.playerId===p.id));room.messages.push({id:id(),playerId:p.id,name:p.name,avatar:p.avatar,text:clean,time:clock(),reactions:{},to:reply?.to?(reply.playerId===p.id?reply.to:reply.playerId):null,toName:reply?.to?room.players.find(x=>x.id===(reply.playerId===p.id?reply.to:reply.playerId))?.name:null,replyTo:reply?{id:reply.id,name:reply.name,text:reply.text.slice(0,70)}:null});room.messages=room.messages.slice(-80);
-     }
-     else if(a.type==='karaoke'){if(room.phase!=='karaoke')throw new Error('El escenario no está abierto.');karaoke(room,p,a);}
-     else throw new Error('Acción desconocida.');
+     const a=await body(req);
+     const status=await applyAction(room,p,a,{clock,id,limited,remove,randomSeed:()=>randomInt(0x7fffffff),bank});
+     if(status==='left')return json(res,200,{ok:true});
      send(room);return json(res,200,{state:snapshot(room,p.id,clock())});
     }
     return json(res,404,{error:'Acción no disponible.'});
@@ -111,14 +68,14 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    // Only public assets, never server source, SQL, tests, credentials, backups or arbitrary files.
    if(pathname.includes('\0')||pathname.split('/').some(s=>s.startsWith('.')||s==='..'))return json(res,404,{error:'No encontrado.'});
    const publicRoot=['/','/index.html','/classic.html','/manifest.json','/sw.js'];
-   if(!publicRoot.includes(pathname)&&!/^\/(arcade|js|css|icons|data|audio)\//.test(pathname))return json(res,404,{error:'No encontrado.'});
+   if(!publicRoot.includes(pathname)&&!/^\/(arcade|js|css|icons|data|audio|music)\//.test(pathname))return json(res,404,{error:'No encontrado.'});
    const file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
    if(!file.startsWith(ROOT+path.sep))return json(res,404,{error:'No encontrado.'});
    const ext=path.extname(file);if(!MIME[ext])return json(res,404,{error:'No encontrado.'});
    const st=await stat(file);if(!st.isFile())return json(res,404,{error:'No encontrado.'});
    res.writeHead(200,{'Content-Type':MIME[ext],'Cache-Control':'no-cache','Content-Length':st.size});
    if(req.method==='HEAD')res.end();else res.end(await readFile(file));
-  }catch(e){if(res.headersSent){res.end();return;}json(res,e.code==='ENOENT'?404:400,{error:e.code==='ENOENT'?'No encontrado.':e.message||'No se pudo completar la acción.'});}
+  }catch(e){if(res.headersSent){res.end();return;}json(res,e.code==='ENOENT'?404:(e.status||400),{error:e.code==='ENOENT'?'No encontrado.':e.message||'No se pudo completar la acción.'});}
  });
  const interval=setInterval(()=>{
   const now=clock();for(const room of rooms.values()){
@@ -141,7 +98,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT)||3000;const {server}=createGameServer();
  server.listen(port,'0.0.0.0',()=>{
-  console.log(`\n  GAME QUIZ 4 · listo para jugar\n  En este equipo: http://localhost:${port}\n`);
+  console.log(`\n  GAME QUIZ 5 · listo para jugar\n  En este equipo: http://localhost:${port}\n`);
   try { for(const list of Object.values(networkInterfaces()))for(const a of list||[])if(a.family==='IPv4'&&!a.internal)console.log(`  Otros dispositivos en tu Wi-Fi: http://${a.address}:${port}`); } catch { console.log('  Comparte la IP local de este equipo para jugar en la misma red.'); }
   console.log('\n  Mantén esta ventana abierta durante la partida. Ctrl+C para cerrar.\n');
  });
