@@ -1,6 +1,16 @@
 # GameQuiz · Copa Relámpago
 
-Esta versión parte de Party Studio 4.0. Incluye los 15 modos del ZIP y el nuevo Duelo en mesa, los bancos de trivia y el acceso a los juegos clásicos.
+GameQuiz 6.0 reúne 17 juegos, una copa diaria y los clásicos.
+
+## Novedades de GameQuiz 6.0
+
+- **Salto Turbo 3D** recorre Puerto Brisa, Islas de menta, Fábrica de dulces, Molinos del sol y Cumbre neón. En solitario corres frente a tres robots. En grupo juegan hasta 30 personas. El robot avanza solo. Usa los controles laterales o A y D para esquivar, y Saltar o la barra espaciadora para superar barras y huecos. Las placas verdes aceleran. Tras una caída vuelves al último punto de control. Tienes 75 segundos por pista. El servidor reproduce los controles y puntúa el tiempo al cruzar la meta.
+- **Minigolf 3D** tiene ocho hoyos. Toca el césped para apuntar, ajusta la potencia y pulsa Golpear. Usa Ver campo para planificar los rebotes y Acercar para volver detrás de la pelota.
+- **Bachillerato** deja revisar las seis categorías sin límite de tiempo. Solo el anfitrión toca Sortear letra para iniciar los 60 segundos de cada ronda.
+- **Duelo en mesa** cuenta el primer contacto y bloquea el segundo en la misma ronda. Si fallas, el punto va al rival.
+- **Tinta traicionera** alterna entre palabra y color, con un máximo de dos consignas iguales seguidas.
+- **Súper Trivia** mezcla 368 preguntas fáciles nuevas con las anteriores. En una partida de ocho preguntas con dificultad normal, cinco o seis vienen del banco fácil. Hay ilustraciones de ambiente para cada categoría.
+- **Karaoke** incluye seis grabaciones del proyecto original con voz y letra sincronizada por línea. Elige Cantar o usa el botón + para hacer fila. Los tiempos son aproximados. Dos pasajes poco claros se muestran con una nota musical. El anfitrión reproduce las pistas de la sala. Los enlaces de YouTube se abren en otra pestaña y el calentamiento en inglés se hace a capela.
 
 ## Para jugar
 
@@ -24,13 +34,13 @@ En la **Copa Relámpago** y los retos individuales de preguntas, usa **Repasar f
 
 Usa Node.js 22.13 o superior. Ejecuta `npm start` desde la carpeta del proyecto y abre [localhost](http://localhost:3000). También puedes abrir INICIAR-MAC.command o INICIAR-WINDOWS.bat con Node instalado. No se necesitan paquetes de terceros. Para jugar con otros teléfonos en la misma red, abre la dirección Wi-Fi que muestra la consola y mantén el proceso en ejecución. El servidor local usa eventos SSE y conserva las salas en memoria mientras está activo.
 
-## Edición local de GameQuiz 5.1
+## Edición local de GameQuiz 6.0
 
-La aplicación publicada está en [GameQuiz · Copa Relámpago](https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site). El sitio publicado y el servidor de este ZIP mantienen salas independientes. Todos los participantes de una sala deben usar el mismo sitio.
+La aplicación publicada está en [GameQuiz · Copa Relámpago](https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site). El sitio publicado y el servidor local mantienen salas independientes. Todos los participantes de una sala deben usar el mismo sitio.
 
 Para continuar el desarrollo, abre arcade/app.mjs. La portada y las tarjetas están en arcade/home.mjs, la lógica diaria en arcade/cup.mjs y la vista de ronda en arcade/round.mjs. arcade/club.css define el estilo. El servidor de Node utiliza hosting/actions.mjs y comparte las reglas de arcade/engine.mjs con la práctica individual.
 
-Para comprobar esta distribución local, ejecuta `npm test`. Las pruebas cubren las categorías, los duelos, el repaso, los 15 modos anteriores, el reto diario, la puntuación, las cartas del bingo, los roles del impostor y las salas Node. El servidor de producción en la nube se administra por separado. No se necesitan sus credenciales para usar esta edición.
+Para comprobar esta distribución local, ejecuta `npm test`. Las pruebas cubren las categorías, los duelos, el repaso, los modos de juego, el reto diario, la puntuación, las cartas del bingo, los roles del impostor y las salas Node. El servidor de producción en la nube se administra por separado. No se necesitan sus credenciales para usar esta edición.
 
 Se mantienen los archivos originales de Roku, las utilidades, el esquema de Supabase y el material de los juegos clásicos. El ZIP no instala ni modifica bases de datos remotas. Nunito se distribuye con su licencia en arcade/media/OFL.txt.
 
@@ -41,14 +51,15 @@ Se mantienen los archivos originales de Roku, las utilidades, el esquema de Supa
 | Cruci Quiz Chile | 20 niveles, 127 pistas diferentes, palabras cruzadas y una palabra vertical. Progreso, pistas y niveles desbloqueados guardados en este navegador. |
 | Bingo del club | Cartón privado de 15 números, 90 bolitas, marcas reversibles y premios verificados. |
 | Bachillerato STOP | Seis categorías, revisión del grupo, cinco rondas iniciales y ampliaciones de tres. |
-| Minigolf del club | Ocho circuitos con física de rebotes, dirección y potencia, hasta ocho golpes y 90 segundos por hoyo. |
+| Salto Turbo 3D | Cinco carreras de obstáculos con puntos de control y clasificación por tiempo. |
+| Minigolf 3D | Ocho circuitos con física de rebotes, dirección y potencia, hasta ocho golpes y 90 segundos por hoyo. |
 | Impostor | Roles privados, pistas, votación y último intento; un teléfono compartido o un dispositivo por persona. |
-| Color contrarreloj | Identifica el color de tinta sin dejarte distraer por la palabra. |
+| Tinta traicionera | Identifica la tinta o la palabra según la consigna. |
 | Balanza mental | Completa igualdades y operaciones. |
 | Súper Trivia | 14 bancos nuevos de 150 preguntas más las categorías originales. |
 | Party Mix | Alterna seis retos de trivia, cálculo, memoria, palabras, lógica y reflejos. |
 | Órbita numérica / Memoria 3D / Word Lab / Código lógico / Reflejo flash | Dificultad ajustable y explicaciones; práctica o sala. |
-| Karaoke Studio | Cola compartida, escenario del anfitrión, YouTube, pistas locales con letras LRC y calentamiento. |
+| Karaoke Studio | Cola compartida, escenario del anfitrión, canciones del club, enlaces externos y pistas locales con letras LRC. |
 
 Cruci Quiz tiene arte e interfaz propios. Su avance es local: utiliza el mismo navegador y dirección; borrar datos del sitio elimina el guardado. No necesita una cuenta ni una sala. Tras cargar los recursos en localhost o HTTPS, los juegos individuales pueden funcionar sin conexión mediante el service worker.
 

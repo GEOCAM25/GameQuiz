@@ -2,13 +2,13 @@ import { MODES } from './catalog.mjs'
 import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 
-const order = ['trivia','duel','impostor','golf','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
-const names = {impostor:'El Impostor',golf:'Minigolf',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
+const order = ['race','golf','trivia','duel','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
+const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
-  party:['Para la fiesta',['duel','party','impostor','bingo','golf','bachillerato','karaoke']],
+  party:['Para la fiesta',['race','duel','party','impostor','bingo','golf','bachillerato','karaoke']],
   mind:['Ingenio',['trivia','cruci','numbers','words','balance','sequence']],
-  quick:['Agilidad',['memory','reaction','stroop']],
+  quick:['Agilidad',['race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
 }
 export function favorites() {
@@ -30,7 +30,7 @@ function cards(list) {
     const players=id==='duel'?'2':id==='cruci'?'1':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
-        <span class="cover"><img src="arcade/media/${id}.webp" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">NUEVO</span>':''}</span>
+        <span class="cover"><img src="arcade/media/${id}.webp" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='race'?'<span class="duel-tag">NUEVO</span>':''}</span>
         <span class="tile-info">
           <strong>${name}</strong>
           <span class="tile-meta">${icon('users')} ${players} <i></i> ${icon('clock')} ${m.minutes}</span>
@@ -64,7 +64,7 @@ export function homeHTML(all,filter) {
   ${cards(order.slice(0,4))}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
-  ${cards(['party','bingo','bachillerato','karaoke'])}
+  ${cards(['impostor','bachillerato','karaoke','party'])}
   ${classic()}`
 }
 function classic() {

@@ -24,7 +24,7 @@ export function deckFor(theme,bank,seed,previous=[]) {
   const used=new Set(previous.map(signature)),queues={}
   for(const mode of kinds){
     const rounds=makeRounds({mode,category:'trivia',seed:Math.floor(rng()*1e9),
-      count:30,bank:mode==='trivia'?shortQuestions(bank):[]})
+      count:30,mixEasy:false,bank:mode==='trivia'?shortQuestions(bank):[]})
     const unique=[...new Map(rounds.map(q=>[signature(q),q])).values()]
     queues[mode]=unique.sort((a,b)=>Number(used.has(signature(a)))-Number(used.has(signature(b))))
   }

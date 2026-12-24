@@ -11,7 +11,8 @@ import {celebrate} from './scene.mjs';
 import {createKaraoke} from './karaoke.mjs';
 import {CHARACTERS,COLORS,OUTFITS,sanitizeLook,characterFor} from './characters.mjs';
 import {createCharacterStage} from './character-stage.mjs';
-import {createGolfView,createImpostorView} from './game-views.mjs';
+import {sportsView} from './sports.mjs';
+import {createImpostorView} from './game-views.mjs';
 import {createChat} from './chat.mjs';
 import {createBingoView,createBachView} from './party-views.mjs';
 import {createCrossword} from './crossword-club.mjs';
@@ -57,7 +58,7 @@ async function dailyCup(button){
  finally{button.disabled=false;}
 }
 function pauseGame(){
- if(!localRoom||!['playing','countdown'].includes(localRoom.phase)||localRoom.settings.mode==='golf'||pausedAt)return;
+ if(!localRoom||!['playing','countdown'].includes(localRoom.phase)||['golf','race'].includes(localRoom.settings.mode)||pausedAt)return;
  pausedAt=Date.now();
  const r=localRoom;
  const d=modal('Partida en pausa',`<p class="muted">El reloj está detenido. Retoma la ronda cuando quieras.</p><button class="btn btn-primary full" id="resume">${icon('play')} Continuar</button>`);
@@ -70,8 +71,8 @@ function pauseGame(){
  $('#resume').onclick=()=>d.close();
  d.addEventListener('close',resume,{once:true});
 }
-function settingsFields(s){return `<div class="form-grid"><label class="field">Juego<select name="mode">${MODES.filter(m=>m.id!=='cruci').map(m=>`<option value="${m.id}" ${m.id===s.mode?'selected':''}>${m.name}</option>`).join('')}</select></label><label class="field">Rondas<select name="count">${[6,8,10,15,20,30].map(n=>`<option ${n===s.count?'selected':''}>${n}</option>`).join('')}</select></label><label class="field">Tiempo para responder<select name="time">${[15,25,40,60].map(n=>`<option value="${n}" ${n===s.time?'selected':''}>${n} s</option>`).join('')}</select></label><label class="field">Nivel de cálculo y memoria<select name="difficulty">${[['easy','Suave'],['normal','Normal'],['hard','Desafiante']].map(([v,t])=>`<option value="${v}" ${v===s.difficulty?'selected':''}>${t}</option>`).join('')}</select></label></div><label class="field">Categoría de trivia<select name="category">${CATEGORIES.map(([v,t])=>`<option value="${v}" ${v===s.category?'selected':''}>${t}</option>`).join('')}</select></label><label class="check-row"><input type="checkbox" name="study" ${s.study?'checked':''}><span><b>Pausa para aprender</b><br>Avanza cuando terminen de leer la explicación.</span></label><details class="letter-settings"><summary>Letras que no saldrán en Bachillerato</summary><p class="hint">Marca las que quieras omitir. Bachillerato siempre empieza con 5 rondas de 1 minuto y permite sumar 3 rondas al terminar.</p><div class="omit-letters">${LETTERS.map(l=>`<label><input type="checkbox" name="omitLetters" value="${l}" ${(s.omitLetters||['K','Ñ','Q','W','X','Y','Z']).includes(l)?'checked':''}><span>${l}</span></label>`).join('')}</div></details>`;}
-function bindSettings(form){const select=form.querySelector('[name="mode"]');const refresh=()=>{const mode=select.value;for(const [key,show] of Object.entries({count:!['bingo','bachillerato','karaoke'].includes(mode),time:!['golf','impostor','bingo','bachillerato','karaoke'].includes(mode),difficulty:['party','numbers','memory','sequence','balance'].includes(mode),category:['party','trivia'].includes(mode),study:!['bingo','bachillerato','karaoke','impostor'].includes(mode)})){form.querySelector(`[name="${key}"]`).closest('label').hidden=!show;}form.querySelector('.letter-settings').hidden=mode!=='bachillerato';const shared=form.querySelector('[value="shared"]'),solo=form.querySelector('[value="solo"]');if(shared)shared.hidden=mode!=='impostor';if(solo)solo.hidden=['impostor','karaoke'].includes(mode);
+function settingsFields(s){return `<div class="form-grid"><label class="field">Juego<select name="mode">${MODES.filter(m=>m.id!=='cruci').map(m=>`<option value="${m.id}" ${m.id===s.mode?'selected':''}>${m.name}</option>`).join('')}</select></label><label class="field">Rondas<select name="count">${[6,8,10,15,20,30].map(n=>`<option ${n===s.count?'selected':''}>${n}</option>`).join('')}</select></label><label class="field">Tiempo para responder<select name="time">${[15,25,40,60].map(n=>`<option value="${n}" ${n===s.time?'selected':''}>${n} s</option>`).join('')}</select></label><label class="field">Dificultad<select name="difficulty">${[['easy','Suave'],['normal','Normal'],['hard','Desafiante']].map(([v,t])=>`<option value="${v}" ${v===s.difficulty?'selected':''}>${t}</option>`).join('')}</select></label></div><label class="field">Categoría de trivia<select name="category">${CATEGORIES.map(([v,t])=>`<option value="${v}" ${v===s.category?'selected':''}>${t}</option>`).join('')}</select></label><label class="check-row"><input type="checkbox" name="study" ${s.study?'checked':''}><span><b>Pausa para aprender</b><br>Avanza cuando terminen de leer la explicación.</span></label><details class="letter-settings"><summary>Letras que no saldrán en Bachillerato</summary><p class="hint">Marca las que quieras omitir. Bachillerato siempre empieza con 5 rondas de 1 minuto y permite sumar 3 rondas al terminar.</p><div class="omit-letters">${LETTERS.map(l=>`<label><input type="checkbox" name="omitLetters" value="${l}" ${(s.omitLetters||['K','Ñ','Q','W','X','Y','Z']).includes(l)?'checked':''}><span>${l}</span></label>`).join('')}</div></details>`;}
+function bindSettings(form){const select=form.querySelector('[name="mode"]');const refresh=()=>{const mode=select.value;for(const [key,show] of Object.entries({count:!['race','golf','bingo','bachillerato','karaoke'].includes(mode),time:!['race','golf','impostor','bingo','bachillerato','karaoke'].includes(mode),difficulty:['trivia','party','numbers','memory','sequence','balance'].includes(mode),category:['party','trivia'].includes(mode),study:!['bingo','bachillerato','karaoke','impostor'].includes(mode)})){form.querySelector(`[name="${key}"]`).closest('label').hidden=!show;}form.querySelector('.letter-settings').hidden=mode!=='bachillerato';const shared=form.querySelector('[value="shared"]'),solo=form.querySelector('[value="solo"]');if(shared)shared.hidden=mode!=='impostor';if(solo)solo.hidden=['impostor','karaoke'].includes(mode);
  if(form.id==='setup-form'){
    const m=MODES.find(g=>g.id===mode);
    $('#modal-title').textContent=m.name;
@@ -120,9 +121,9 @@ function stopStream(){streamGeneration++;clearTimeout(reconnectTimer);streamAbor
 async function connectStream(attempt=0){const generation=++streamGeneration;clearTimeout(reconnectTimer);if(polling)return pollState(generation);streamAbort?.abort();const controller=new AbortController();streamAbort=controller;try{const r=await fetch('api/events',{headers:{Authorization:'Bearer '+token},signal:controller.signal});if(!r.ok)throw new Error('No se pudo recuperar la sala.');connection('');const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';while(generation===streamGeneration){const {done,value}=await reader.read();if(done)throw new Error('Conexión interrumpida');buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n\n'))>=0){const event=buffer.slice(0,i);buffer=buffer.slice(i+2);if(event.startsWith('event: replaced')){stopStream();token=null;session.remove();room=null;renderKey='';navigate('home');toast('Esta sesión se abrió en otra pestaña.');return;}if(event.startsWith('event: ended')){stopStream();token=null;session.remove();room=null;renderKey='';navigate('home');toast('La sala terminó o saliste de ella.');return;}const line=event.split('\n').find(s=>s.startsWith('data: '));if(line)accept(JSON.parse(line.slice(6)));}}}catch(e){if(controller.signal.aborted||generation!==streamGeneration||!token)return;connection('Reconectando con tu sala… Tus respuestas confirmadas se conservan.');reconnectTimer=setTimeout(async()=>{try{const r=await api('state');accept(r.state);connectStream(0);}catch{if(attempt>=5){connection('No pudimos recuperar la sala. Puedes salir y volver a entrar.');return;}connectStream(attempt+1);}},Math.min(5000,800*2**attempt));}}
 function accept(state){
  if(!state||(!localRoom&&room&&state.code===room.code&&state.version<room.version))return;
- if(!room||state.phase!==room.phase&&['lobby','bingo','bach-writing','spy-role','karaoke'].includes(state.phase))window.scrollTo(0,0);
+ if(!room||state.phase!==room.phase&&['lobby','bingo','bach-ready','bach-writing','spy-role','karaoke'].includes(state.phase))window.scrollTo(0,0);
  document.body.classList.toggle('in-match',state.phase!=='lobby');offset=state.serverNow-Date.now();room=state;groupChat.update(state);view='room';Audio.setScene(state.phase);renderRoom();}
-async function action(a){if(localRoom){if(['golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(localRoom,localRoom.players[0],a,Date.now());else if(a.type==='answer')answer(localRoom,'local',a.value,a.roundId,Date.now());else if(a.type==='next'&&['reveal','bach-score'].includes(localRoom.phase))nextRound(localRoom,Date.now());else if(a.type==='replay'){const s=localRoom.settings;await startLocal(s);return;}accept(snapshot(localRoom,'local'));return;}const active=token;
+async function action(a){if(localRoom){if(['race','golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(localRoom,localRoom.players[0],a,Date.now());else if(a.type==='answer')answer(localRoom,'local',a.value,a.roundId,Date.now());else if(a.type==='next'&&['reveal','bach-score'].includes(localRoom.phase))nextRound(localRoom,Date.now());else if(a.type==='replay'){const s=localRoom.settings;await startLocal(s);return;}accept(snapshot(localRoom,'local'));return;}const active=token;
  const r=await api('action',a);
  if(token&&active===token&&r.state&&room&&r.state.version>=room.version)accept(r.state);}
 async function safeAction(a){try{await action(a);}catch(e){toast(e.message);}}
@@ -133,7 +134,11 @@ function renderRoom(){if(!room)return;if(room.phase==='karaoke'){if(karaoke){kar
  if(room.phase==='bingo'){if(specialKind==='bingo'){specialView.update(room);return;}cleanup();specialKind='bingo';specialView=createBingoView(main,room,{send:action,onExit:()=>confirmLeave()});return;}
  if(room.phase.startsWith('bach-')){if(specialKind==='bach'){specialView.update(room);return;}cleanup();specialKind='bach';specialView=createBachView(main,room,{send:action,onExit:()=>confirmLeave(),now});return;}
  if(room.settings.mode==='impostor'&&(room.phase.startsWith('spy-')||room.phase==='reveal')){if(specialKind==='impostor'){specialView.update(room);return;}cleanup();specialKind='impostor';specialView=createImpostorView(main,room,{send:action,onExit:()=>confirmLeave(),now});return;}
- if(room.settings.mode==='golf'&&['playing','reveal'].includes(room.phase)){if(specialKind==='golf'){specialView.update(room);return;}cleanup();specialKind='golf';specialView=createGolfView(main,room,{send:action,onExit:()=>confirmLeave(),now,reduced});return;}
+ if(['race','golf'].includes(room.settings.mode)&&['playing','reveal'].includes(room.phase)){
+   const key=room.settings.mode+room.question.id;
+   if(specialKind===key){specialView.update(room);return;}
+   cleanup();specialKind=key;specialView=sportsView(main,room,{send:action,relay:data=>api('race',data),onExit:()=>confirmLeave(),now,reduced});return;
+ }
  const q=room.question;const key=room.phase+':'+room.index+':'+!!room.myAnswer+':'+(q?.study?'study':'')+':'+room.hostId;
  if(room.phase==='lobby'){renderLobby();return;}if(room.phase==='results'){if(renderKey!==key){renderKey=key;results();window.scrollTo(0,0);}else characterStage?.update([...room.players].sort((a,b)=>b.score-a.score));return;}
  if(key===renderKey){updateGameBits();return;}renderKey=key;
@@ -141,7 +146,7 @@ function renderRoom(){if(!room)return;if(room.phase==='karaoke'){if(karaoke){kar
     window.scrollTo(0,0);
     page(`<div class="game-shell quiz">${header(room)}<section class="stage countdown">
       <h2>${room.index===0?'¡Prepárate!':'Siguiente reto'}</h2><div class="count-number" id="count-number"></div>
-      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':'Suma puntos por tu rapidez y tus rachas.'}</p>
+      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':room.settings.mode==='golf'?'Toca para apuntar y ajusta la potencia.':room.settings.mode==='race'?'Esquiva los muros y salta las barras. Usa los botones o las flechas y la barra espaciadora.':'Suma puntos por tu rapidez y tus rachas.'}</p>
     </section></div>`);
     updateGameBits();return;
  }

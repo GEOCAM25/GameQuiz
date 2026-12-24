@@ -1,3 +1,5 @@
+import {tracks,verifyRun,raceDuration} from './race.mjs'
+import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
 import {reserveLook,characterFor,EMOTES} from './characters.mjs';
 import {courseFor,golfShot,settleGolf} from './golf.mjs';
@@ -8,11 +10,26 @@ export const normalize=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f
 export function seeded(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 export function shuffle(arr,rng=Math.random){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function choices(answer,rng){const a=new Set([answer]);for(let n=1;a.size<4;n++)a.add(answer+(rng()>.5?n:-n));return shuffle([...a],rng).map(String);}
-export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[]}={}){
+export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true}={}){
  const rng=seeded(seed),hard=difficulty==='hard',easy=difficulty==='easy';
  const raw=category==='english'?ENGLISH:category==='learn'?LEARN:bank;
  const pool=shuffle(raw.filter(q=>q&&typeof q.q==='string'&&Array.isArray(q.o)&&q.o.length===4&&q.o.every(o=>typeof o==='string')&&Number.isInteger(q.c)&&q.c>=0&&q.c<4),rng);
  if(!pool.length&&['trivia','party'].includes(mode))throw new Error('La categoría no contiene preguntas válidas.');
+ if(mode==='trivia'&&mixEasy){
+  const light=shuffle(EASY[category]||[],rng)
+  const used=new Set(light.map(q=>q.q.toLowerCase()))
+  const deep=pool.filter(q=>!used.has(q.q.toLowerCase()))
+  pool.length=0
+  // Keep a majority of short questions in a standard match, with varied placement.
+  while(light.length||deep.length){
+    const block=hard?[0,0,0,1]:easy?[1,1,1,1,0]:[1,1,0]
+    for(const soft of shuffle(block,rng)){
+      const q=soft?light.pop()||deep.pop():deep.pop()||light.pop()
+      if(q)pool.push(q)
+    }
+  }
+ }
+ let lastRule,streak=0
  const sentences=shuffle(SENTENCES,rng);let qi=0,wi=0;
  const kinds=shuffle(['trivia','numbers','memory','words','sequence','reaction'],rng);
  return Array.from({length:Math.max(1,Math.min(mode==='trivia'?pool.length:30,count))},(_,i)=>{
@@ -20,12 +37,13 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   const base={id:`${seed}-${i}`,kind,emoji:'✦',explanation:'',study:null};
   if(kind==='trivia'){
    const q=pool[qi++%pool.length],order=shuffle([0,1,2,3],rng);
-   return {...base,prompt:q.q,options:order.map(k=>q.o[k]),answer:order.indexOf(q.c),emoji:q.e||'🧠',img:qi%5===1?'arcade/reference/'+category+'.svg':null,explanation:q.explanation||`La respuesta del banco es «${q.o[q.c]}». Puedes repasarla al terminar.`};
+   return {...base,prompt:q.q,options:order.map(k=>q.o[k]),answer:order.indexOf(q.c),emoji:q.e||'🧠',img:qi%3===1?'arcade/reference/'+category+'.svg':null,explanation:q.explanation||`La respuesta del banco es «${q.o[q.c]}». Puedes repasarla al terminar.`};
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
+  if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
-  if(kind==='stroop'){const colors=[['Verde','#218759'],['Azul','#3864c0'],['Rojo','#c7364b'],['Morado','#8750a9']],ink=Math.floor(rng()*4),word=(ink+1+Math.floor(rng()*3))%4;return {...base,prompt:'¿De qué color es la tinta?',word:colors[word][0],ink:colors[ink][1],options:colors.map(c=>c[0]),answer:ink,emoji:'🎨',explanation:'La tinta era '+colors[ink][0].toLowerCase()+'. Separar el significado de la palabra y su color entrena la atención selectiva.'};}
+  if(kind==='stroop'){const colors=[['Verde','#218759'],['Azul','#3864c0'],['Rojo','#c7364b'],['Morado','#8750a9']],ink=Math.floor(rng()*4),word=(ink+1+Math.floor(rng()*3))%4;const rule=streak>=2?!lastRule:rng()<.5;streak=rule===lastRule?streak+1:1;lastRule=rule;return {...base,readWord:rule,prompt:rule?'¿Qué palabra está escrita?':'¿De qué color es la tinta?',word:colors[word][0],ink:colors[ink][1],options:colors.map(c=>c[0]),answer:rule?word:ink,emoji:'🎨',explanation:'Decía «'+colors[word][0]+'» en tinta '+colors[ink][0].toLowerCase()+'. Se pedía '+(rule?'la palabra.':'el color de la tinta.')};}
   if(kind==='balance'){const a=2+Math.floor(rng()*20),b=2+Math.floor(rng()*12),target=a+b,answerText=a+' + '+b,o=shuffle([answerText,(a+1)+' + '+b,a+' + '+(b+3),(a+4)+' + '+b],rng);return {...base,prompt:'Equilibra la balanza: '+target,options:o,answer:o.indexOf(answerText),emoji:'⚖️',explanation:answerText+' = '+target+'. Las otras expresiones suman '+(target+1)+', '+(target+3)+' y '+(target+4)+'.'};}
   if(kind==='numbers'){
    const a=1+Math.floor(rng()*(hard?40:easy?9:15)),b=1+Math.floor(rng()*(hard?12:easy?9:12));
@@ -70,7 +88,7 @@ export function begin(room,now=Date.now(),bank=[]){
  if(!['lobby','results'].includes(room.phase))throw new Error('Ya hay una partida en curso.');
  if(room.settings.mode==='karaoke'){room.phase='karaoke';return;}
  if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3)throw new Error('Impostor necesita al menos 3 personas.');
- room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='bachillerato'?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank});
+ room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank});
  room.players.forEach(p=>{p.score=0;p.correct=0;p.streak=0;p.bestStreak=0;});
  room.history=[];room.index=-1;nextRound(room,now);
 }
@@ -79,13 +97,13 @@ export function nextRound(room,now=Date.now()){
  room.index++;room.answers={};
  if(room.index>=room.rounds.length){room.phase='results';room.deadline=0;return;}
  if(room.settings.mode==='bingo'){startBingo(room,now,seeded(room.seed));return;}
- if(room.settings.mode==='bachillerato'){startBach(room,now,seeded(room.seed+room.index*197));return;}
+ if(room.settings.mode==='bachillerato'){room.bach=null;room.phase='bach-ready';room.startedAt=room.deadline=0;return;}
  if(room.settings.mode==='impostor'){startImpostor(room,now,seeded(room.seed+room.index*17));return;}
- room.phase='countdown';room.startedAt=now+(room.code==='SOLO'?(room.index===0?1800:0):3000);
+ room.phase='countdown';room.startedAt=now+(room.code==='SOLO'?(room.index===0||room.settings.mode==='race'?1800:0):3000);
  if(room.startedAt===now)room.phase='playing';
  const q=room.rounds[room.index];
  if(q.kind==='golf')room.golf=Object.fromEntries(room.players.map(p=>[p.id,{x:q.course.start[0],y:q.course.start[1],strokes:0,sunk:false,readyAt:0,path:[],at:0}]));
- room.deadline=room.startedAt+(q.kind==='golf'?90000:(q.studyMs||0)+(q.waitMs||0)+room.settings.time*1000);
+ room.deadline=room.startedAt+(q.kind==='race'?raceDuration:q.kind==='golf'?90000:(q.studyMs||0)+(q.waitMs||0)+room.settings.time*1000);
 }
 export function evaluate(q,value){
  if(q.kind==='words')return typeof value==='string'&&normalize(value)===normalize(q.answer);
@@ -101,7 +119,7 @@ export function answer(room,playerId,value,roundId,now=Date.now()){
  if(room.answers[playerId])return room.answers[playerId];
  if(q.studyMs&&now<room.startedAt+q.studyMs)throw new Error('Primero observa las fichas.');
  if((q.options&&(!Number.isInteger(value)||value<0||value>=q.options.length))||(q.kind==='words'&&(typeof value!=='string'||value.length>200))||(q.kind==='reaction'&&value!=='go'))throw new Error('Respuesta no válida.');
- if(['golf','impostor'].includes(q.kind))throw new Error('Usa los controles de este minijuego.');
+ if(['race','golf','impostor'].includes(q.kind))throw new Error('Usa los controles de este minijuego.');
  const early=q.kind==='reaction'&&now<room.startedAt+q.waitMs;
  const correct=!early&&evaluate(q,value);
  const elapsed=Math.max(0,now-room.startedAt-(q.studyMs||q.waitMs||0));
@@ -150,8 +168,22 @@ function award(room,p,result){const priorStreak=p.streak,priorBestStreak=p.bestS
 function finishSpy(room,winner,now,reason){const s=room.impostor;s.outcome={winner,reason};for(const p of room.players){const spy=s.impostors.includes(p.id),won=spy?winner==='impostors':winner==='detectives',voteRight=!spy&&s.impostors.includes(s.votes[p.id]),bonus=voteRight&&winner!=='cancelled'?200:0;award(room,p,{value:s.votes[p.id]||'Sin voto',correct:won,points:(won?800:0)+bonus,basePoints:won?800:0,speedBonus:0,streakBonus:bonus,elapsed:now-room.startedAt});}room.phase='reveal';room.history.push({id:room.rounds[room.index].id,prompt:room.rounds[room.index].prompt,kind:'impostor',answer:s.word,explanation:reason,answers:structuredClone(room.answers)});room.deadline=room.settings.study?0:now+12000;}
 export function gameAction(room,p,a,now=Date.now()){
  if(a.type==='bingo')return bingoAction(room,p,a,now,n=>finishBingo(room,n));
+ if(a.type==='bach'&&a.kind==='draw'){
+   if(room.phase!=='bach-ready'||room.settings.mode!=='bachillerato'||p.id!==room.hostId||a.roundId!==room.rounds[room.index].id)throw Error('Solo el anfitrión puede sortear la letra al inicio de la ronda.')
+   startBach(room,now,seeded(room.seed+room.index*197));return
+ }
  if(a.type==='bach')return bachAction(room,p,a,now,n=>scoreBach(room,n));
  if(a.type==='bachExtend'){if(p.id!==room.hostId||room.phase!=='results'||room.settings.mode!=='bachillerato')throw new Error('La ampliación se elige al terminar la partida.');for(let i=0;i<3;i++)room.rounds.push({id:room.code+'-extra-'+room.rounds.length,kind:'bachillerato',prompt:'Bachillerato · ronda '+(room.rounds.length+1)});room.index=room.rounds.length-4;nextRound(room,now);return;}
+ if(a.type==='race'){
+   const run=verifyRun(room,p,a,now)
+   if(!run.finish)throw Error('Aún no cruzas la meta.')
+   if(room.answers[p.id])return
+   const elapsed=Math.round(run.finish*1000/30)
+   const points=Math.max(100,1800-Math.round(elapsed/40))
+   award(room,p,{value:(elapsed/1000).toFixed(2)+' s',elapsed,points,basePoints:points,speedBonus:0,streakBonus:0,correct:true})
+   if(room.players.filter(x=>x.connected).every(x=>room.answers[x.id]))reveal(room,now)
+   return
+ }
  if(a.type==='golf')return golfShot(room,p.id,a,now,award,reveal);
  if(a.type==='impostor')return spyAction(room,p,a,now,(...v)=>finishSpy(room,...v));
  if(a.type==='emote'){if(!['lobby','reveal','results'].includes(room.phase))throw new Error('Baila al terminar la ronda o en la sala.');if(!EMOTES.includes(a.kind))throw new Error('Emote inválido.');if(p.emote&&now-p.emote.at<3000)throw new Error('Espera un momento antes de otro emote.');p.emote={kind:a.kind,at:now};return;}

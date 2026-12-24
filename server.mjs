@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import {applyAction} from './hosting/actions.mjs';
 import {createMatch,addPlayer,tick,snapshot,validSettings,playerLeft} from './arcade/engine.mjs';
+import {verifyRun,racePoint} from './arcade/race.mjs'
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 const id=()=>randomBytes(24).toString('base64url');
@@ -29,7 +30,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    if(route.startsWith('/api/')){
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'5.1.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'6.0.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -46,6 +47,13 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
      return json(res,200,join(room,data));
     }
     const s=getSession(req),{room,p}=s;
+    if(route==='/api/race'&&req.method==='POST'){
+      if(limited('run:'+s.token,200,60000))return json(res,429,{error:'Reduce la frecuencia.'});
+      const a=await body(req),pos=racePoint(verifyRun(room,p,a,clock()),p.id)
+      if(room.positions?.roundId!==a.roundId)room.positions={roundId:a.roundId,players:{}}
+      room.positions.players[p.id]=pos
+      return json(res,200,{runners:Object.values(room.positions.players)})
+    }
     if(route==='/api/ping'&&req.method==='GET')return json(res,200,{ok:true,serverNow:clock()});
     if(route==='/api/state'&&req.method==='GET'){return json(res,200,{state:snapshot(room,p.id,clock())});}
     if(route==='/api/events'&&req.method==='GET'){
@@ -73,6 +81,15 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    if(!file.startsWith(ROOT+path.sep))return json(res,404,{error:'No encontrado.'});
    const ext=path.extname(file);if(!MIME[ext])return json(res,404,{error:'No encontrado.'});
    const st=await stat(file);if(!st.isFile())return json(res,404,{error:'No encontrado.'});
+   if(ext==='.mp3'&&req.headers.range){
+     const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
+     const start=Number(range?.[1]),end=Math.min(st.size-1,range?.[2]?Number(range[2]):st.size-1)
+     if(!range||start>end||start>=st.size){res.writeHead(416,{'Content-Range':'bytes */'+st.size});res.end();return}
+     res.writeHead(206,{'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Content-Range':'bytes '+start+'-'+end+'/'+st.size,'Content-Length':end-start+1})
+     if(req.method==='HEAD')res.end();else res.end((await readFile(file)).subarray(start,end+1))
+     return
+   }
+   if(ext==='.mp3')res.setHeader('Accept-Ranges','bytes')
    res.writeHead(200,{'Content-Type':MIME[ext],'Cache-Control':'no-cache','Content-Length':st.size});
    if(req.method==='HEAD')res.end();else res.end(await readFile(file));
   }catch(e){if(res.headersSent){res.end();return;}json(res,e.code==='ENOENT'?404:(e.status||400),{error:e.code==='ENOENT'?'No encontrado.':e.message||'No se pudo completar la acción.'});}

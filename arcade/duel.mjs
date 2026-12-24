@@ -59,7 +59,7 @@ export function createDuel(root,{loadBank,exit,reduced}) {
         trivia:'Tienen 15 segundos para elegir la respuesta correcta.',
         numbers:'Resuelvan sumas, restas y multiplicaciones.',
         sequence:'Descubran qué número sigue en la serie.',
-        stroop:'Elijan el color de la tinta e ignoren la palabra.'
+        stroop:'Fíjense si se pide la palabra o la tinta.'
       })[fields.theme.value]
     }
     refresh()
@@ -114,7 +114,7 @@ export function createDuel(root,{loadBank,exit,reduced}) {
         (last.correct?'¡Acierto! +1':'¡Punto para ti! +1'):(last.correct?'Punto del rival':'Fallaste · Punto del rival')
       body=`<div class="duel-q ${q.kind}">
         ${reveal?`<div class="duel-outcome ${last.point===i?'win':''}" role="status">${status}</div>`:
-          q.kind==='stroop'?`<small>Color de la tinta</small><strong style="color:${q.ink}">${esc(q.word)}</strong>`:`<strong>${esc(q.prompt)}</strong>`}
+          q.kind==='stroop'?`<small>${q.readWord?'Lee la palabra':'Color de la tinta'}</small><strong style="color:${q.ink}">${esc(q.word)}</strong>`:`<strong>${esc(q.prompt)}</strong>`}
       </div>
       <div class="duel-choices">${q.options.map((o,j)=>{
         const good=reveal&&q.answer===j, bad=reveal&&last.seat===i&&!last.correct&&last.value===j
@@ -179,7 +179,7 @@ export function createDuel(root,{loadBank,exit,reduced}) {
     series[i]++
     const row={date:Date.now(),names:config.names,theme:config.theme,scores:g.scores}
     storage.set(resultsKey,[row,...results()].slice(0,20))
-    const summary=g.recaps.map(r=>`<li><span>${esc(r.q.kind==='stroop'?'Tinta de «'+r.q.word+'»':r.q.prompt)}<b>${esc(r.q.options[r.q.answer])}</b></span>
+    const summary=g.recaps.map(r=>`<li><span>${esc(r.q.kind==='stroop'?(r.q.readWord?'Palabra «':'Tinta de «')+r.q.word+'»':r.q.prompt)}<b>${esc(r.q.options[r.q.answer])}</b></span>
       <span>${r.point===null?'Sin punto':'+1 '+esc(config.names[r.point])}</span></li>`).join('')
     root.innerHTML=`<section class="duel-finish">
       <img class="cup-prize" src="arcade/media/trophy.webp" alt="">
@@ -204,13 +204,21 @@ export function createDuel(root,{loadBank,exit,reduced}) {
   function pause(){
     if(game&&['play','countdown','reveal'].includes(game.phase)){freeze(game,now());paint()}
   }
+  // Two-finger taps on iOS can suppress both compatibility click events.
+  on(root,'pointerdown',e=>{
+    const b=e.target.closest('[data-duel="choose"],[data-duel="ready"]')
+    if(!b||b.disabled||(e.pointerType==='mouse'&&e.button!==0)||!root.contains(b))return
+    e.preventDefault()
+    Audio.unlock()
+    play(+b.dataset.seat,+b.dataset.choice)
+  })
   on(root,'click',e=>{
     const b=e.target.closest('[data-duel]')
     if(!b||b.disabled||!root.contains(b))return
     Audio.unlock();if(b.dataset.duel!=='choose')Audio.sfx('tap')
     const {duel,seat,choice}=b.dataset
     switch(duel){
-      case 'ready': case 'choose':play(+seat,+choice);break
+      case 'ready': case 'choose':if(!window.PointerEvent||e.detail===0)play(+seat,+choice);break
       case 'flip':aligned=!aligned;$('.duel-board').classList.toggle('aligned',aligned);b.setAttribute('aria-pressed',String(aligned));break
       case 'leave':exit();break
       case 'pause':pause();break

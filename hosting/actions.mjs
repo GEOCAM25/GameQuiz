@@ -4,10 +4,14 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
  const host=room.hostId===p.id;
  function karaoke(room,p,cmd){
   const k=room.karaoke,host=room.hostId===p.id;
-  if(cmd.kind==='add'){
+  const club=typeof cmd.video==='string'&&/^club:[0-5]$/.test(cmd.video)
+  if(cmd.kind==='sing'){
+   if(!host||!club)throw Error('Solo el anfitrión elige la pista actual.')
+   k.now={id:id(),video:cmd.video,title:String(cmd.title).slice(0,90),singer:p.name,by:p.id};k.playing=true
+  }else if(cmd.kind==='add'){
    if(k.queue.length>=50)throw new Error('La cola tiene 50 canciones. Espera a que avance.');
    if(k.queue.filter(q=>q.by===p.id).length>=3)throw new Error('Puedes tener hasta 3 canciones pendientes.');
-   if(!/^[a-zA-Z0-9_-]{11}$/.test(String(cmd.video||'')))throw new Error('Pega un enlace válido de YouTube.');
+   if(typeof cmd.video!=='string'||!club&&!/^[a-zA-Z0-9_-]{11}$/.test(String(cmd.video||'')))throw new Error('Pega un enlace válido de YouTube.');
    k.queue.push({id:id(),video:cmd.video,title:String(cmd.title||'Mi canción').slice(0,90),singer:p.name,by:p.id});
   }else if(!host)throw new Error('Solo el anfitrión controla el escenario.');
   else if(cmd.kind==='next'){k.now=k.queue.shift()||null;k.playing=!!k.now;}
@@ -27,7 +31,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
       begin(room,clock(),qs);room.rounds.forEach(q=>q.id=id());
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['race','golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
      else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};

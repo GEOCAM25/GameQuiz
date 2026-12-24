@@ -1,0 +1,159 @@
+import {esc,toast} from './ui.mjs'
+import {Audio} from './audio.mjs'
+import {tracks,runner,hz,step,pilot} from './race.mjs'
+import {course} from './course.mjs'
+import {green} from './green.mjs'
+
+export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
+ let s=initial,disposed=false,raf,lastDraw=-100,game,busy=false,finishKey=''
+ const q=s.question,golf=q.kind==='golf',solo=s.code==='SOLO',level=golf?q.course:tracks[q.track],$=sel=>root.querySelector(sel)
+ const controller=new AbortController()
+ const on=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal})
+ const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,look:{color:['#bcff23','#ff9137','#ff54aa'][i]}})):[]
+ const people=[...s.players,...bots],others=new Map(),live=new Map()
+ const run=runner()
+ let keys='',direction=0,jump=0,lastPost=-1e5,posting=false,lastTry=0,noticeUntil=0
+ let angle=0,power=.5,ready=false
+ if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
+ else bots.forEach((bot,i)=>others.set(bot.id,runner(i+1)))
+ root.innerHTML=`<section class="sports ${golf?'putt':'sprint'}">
+   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar.':'Pista de obstáculos en tres dimensiones'}"></canvas>
+   <div class="sport-top">
+    <button class="sport-out" aria-label="Salir de la partida">×</button>
+    <div><small>${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:''}</small><b>${esc(level.name)}</b></div>
+    <strong id="seconds"></strong>
+   </div>
+   <div class="sport-hud"><b id="sport-label"></b>${golf?'<button id="zoom">Ver campo</button>':'<b id="place"></b>'}</div>
+   <div class="sport-tip" role="status"></div>
+   ${golf?`<div class="swing">
+      <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
+      <label>Potencia <output id="percent">50%</output><input id="power" type="range" min="5" max="100" value="50"></label>
+      <button id="strike" class="btn btn-primary">Golpear</button>
+   </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button><button id="jump">Saltar</button></div>
+   <div class="distance"><i></i></div>`}
+   <div class="sport-finish" hidden></div>
+ </section>`
+ const cv=$('canvas'),tip=$('.sport-tip')
+ window.scrollTo(0,0)
+ $('.sport-out').onclick=onExit
+ function say(msg,ms=2000){tip.textContent=msg;noticeUntil=performance.now()+ms}
+ function drawResult(){
+   const h=s.history.at(-1),mine=h?.mine,key=s.hostId+':'+s.phase+':'+s.players.length
+   if(key===finishKey)return
+   finishKey=key
+   const end=s.phase==='reveal',panel=$('.sport-finish')
+   panel.hidden=false
+   const places=[...bots.map((b,i)=>({name:b.name,time:others.get(b.id).finish||Infinity})),{name:'Tú',time:run.finish||Infinity}].sort((a,b)=>a.time-b.time)
+   const status=golf?(mine?.correct?'¡Dentro!':'Fin del hoyo'):mine?.correct?'¡Meta!':'Fin del tiempo'
+   const self=golf?s.golf[s.me].strokes+(s.golf[s.me].strokes===1?' golpe':' golpes'):(run.finish/hz).toFixed(2)+' s'
+   panel.innerHTML=`<div><small>${esc(level.name)}</small><h2>${end?status:golf?'Hoyo terminado':'¡Meta!'}</h2>
+    <b>${end?(mine?.correct?esc(golf?self:mine.value)+' · ':'')+'+'+(mine?.points||0)+' puntos':self}</b>
+    ${bots.length?`<ol>${places.map(p=>`<li>${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
+    `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${esc(p.avatar)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
+    ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}</div>`
+   if($('#sport-next'))$('#sport-next').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await send({type:'next'})}catch(err){toast(err.message);b.disabled=false}}
+ }
+ function update(state){
+   s=state
+   if(state.phase==='reveal'||state.myAnswer)drawResult()
+ }
+ function aim(a){
+   angle=a
+   $('#direction').value=Math.round(angle*180/Math.PI)
+   $('#degrees').textContent=$('#direction').value+'°'
+ }
+ function shoot(){
+   if(!ready||busy||s.phase!=='playing'||s.myAnswer)return
+   busy=true;Audio.sfx('stroke')
+   send({type:'golf',roundId:q.id,angle,power}).catch(e=>toast(e.message)).finally(()=>busy=false)
+ }
+ function initGolf(){
+   game=green(cv,s);aim(angle)
+   say('Toca el césped para apuntar',3800)
+   $('#direction').oninput=e=>aim(+e.target.value*Math.PI/180)
+   $('#power').oninput=e=>{power=+e.target.value/100;$('#percent').textContent=e.target.value+'%'}
+   $('#zoom').onclick=e=>e.target.textContent=game.zoom()?'Ver campo':'Acercar'
+   $('#strike').onclick=shoot
+   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(ready)aim(game.aim(e,s.golf[s.me]))}
+   cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)&&ready)aim(game.aim(e,s.golf[s.me]))}
+ }
+ function initRace(){
+   game=course(cv,level,people,s.me)
+   say(solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
+   for(const b of root.querySelectorAll('[data-steer]')){
+     b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);direction=+b.dataset.steer}
+     b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{if(direction===+b.dataset.steer)direction=0}
+   }
+   $('#jump').onpointerdown=e=>{e.preventDefault();jump=5}
+   $('#jump').onclick=e=>{if(e.detail===0)jump=5}
+   on(window,'keydown',e=>{
+     if(e.target.matches('input,textarea')||document.querySelector('dialog[open]'))return
+     if(['ArrowLeft','KeyA'].includes(e.code))direction=-1
+     else if(['ArrowRight','KeyD'].includes(e.code))direction=1
+     else if(['Space','ArrowUp','KeyW'].includes(e.code)){if(!e.repeat)jump=5}
+     else return
+     e.preventDefault()
+   })
+   on(window,'keyup',e=>{if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))direction=0})
+   on(window,'blur',()=>direction=jump=0)
+ }
+ async function sync(ms){
+   if(posting||solo||ms-lastPost<550||!keys.length||s.myAnswer)return
+   posting=true;lastPost=ms
+   try{
+     const result=await relay({roundId:q.id,keys})
+     for(const p of result.runners)if(p.id!==s.me){
+       live.set(p.id,p)
+       if(!others.has(p.id))others.set(p.id,{...p})
+     }
+   }catch{if(!disposed&&s.phase==='playing')say('Sincronizando…',700)}
+   finally{posting=false}
+ }
+ function raceFrame(ms,t){
+   const goal=Math.min(2250,Math.floor((t-s.startedAt)*hz/1000))
+   while(!run.finish&&run.f<goal){
+     const k=direction+1+(jump?3:0)
+     if(jump)jump=run.y>0?jump-1:0
+     keys+=k;step(run,level,k)
+     if(run.fall===21)say('¡Ups! Vuelve a intentarlo',900)
+     if(run.boost===29)say('¡Turbo!',800)
+   }
+   for(const [i,b] of bots.entries()){
+     const p=others.get(b.id)
+     while(!p.finish&&p.f<goal-4-i*6)step(p,level,pilot(p,level,i))
+   }
+   if(run.finish&&!busy&&!s.myAnswer&&s.phase==='playing'&&ms-lastTry>450){
+     lastTry=ms;busy=true
+     send({type:'race',roundId:q.id,keys}).catch(e=>{if(!disposed)say(e.message)}).finally(()=>busy=false)
+   }else if(!run.finish&&s.phase==='playing')sync(ms)
+   for(const [id,p] of live){
+     const v=others.get(id)
+     for(const k of ['x','y','z'])v[k]+=(p[k]-v[k])*.16
+     v.f++;v.finish=p.finish
+   }
+   const pos=1+[...others.values()].filter(p=>p.z>run.z||p.finish&&p.finish<run.finish).length
+   $('#place').textContent=pos+'º de '+(bots.length+s.players.length)
+   $('#sport-label').textContent=Math.floor(run.z)+' / '+level.length+' m'
+   $('.distance i').style.width=(100*run.z/level.length)+'%'
+   game.draw(run,others,reduced)
+ }
+ function render(ms){
+   if(disposed)return
+   raf=requestAnimationFrame(render)
+   if(document.hidden||ms-lastDraw<(game.webgl?14:40))return
+   lastDraw=ms
+   const t=now()
+   if(ms>=noticeUntil)tip.textContent=''
+   $('#seconds').textContent=s.phase==='playing'?Math.max(0,Math.ceil((s.deadline-t)/1000))+' s':'✓'
+   if(s.phase!=='playing'||s.myAnswer)return
+   if(!golf){raceFrame(ms,t);return}
+   const b=s.golf[s.me]
+   ready=!b.sunk&&b.strokes<8&&t>=b.readyAt
+   $('#strike').disabled=!ready||busy
+   $('#sport-label').textContent='Golpes · '+b.strokes+'/8'
+   game.draw(s,t,angle,power,ready,reduced)
+ }
+ if(golf)initGolf();else initRace()
+ update(s);raf=requestAnimationFrame(render)
+ return {update,destroy(){disposed=true;cancelAnimationFrame(raf);controller.abort();game.destroy()}}
+}
