@@ -1,3 +1,4 @@
+import {recordTableDuel} from './progress.mjs'
 import {curatedDuelBank} from './duel-questions.mjs'
 import {esc,icon,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
@@ -187,8 +188,8 @@ export function createDuel(root,{loadBank,exit,reduced,onOnline}) {
     document.body.classList.remove('duel-open')
     const g=game,i=g.winner
     series[i]++
-    const row={date:Date.now(),names:config.names,theme:config.theme,scores:g.scores}
-    storage.set(resultsKey,[row,...results()].slice(0,20))
+    const row={date:Date.now(),names:config.names,theme:config.theme,scores:g.scores,rounds:g.recaps.length}
+    recordTableDuel(row);storage.set(resultsKey,[row,...results()].slice(0,20))
     const summary=g.recaps.map(r=>`<li><span>${esc(r.q.kind==='stroop'?(r.q.readWord?'Palabra «':'Tinta de «')+r.q.word+'»':r.q.prompt)}<b>${esc(r.q.options[r.q.answer])}</b></span>
       <span>${r.point===null?'Sin punto':'+1 '+esc(config.names[r.point])}</span></li>`).join('')
     root.innerHTML=`<section class="duel-finish">

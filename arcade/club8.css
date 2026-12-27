@@ -5,7 +5,7 @@
 .table-head small{font-size:15px;font-weight:bold;color:#ffdb4e;letter-spacing:.1px}
 .table-head small span{color:white}
 .table-head button{font-weight:bold;background:#ffffff1d;color:white;border:1px solid #ffffff50;padding:6px 12px;border-radius:50px;font-size:13px;cursor:pointer}
-.board8{position:relative;aspect-ratio:1.1;width:min(100%,max(275px,calc((100dvh - 345px)*1.1)));margin:auto;filter:drop-shadow(0 5px 6px #0e063999)}
+.board8{position:relative;aspect-ratio:1.43;width:min(100%,max(275px,calc((100dvh - 345px)*1.43)));margin:auto;filter:drop-shadow(0 5px 6px #0e063999)}
 .board8.overhead{aspect-ratio:1;width:min(100%,max(275px,100dvh - 345px))}
 .board8 canvas{display:block;width:100%;height:100%}
 .pick8{position:absolute;translate:-50% -50%;background:#fff;border:2px solid #ffd646;color:#282050;width:clamp(20px,5vw,28px);aspect-ratio:1;border-radius:50%;padding:0;box-shadow:0 0 0 3px #4623b0;font-weight:bold;line-height:1}
@@ -173,3 +173,57 @@
 @media(max-width:480px){.bowl-score{grid-template-columns:repeat(5,minmax(0,1fr))}.bowl-score>div{padding:3px}}
 @media(min-width:870px){.bowl-controls{grid-template-columns:auto repeat(4,minmax(80px,1fr)) 135px;align-items:center}.bowl-controls .table-cameras,.bowl-controls .btn{grid-column:auto}}
 @media(max-height:535px) and (orientation:landscape){.bowl-controls{grid-column:2;grid-row:1/5;display:flex;flex-direction:column;justify-content:center;padding:6px;gap:3px}.bowl-controls input{height:19px}.bowl-controls .table-cameras button{min-height:32px;padding:4px 6px}.bowl-controls .btn{min-height:36px}.bowl-score>div{padding:2px}.bowl-score strong{font-size:11px}.bowl-score span b{min-height:14px;font-size:11px}}
+
+/* Pool only — warm walnut club, regulation cloth, quiet details and compact scorecard. */
+.pool-sport{background:radial-gradient(ellipse at 50% 0%,#334b3e 0%,#142820 52%,#101b17 100%);gap:6px}
+.pool-sport .table-head{background:linear-gradient(135deg,#24382e,#17241d);border:1px solid #a7895552;box-shadow:0 3px 8px #0b130e44}
+.pool-sport .table-head small{color:#d7bd83;letter-spacing:.13em;font-size:10px}
+.pool-sport .table-head b{color:#fff6e0}
+.pool-sport .table-head button,.pool-sport #table-clock{background:#35493b;border:1px solid #b99d6540;color:#fff6dd}
+.pool-sport .table-score>div{display:grid;grid-template-columns:minmax(0,1fr);padding:5px 9px;gap:4px;border:1px solid #62745a;background:linear-gradient(145deg,#233a30,#182d24)}
+.pool-sport .table-score>div.active{border:1px solid #e2c07b;background:linear-gradient(145deg,#344b36,#223527);box-shadow:inset 0 0 0 1px #e2c07b52}
+.pool-player-name,.pool-player-detail{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
+.pool-player-name b{font-size:13px;color:#f8f3e4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pool-player-name strong{font-size:17px;line-height:1;color:#f0d9a1;flex-shrink:0;font-variant-numeric:tabular-nums}
+.pool-player-name small{font-size:10px;color:#c7cbb8}
+.pool-player-detail span{font-size:10px;color:#cddcbd;white-space:nowrap}
+.pool-score-tray{display:flex;gap:3px;align-items:center;flex-shrink:0}
+.pool-score-ball{display:block;flex-shrink:0;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff8 0%,transparent 33%),var(--ball,#dacdb2);box-shadow:inset -1px -1px 1px #0005,0 1px 1px #0008}
+.pool-score-ball.stripe{background:linear-gradient(0deg,#fff9e4 0 28%,var(--ball) 28% 72%,#fff9e4 72% 100%)}
+.pool-score-ball.potted{opacity:.27}
+.pool-score-ball.neutral{width:7px;height:7px;background:#a7c9a8;box-shadow:none}
+.pool-sport .table-view{border:1px solid #746749;background:#182019;box-shadow:inset 0 0 18px #0005,0 4px 12px #09140d75;border-radius:12px}
+.pool-sport .pool-number{width:var(--number-size,6px);height:var(--number-size,6px);font-size:var(--number-font,5px);font-weight:900;letter-spacing:-.035em;color:#16221b;background:#fff9e7;box-shadow:0 0 .5px #332d23;line-height:1}
+.pool-sport .table-status{font-size:13px;color:#f1dca8;background:#23392d;border:1px solid #9e965b40;border-radius:9px;padding:2px 8px;min-height:22px}
+.pool-sport .table-controls{background:linear-gradient(145deg,#f2ecd8,#dcdac5);border:1px solid #d0bf90;color:#263c2e;box-shadow:0 2px 12px #0b160e70;gap:5px 12px;padding:9px 10px}
+.pool-sport .table-cameras{gap:4px}
+.pool-sport .table-cameras button{background:#d3d9c8;color:#25452e;border:1px solid #b3c1a1;min-height:36px;padding:5px 9px;border-radius:8px;min-width:38px}
+.pool-sport .table-cameras button[aria-pressed=true]{background:#2d6045;border-color:#466c48;color:#fff6dd}
+.pool-sport .table-controls input{accent-color:#2b704d}
+.pool-sport .table-controls .btn{background:linear-gradient(#327551,#214c36);color:#fff9df;box-shadow:0 3px #153222;border:1px solid #49714b;min-height:43px}
+.pool-sport .table-controls .btn:disabled{opacity:.65;box-shadow:none}
+.pool-sport .table-controls label{font-size:13px}
+@media(max-width:420px){.pool-sport .table-cameras button{flex:1;min-width:34px;padding:5px 6px;font-size:13px}.pool-score-tray{gap:2px}.pool-score-ball{width:7px;height:7px}}
+@media(max-height:535px) and (orientation:landscape){.pool-sport .table-cameras button{min-width:30px;padding:3px;min-height:31px}.pool-sport .table-controls{gap:4px;padding:7px}.pool-sport .table-controls input{height:18px}.pool-sport .table-controls .btn{min-height:36px}}
+
+/* Ludo camera selector and event cue: the board remains fully interactive. */
+.table8 .table-head>.ludo-camera{display:flex;gap:3px;padding:3px;border-radius:99px;background:#17133f80;align-items:center;flex:none}
+.table8 .ludo-camera button{border:0;background:transparent;padding:7px 10px;min-height:42px;white-space:nowrap;font-size:clamp(11px,2.7vw,13px);color:#dbd5ff}
+.table8 .ludo-camera button[aria-pressed="true"]{background:#7659e9;color:#fff;box-shadow:0 2px 5px #11092975}
+.ludo-effect{position:absolute;z-index:5;top:4%;left:50%;translate:-50% 0;opacity:0;pointer-events:none;white-space:nowrap;text-align:center;background:#1b144b;color:#fff;font-size:clamp(13px,3.5vw,17px);font-weight:800;padding:9px 14px;border:2px solid var(--event-color,#ffcb3d);border-radius:30px;box-shadow:0 4px 16px #100b41a0}
+.ludo-effect.show{opacity:1;animation:ludo-cue .3s cubic-bezier(.2,.8,.2,1)}
+.ludo-effect.capture{background:linear-gradient(135deg,#3a1744,#1d1551);box-shadow:0 0 18px var(--event-color),0 4px 16px #100b41a0}
+@keyframes ludo-cue{0%{scale:.7;opacity:0}75%{scale:1.05;opacity:1}100%{scale:1}}
+@media(prefers-reduced-motion:reduce){.ludo-effect.show{animation:none}}
+/* iOS standalone safe area: the close action must be below the status bar.
+   A secondary exit remains reachable even if browser chrome overlaps the top. */
+.ludo-shell.ludo8{box-sizing:border-box;padding-top:max(6px,env(safe-area-inset-top));padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+.ludo8 .ludo-title{position:relative;z-index:12;isolation:isolate;min-height:46px;gap:6px}
+.ludo8 .ludo-title .sport-out,.ludo8 .ludo-title .ludo-rules{display:grid;place-content:center;min-width:46px;min-height:46px;touch-action:manipulation;pointer-events:auto;flex:none}
+.ludo8 .ludo-title .sport-out{font-size:29px;line-height:1;padding:0;box-shadow:0 3px 0 #e1dcfa}
+.ludo8 .board8 .pieces{pointer-events:none}
+.ludo8 .board8 .pieces button{pointer-events:auto;touch-action:manipulation}
+.ludo8 .board8{background:radial-gradient(ellipse at 52% 42%,#573daa70 0%,#19143b25 68%,transparent 100%);border-radius:19px}
+.ludo8 .ludo-foot{text-align:center;margin:7px 0 0}
+.ludo-exit-link{background:none;border:0;color:#6652b4;font-weight:700;min-height:44px;padding:8px 16px;touch-action:manipulation;cursor:pointer}
+@media(max-height:510px) and (orientation:landscape) and (min-width:600px){.ludo-shell.ludo8{padding-top:6px}.ludo8 .ludo-foot{grid-column:2}}

@@ -1,6 +1,7 @@
 import { MODES } from './catalog.mjs'
 import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
+import {progressStatsHTML} from './progress.mjs'
 
 const order = ['motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
@@ -61,6 +62,8 @@ export function homeHTML(all,filter) {
       </div>
     </div>
   </section>
+  <div class="shelf-title"><h2>${icon('chart')} Tu progreso</h2><button data-nav="progress">Ver detalle ${icon('arrow')}</button></div>
+  ${progressStatsHTML(undefined,true)}
   <div class="shelf-title"><h2>${icon('gamepad')} Juegos destacados</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
   ${cards(order.slice(0,4))}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}

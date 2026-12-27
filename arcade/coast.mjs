@@ -7,9 +7,156 @@ export function coast(canvas,c,people,me){
  const w=stage(canvas,c.sky),{box,disc,orb,shape,camera,group,fixed,scene}=w
  const parts=[],cars=new Map(),night=c.zone===2,desert=c.zone===1
  const random=i=>.5+.5*Math.sin(i*7.3408)
- const gems=[],palette=['#ff387f','#ff9430','#ffdd25','#34e59e','#03caff','#9a5dff']
+ const gems=[],sceneryMotion=[],palette=['#ff387f','#ff9430','#ffdd25','#34e59e','#03caff','#9a5dff']
  const road=['#5552a3','#ad5070','#36206e'][c.zone],white='#fff9e7',mint='#22eed6'
  const land=group()
+ // World-space animated details are separate from the batched static scenery.
+ // The course simulation is untouched: everything outside the rails is decoration.
+ function animated(z,x,y){
+   const pt=pose(c,z,x),g=group(pt.x,y,pt.z)
+   g.rotation.y=-pt.angle
+   sceneryMotion.push({g,z,base:y})
+   return g
+ }
+ function beachUmbrella(g,x,z,col){
+   disc('#8e6854',x,.94,z,.075,2.8,.075,g)
+   shape('cone',col,x,2.48,z,1.72,.78,1.72,g)
+   disc(white,x,2.19,z,1.74,.14,1.74,g)
+   orb('#f9c276',x,2.9,z,.15,.14,.15,g)
+ }
+ function surfboard(g,x,y,z,col){
+   const b=group(x,y,z,g);b.rotation.z=.20
+   orb(col,0,0,0,.42,1.44,.125,b)
+   orb(white,0,0,-.09,.13,1.24,.07,b)
+ }
+ function lantern(g,x,y,z,col){
+   box('#5b466a',x,y-.3,z,.12,.8,.12,g)
+   orb(col,x,y+.14,z,.32,.34,.32,g)
+ }
+ function coastScene(z,side){
+   const x=side*15,g=place(z,x)
+   const variant=Math.floor(z/76)%3
+   if(variant===0){
+     // Picnic island with soft sand, colourful umbrellas and surfboards.
+     shape('rock','#ffe29d',0,-.66,0,5.2,1.31,5.7,g)
+     beachUmbrella(g,-1.6,-1.2,'#fa4b7a')
+     beachUmbrella(g,1.8,1.4,'#3cafff')
+     surfboard(g,-2.8,.9,2.5,'#f5a72f')
+     surfboard(g,-1.6,.9,2.3,'#12c494')
+     for(const k of [-1,1]){
+       box('#fff9db',1.1*k,.11,-2.8,1.7,.12,.95,g)
+       box(k<0?'#ef5799':'#7db8fd',1.1*k,.19,-3.05,1.58,.05,.25,g)
+     }
+     const crab=animated(z+3,side*11,.21)
+     crab.rotation.y+=side*.7
+     orb('#ff7356',0,0,0,.61,.29,.38,crab)
+     for(const i of [-1,1]){
+       orb('#ff5840',i*.85,.12,-.16,.31,.21,.26,crab)
+       box('#e34a47',i*.48,0,0,.57,.12,.13,crab).rotation.y=i*.3
+       orb(white,i*.24,.30,-.21,.135,.135,.135,crab)
+       orb('#202845',i*.25,.31,-.31,.064,.071,.071,crab)
+     }
+     sceneryMotion.at(-1).type='bob'
+   }else if(variant===1){
+     // Striped lighthouse, dock and painted fishing boat far outside the barrier.
+     disc('#ffe3a6',0,-.26,0,3.1,1.3,3.1,g)
+     for(let j=0;j<5;j++)disc(j%2===0?'#f14f67':white,0,1.04+j*1.1,0,1.35-j*.12,1.08,1.35-j*.12,g)
+     disc('#253f70',0,5.67,0,1.2,.24,1.2,g)
+     disc('#ffd958',0,6.25,0,.78,.95,.78,g)
+     shape('cone','#e63b66',0,7.07,0,1.27,.85,1.27,g)
+     const boat=animated(z-5,side*25,-.31)
+     boat.rotation.y+=side*.6
+     orb('#ff6862',0,0,0,1.27,.51,2.65,boat)
+     box(white,0,.36,.35,1.66,.24,3.18,boat)
+     box('#255c82',0,1.12,.39,.12,2.3,.12,boat)
+     const sail=shape('cone','#fff8d7',.7,1.43,.39,.15,2.12,1.48,boat);sail.rotation.z=.35
+     sceneryMotion.at(-1).type='bob'
+   }else{
+     // Boardwalk candy-coloured beach huts and bunting.
+     box('#ecc58e',0,-.10,0,8.2,.65,6,g)
+     for(const k of [-1,1]){
+       const col=k===1?'#3bcfd3':'#fa9dbb'
+       box(col,k*2.24,1.37,0,3.6,2.65,3.28,g)
+       shape('cone','#fff5d2',k*2.24,3.34,0,2.75,1.32,2.75,g)
+       box('#69528b',k*2.24,.92,1.67,.75,1.65,.10,g)
+       box('#7de2ff',k*2.24-.96,1.64,1.67,.73,.82,.1,g)
+     }
+     for(let k=-3;k<=3;k++)shape('cone',palette[(k+3)%6],k*1.1,4.44,2.92,.34,.6,.25,g).rotation.x=Math.PI
+   }
+ }
+ function canyonScene(z,side){
+   const x=side*16,g=place(z,x),variant=Math.floor(z/76)%3
+   if(variant===0){
+     // Sandstone formations with a giant arch against the sunset.
+     for(const k of [-1,1])for(let j=0;j<3;j++)shape('rock',j===1?'#e98850':'#f3b365',k*2.75,.65+j*1.9,0,1.9,1.82,2.4,g)
+     for(let j=-2;j<=2;j++)shape('rock',j%2?'#f9c179':'#df9053',j*1.2,5.2-Math.abs(j)*.20,0,1.8,1.25,2.12,g)
+     for(const k of [-1,1]){
+       disc('#397e67',k*4.2,1.25,2.2,.43,3.1,.40,g)
+       disc('#488c66',k*4.2+.7,1.6,2.2,.23,1.7,.23,g)
+       box('#488c66',k*4.2+.35,1.2,2.2,.93,.34,.35,g)
+     }
+   }else if(variant===1){
+     // Old mine carts and the colourful ruby seam.
+     box('#ae7252',0,-.13,0,3.25,.27,9,g)
+     for(const k of [-1,1])box('#4b4151',k*1.1,.13,0,.16,.16,9,g)
+     for(let j=-3;j<=3;j++)box('#7b493c',0,.045,j*1.23,2.7,.19,.29,g)
+     box('#8049b5',0,.72,-1.5,2.3,1.17,2.7,g)
+     box('#de6e43',0,1.38,-1.5,2.5,.16,2.9,g)
+     for(const k of [-1,1])for(const j of [-1,1])disc('#30283e',k*1.18,.34,-1.5+j*.93,.32,.18,.32,g).rotation.z=Math.PI/2
+     for(let j=-1;j<=1;j++)shape('rock',palette[(z+j+5)%6],j*.61,1.67,-1.5,.49,.61,.48,g)
+     for(let j=0;j<3;j++)shape('rock','#f7b35a',4-j*.25,-.2+j*.6,2,2.2,1.8,1.65,g)
+   }else{
+     // Wind pump and desert station. The bright blades turn while racing.
+     box('#e4a163',0,1.07,1.6,3.5,2.3,3.6,g)
+     box('#ffdd9b',0,2.3,1.6,4.0,.30,3.9,g)
+     box('#753a58',0,.85,3.42,1.1,1.65,.13,g)
+     for(const k of [-1,1])box('#6e4672',k*.68,2.85,-1.05,.18,6,.18,g).rotation.z=-k*.19
+     box('#786183',0,5.6,-1.05,1.7,.49,.69,g)
+     const rotor=animated(z-1, x,5.7),hub=group(0,0,0,rotor)
+     rotor.rotation.y+=Math.PI/3
+     for(let j=0;j<6;j++){
+       const arm=group(0,0,0,hub);arm.rotation.z=j*Math.PI/3
+       box('#f8d29a',0,1.2,0,.25,1.7,.16,arm)
+       box('#f8b16a',.18,1.6,0,.69,.81,.15,arm)
+     }
+     orb('#d75c44',0,0,.16,.27,.27,.25,hub)
+     Object.assign(sceneryMotion.at(-1),{type:'spin',pivot:hub})
+   }
+ }
+ function neonScene(z,side){
+   const x=side*16,g=place(z,x),variant=Math.floor(z/76)%3
+   if(variant===0){
+     // Arcade plaza: oversized game cabinet with a neon screen and coloured controls.
+     box('#201b4c',0,2.55,0,4.6,5.2,3.1,g)
+     box('#ad4ef8',0,4.9,1.57,4.75,.60,.2,g)
+     box('#2be1f1',0,3.22,1.62,3.8,2.45,.23,g)
+     box('#212646',0,3.22,1.76,3.35,2.01,.15,g)
+     for(let k=0;k<5;k++)box(palette[k],k*.55-1.1,3.22+Math.sin(k*.8)*.53,1.87,.37,.36,.095,g)
+     box('#f457c8',0,1.56,1.73,4.26,.28,1.05,g)
+     for(const k of [-1,1])disc(k===1?'#ffdd32':'#2cdeff',k*.85,1.87,2.0,.37,.26,.37,g)
+   }else if(variant===1){
+     // A holographic rocket, suspended over a futuristic launch pad.
+     disc('#3a327e',0,.21,0,3.1,.46,3.1,g)
+     disc('#1ae6d2',0,.47,0,2.8,.09,2.8,g)
+     const rocket=animated(z,x,4.6)
+     orb('#dbeaff',0,0,0,.69,2.15,.69,rocket)
+     shape('cone','#f955c1',0,2.08,0,.69,1.29,.69,rocket)
+     disc('#8c56ff',0,-1.32,0,.73,.39,.73,rocket)
+     orb('#29dffe',0,.58, -.62,.37,.40,.23,rocket)
+     for(const k of [-1,1])shape('cone','#ff70aa',k*.87,-1.45,0,.45,1.32,.23,rocket).rotation.z=k*.39
+     shape('cone','#ffda49',0,-2.3,0,.43,1.47,.43,rocket).rotation.x=Math.PI
+     sceneryMotion.at(-1).type='hover'
+   }else{
+     // Dance floor mosaic and equalizer towers on the city sidewalk.
+     box('#19194c',0,-.18,0,7.5,.58,6.7,g)
+     for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)box(palette[(i+j+12)%6],i*1.3,.14,j*1.3,1.17,.13,1.17,g)
+     for(const k of [-1,1]){
+       box('#22255e',k*3.6,2.16,0,.93,4.4,1.2,g)
+       for(let j=0;j<5;j++)box(palette[j+1],k*3.6,.64+j*.67,.65,.57,.42,.14,g)
+       lantern(g,k*3.6,4.9,0,'#ed46f8')
+     }
+   }
+ }
  function place(z,x=0){
    const p=pose(c,z,x),g=group(p.x,0,p.z,fixed)
    g.rotation.y=-p.angle
@@ -25,6 +172,8 @@ export function coast(canvas,c,people,me){
    for(const side of [-1,1]){
      const pos=side,len=4*(1-side*curve*7)
      if(z%8===0)box(night?'#a59afa':white,pos*2,.007,0,.1,.02,2.4,g)
+     // Lane-edge floor reflectors reinforce depth in narrow portrait screens.
+     if(z%8===4)box(stripe,pos*5.8,.025,0,.21,.028,.72,g)
      box(z%8===0?white:stripe,pos*6.64,.014,0,.63,.04,len+.19,g)
      box(stripe,pos*7.2,.18,0,.4,.66,len+.25,g)
      box(white,pos*7.2,.54,0,.44,.09,len+.26,g)
@@ -66,6 +215,12 @@ export function coast(canvas,c,people,me){
      }
      if(!desert&&!night&&z%12===0)box('#70f4ec',side*(10+random(z)*14),-1,0,3,.08,.34,g)
    }
+   if(z>=0&&z%76===0){
+     const side=(z/76)%2===0?1:-1
+     if(desert)canyonScene(z,side)
+     else if(night)neonScene(z,side)
+     else coastScene(z,side)
+   }
    if((z+24)%84===0){
      // Sky festival: split-tone balloons with a suspended basket.
      const x=(z%8===0?-1:1)*(10+random(z)*5)
@@ -79,6 +234,48 @@ export function coast(canvas,c,people,me){
    if(z%36===0&&!night){
      const cloud=group(16*Math.sin(z),14+random(z)*6,0,g)
      for(let a=-1;a<=1;a++)orb('#fff9e9',a*4,-Math.abs(a),0,4,2.2,2,cloud)
+   }
+ }
+ // Themed route landmarks along the long straights. Drivable width and item
+ // positions are identical to the simulation; supports stand beyond the rails.
+ let landmarkCount=0
+ for(const span of c.spans){
+   if(span.dir||span.end-span.at<84||span.at<50||landmarkCount>=3)continue
+   const z=Math.floor((span.at+span.end)/2)
+   if(c.items.some(it=>Math.abs(it.z-z)<9))continue
+   landmarkCount++
+   if(!night&&!desert){
+     // A bright seaside boardwalk bridge, framed by tall pennant masts.
+     for(let a=-16;a<=16;a+=8){
+       const g=place(z+a)
+       for(const k of [-1,1]){
+         box('#ffe7a9',k*7.75,1.28,0,.27,2.56,.27,g)
+         box('#41d8db',k*7.82,1.48,0,.22,.14,8.3,g)
+         box('#f6b44d',k*7.82,2.28,0,.30,.19,8.3,g)
+         orb('#ff694d',k*7.75,2.63,0,.22,.25,.22,g)
+       }
+     }
+   }else if(desert){
+     // A monumental canyon arch with a high, open central passage.
+     const g=place(z)
+     for(const k of [-1,1]){
+       for(let j=0;j<4;j++)shape('rock',j%2?'#e48850':'#efb464',k*(9.7-j*.38),1.2+j*2.05,0,2.16,1.7,2.1,g)
+     }
+     for(let j=-5;j<=5;j++){
+       const h=9.9-j*j*.068
+       shape('rock',j%2?'#eca55d':'#e6b369',j*1.60,h,0,1.62,1.02,1.35,g)
+     }
+   }else{
+     // Three glowing portal arches make this straight a recognizable neon district.
+     for(let a=-8;a<=8;a+=8){
+       const g=place(z+a)
+       for(const k of [-1,1]){
+         box('#22234c',k*8.1,3.8,0,.65,7.6,.66,g)
+         box(a===0?'#f454e8':'#20e4df',k*7.77,3.8,0,.12,7.4,.73,g)
+       }
+       box('#283060',0,7.5,0,16.8,.62,.78,g)
+       box(a===0?'#f454e8':'#20e4df',0,7.14,.1,15.54,.16,.52,g)
+     }
    }
  }
  for(const span of c.spans){
@@ -157,6 +354,18 @@ export function coast(canvas,c,people,me){
      box(color,i*.7-6.65,5.86+j*.47,.48,.7,.47,.15,g)
    }
  }
+ // An unmistakable departure gate with confetti-like pennants.
+ const start=place(6)
+ for(const i of [-1,1]){
+   box(c.accent,i*7.6,3.16,0,.78,6.3,.78,start)
+   box(white,i*7.6,5.1,0,.87,.38,.85,start)
+   orb(palette[i===-1?2:4],i*7.6,6.7,0,.67,.67,.67,start)
+ }
+ box('#312469',0,6.2,0,15.7,.74,.72,start)
+ for(let j=-5;j<=5;j++){
+   const b=box(palette[(j+6)%6],j*1.24,6.27,.4,1.18,.31,.18,start)
+   b.rotation.z=Math.sin(j)*.15
+ }
  w.batch()
  const sun=disc(night?'#fff2c0':'#ffed94',0,10,-48,4.6,.4,4.6,land)
  sun.rotation.x=Math.PI/2
@@ -194,6 +403,14 @@ export function coast(canvas,c,people,me){
  }
  function draw(p,others,reduced){
    const t=reduced?0:p.f
+   for(const actor of sceneryMotion){
+     actor.g.visible=actor.z>p.z-18&&actor.z<p.z+83
+     if(!actor.g.visible)continue
+     const phase=actor.z*.037+t*.066
+     if(actor.type==='spin')actor.pivot.rotation.z=phase
+     else actor.g.position.y=actor.base+(actor.type==='hover'?.56:.18)*Math.sin(phase)
+     if(actor.type==='hover')actor.g.rotation.y+=reduced?0:.022
+   }
    for(const {gem,z,x} of gems){
      gem.visible=z>p.z&&z<p.z+76
      if(gem.visible){
@@ -213,7 +430,7 @@ export function coast(canvas,c,people,me){
      m.scale.z=.22+f*.75
    })
    if(!w.webgl)for(const part of parts)part.g.visible=part.z>p.z-17&&part.z<p.z+85
-   for(const [id,{g,chassis,fire,wheels,shade,radius,guard,head}] of cars){
+   for(const [id,{g,chassis,fire,wheels,shade,radius,guard,head,antenna}] of cars){
      const mine=id===me,r=mine?p:others.get(id)
      g.visible=!!r&&(mine||r.z>p.z-3&&r.z<p.z+72&&!(Math.abs(r.x-p.x)<1.85&&Math.abs(r.z-p.z)<3.85))
      if(!g.visible)continue
@@ -224,6 +441,10 @@ export function coast(canvas,c,people,me){
        head.rotation.y=-(r.dx||0)*.95
        head.rotation.z=-(r.dx||0)*.42
        head.position.y=1.96+.027*Math.cos(r.z*1.3)
+     }
+     if(antenna){
+       antenna.rotation.x=reduced?0:Math.sin(r.z*.74)*.11+(r.boost?.24:0)
+       antenna.rotation.z=reduced?0:-(r.dx||0)*.6
      }
      const drift=r.drift>=7
      g.rotation.y=-pt.angle-(r.dx||0)*(drift?1.14:.59)

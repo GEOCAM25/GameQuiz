@@ -1,3 +1,4 @@
+import {readProgress,recordRoomProgress,progressStatsHTML,progressListHTML,upsertProgress} from './progress.mjs';
 import {bowlingView} from './bowling-view.mjs'
 import {poolView} from './pool-view.mjs'
 import {createOnlineDuelView} from './duel-online-view.mjs'
@@ -12,7 +13,7 @@ import {homeHTML,favorite,cupStats} from './home.mjs';
 import {cupDay,cupSettings,finishCup,medal} from './cup.mjs';
 import {header,roundHTML} from './round.mjs';
 import {AVATARS,MODES,CATEGORIES} from './catalog.mjs';
-import {createMatch,addPlayer,begin,nextRound,answer,tick,snapshot,validSettings,gameAction} from './engine.mjs';
+import {createMatch,addPlayer,begin,nextRound,answer,tick,snapshot,validSettings,gameAction,triviaKey,mergeTriviaRecent} from './engine.mjs';
 import {$,esc,icon,icons,toast,modal,storage,download} from './ui.mjs';
 import {Audio} from './audio.mjs';
 import {celebrate} from './scene.mjs';
@@ -27,13 +28,39 @@ import {createCrossword} from './crossword-club.mjs';
 import {createPassImpostor} from './pass-impostor.mjs';
 import {LETTERS} from './party-games.mjs';
 let originalResult=null,polling=false,pausedAt=0, currentCup, characterStage,specialView,specialKind='',lobbyRenderKey='';
+let lobbyDraft=null,settingsQueue=Promise.resolve(),pauseSound='',pauseStateKey='';
+const quizRecent=category=>{const records=storage.get('gq95-trivia-recent',{});return Array.isArray(records?.[category])?records[category]:[]};
+function recordTrivia(state){
+ if(state.question?.kind!=='trivia'||state.settings.day||state.settings.practice)return;
+ const category=state.settings.category,id=state.question.triviaKey||triviaKey(state.question.prompt);
+ const old=quizRecent(category);if(old.at(-1)===id)return;
+ const records=storage.get('gq95-trivia-recent',{})||{};
+ records[category]=mergeTriviaRecent(old,[id]);storage.set('gq95-trivia-recent',records);
+}
+function updateLobbyStatus(message){const el=$('#settings-status');if(el)el.textContent=message}
+function saveLobbySettings(form){
+ if(!token||!isHost()||room?.phase!=='lobby')return;
+ let settings;try{settings=readSettings(form)}catch(e){toast(e.message);return}
+ const draft={code:room.code,token,settings};lobbyDraft=draft;updateLobbyStatus('Aplicando cambios…');
+ settingsQueue=settingsQueue.catch(()=>{}).then(async()=>{
+  if(token!==draft.token||room?.phase!=='lobby'||lobbyDraft!==draft)return;
+  try{await action({type:'settings',settings});if(lobbyDraft===draft){lobbyDraft=null;updateLobbyStatus('✓ Ajustes aplicados automáticamente');}}
+  catch(e){if(lobbyDraft===draft){updateLobbyStatus('No se pudo aplicar. Se intentará al empezar.');toast(e.message)}}
+ });
+}
+async function startLobby(){
+ const form=$('#room-settings'),settings=form?readSettings(form):room.settings,code=room.code;
+ await settingsQueue;
+ if(room?.code!==code||room.phase!=='lobby')return;
+ await action({type:'start',settings,recent:quizRecent(settings.category).slice(-600)});
+ lobbyDraft=null;
+}
 const groupChat=createChat(a=>action(a));
 let profile=storage.get('gq3-profile',{name:'Jugador',avatar:'🦊'}),reduced=storage.get('gq3-reduced',matchMedia('(prefers-reduced-motion: reduce)').matches);
 if(!profile||typeof profile.name!=='string')profile={name:'Jugador',avatar:'🦊'};
 profile.look=sanitizeLook(profile.look);profile.avatar=characterFor(profile.look).emoji;
 const session={get(){try{return JSON.parse(sessionStorage.getItem('gq3-session'));}catch{return null;}},set(v){try{sessionStorage.setItem('gq3-session',JSON.stringify(v));}catch{}},remove(){try{sessionStorage.removeItem('gq3-session');}catch{}}};
-let view='home',scene,karaoke,room=null,localRoom=null,token=null,streamAbort,reconnectTimer,streamGeneration=0,offset=0,renderKey='',submitBusy=false,selectedTokens=[],lastQuestion='',lastResult='',toastCount=-1,filter='all',history=storage.get('gq3-history',[]);
-if(!Array.isArray(history))history=[];
+let view='home',scene,karaoke,room=null,localRoom=null,token=null,streamAbort,reconnectTimer,streamGeneration=0,offset=0,renderKey='',submitBusy=false,selectedTokens=[],lastQuestion='',lastResult='',toastCount=-1,filter='all',progressRow=null;
 const main=$('#main'),mode=id=>MODES.find(m=>m.id===id)||MODES[0],now=()=>Date.now()+offset,me=()=>room?.players.find(p=>p.id===room.me),isHost=()=>room?.hostId===room?.me;
 document.body.classList.toggle('reduced',reduced);icons();updateProfile();
 function updateProfile(){$('#profile-name').textContent=profile.name;$('#profile-avatar').textContent=profile.avatar;
@@ -76,6 +103,10 @@ async function dailyCup(button){
  finally{button.disabled=false;}
 }
 function pauseGame(){
+ if(room&&['trivia','party'].includes(room.settings.mode)){
+   if(room.pause||room.canPause===false||!['playing','countdown'].includes(room.phase))return;
+   safeAction({type:'pause'});return;
+ }
  if(!localRoom||!['playing','countdown'].includes(localRoom.phase)||['motor','golf','race'].includes(localRoom.settings.mode)||pausedAt)return;
  pausedAt=Date.now();
  const r=localRoom;
@@ -130,7 +161,7 @@ async function startLocal(settings){const parent=view;
      addPlayer(localRoom,{id:'seat'+i,name})
    }
  }
- begin(localRoom,Date.now(),bank);offset=0;renderKey='';view='room';accept(snapshot(localRoom,'local'));}
+ begin(localRoom,Date.now(),bank,settings.day||settings.practice?[]:quizRecent(settings.category));offset=0;renderKey='';view='room';accept(snapshot(localRoom,'local'));}
 function enterOnline(data){stopStream();polling=!!data.poll;localRoom=null;token=data.token;session.set({token,code:data.state.code});view='room';renderKey='';accept(data.state);connectStream();}
 async function pollState(generation,attempt=0){
  if(!token||generation!==streamGeneration)return;
@@ -142,7 +173,7 @@ async function pollState(generation,attempt=0){
    if(result.state&&result.state.version>=room.version)accept(result.state);
    if(result.state?.version===room.version||result.serverNow)offset=(result.serverNow??result.state.serverNow)-(Date.now()+requested)/2;
    const distance=['countdown','duel-countdown'].includes(room.phase)?room.startedAt-now():room.deadline-now();
-   const normal=document.hidden?6500:(room.phase.startsWith('duel-')||['pool','bowling'].includes(room.phase))?300:room.phase==='playing'?650:1100;
+   const normal=document.hidden?6500:room.pause?300:(room.phase.startsWith('duel-')||['pool','bowling'].includes(room.phase))?300:room.phase==='playing'?650:1100;
    const delay=distance>0?Math.min(normal,Math.max(80,distance+30)):normal;
    reconnectTimer=setTimeout(()=>pollState(generation),delay);
  }catch(err){
@@ -159,16 +190,24 @@ async function connectStream(attempt=0){const generation=++streamGeneration;clea
 function accept(state){
  if(!state||(!localRoom&&room&&state.code===room.code&&state.version<room.version))return;
  if(!room||state.phase!==room.phase&&['lobby','ludo','bingo','bach-ready','bach-writing','spy-role','karaoke'].includes(state.phase))window.scrollTo(0,0);
- document.body.classList.toggle('in-match',state.phase!=='lobby');offset=state.serverNow-Date.now();room=state;groupChat.update(state);view='room';Audio.setScene(state.phase);renderRoom();}
+ document.body.classList.toggle('in-match',state.phase!=='lobby');offset=state.serverNow-Date.now();room=state;recordTrivia(state);
+ const recorded=recordRoomProgress(state);progressRow=recorded.row;
+ if(recorded.firstCompletion&&state.settings.day){
+   const prior=storage.get('gq-cup',null),p=state.players.find(x=>x.id===state.me);
+   currentCup=finishCup(prior,state.settings.day,p.score,p.correct);
+   storage.set('gq-cup',currentCup);
+   currentCup.newRecord=prior?.day===state.settings.day&&p.score>prior.best;
+ }
+ groupChat.update(state);view='room';Audio.setScene(state.phase);renderRoom();}
 async function action(a){if(localRoom){if(a.type==='ludo'){
  const actor=localRoom.settings.pass?localRoom.ludo.turn:0
  gameAction(localRoom,localRoom.players[actor],a,Date.now())
- }else if(['race','golf','impostor','emote','bingo','bach','bachExtend','pool','bowling'].includes(a.type))gameAction(localRoom,localRoom.players[0],a,Date.now());else if(a.type==='answer')answer(localRoom,'local',a.value,a.roundId,Date.now());else if(a.type==='next'&&['reveal','bach-score'].includes(localRoom.phase))nextRound(localRoom,Date.now());else if(a.type==='replay'){const s=localRoom.settings;await startLocal(s);return;}accept(snapshot(localRoom,'local'));return;}const active=token;
+ }else if(['race','golf','impostor','emote','bingo','bach','bachExtend','pool','bowling','pause','resume'].includes(a.type))gameAction(localRoom,localRoom.players[0],a,Date.now());else if(a.type==='answer')answer(localRoom,'local',a.value,a.roundId,Date.now());else if(a.type==='next'&&['reveal','bach-score'].includes(localRoom.phase))nextRound(localRoom,Date.now());else if(a.type==='replay'){const s=localRoom.settings;await startLocal(s);return;}accept(snapshot(localRoom,'local'));return;}const active=token;
  const r=await api('action',a);
  if(token&&active===token&&r.state&&room&&r.state.version>=room.version)accept(r.state);}
 async function safeAction(a){try{await action(a);}catch(e){toast(e.message);}}
-async function submit(value){if(pausedAt||submitBusy||!room||room.myAnswer||room.phase!=='playing')return;submitBusy=true;try{Audio.sfx('tap');await action({type:'answer',roundId:room.question.id,value});}catch(e){toast(e.message);}finally{submitBusy=false;}}
-function leave(){originalResult=null;pausedAt=0;stopStream();if(token)api('action',{type:'leave'}).catch(()=>{});token=null;session.remove();localRoom=null;room=null;groupChat.update(null);renderKey='';connection('');cleanup();Audio.setScene('lobby');}
+async function submit(value){if(room?.pause||pausedAt||submitBusy||!room||room.myAnswer||room.phase!=='playing')return;submitBusy=true;try{Audio.sfx('tap');await action({type:'answer',roundId:room.question.id,value});}catch(e){toast(e.message);}finally{submitBusy=false;}}
+function leave(){lobbyDraft=null;pauseSound='';pauseStateKey='';originalResult=null;pausedAt=0;stopStream();if(token)api('action',{type:'leave'}).catch(()=>{});token=null;session.remove();localRoom=null;room=null;groupChat.update(null);renderKey='';connection('');cleanup();Audio.setScene('lobby');}
 function confirmLeave(after=()=>navigate('home')){modal('¿Salir de la partida?',`<p class="muted">${localRoom?'Esta partida de práctica terminará.':'El grupo podrá seguir jugando. Si eres anfitrión, otra persona tomará tu lugar.'}</p><div class="dialog-actions"><button class="btn btn-outline" id="stay">Seguir jugando</button><button class="btn btn-danger" id="leave-confirm">Salir</button></div>`);$('#stay').onclick=()=>$('#dialog').close();$('#leave-confirm').onclick=()=>{$('#dialog').close();leave();after();};}
 function renderRoom(){if(!room)return;if(room.settings.mode==='bowling'&&room.phase!=='lobby'&&room.bowling){if(specialKind==='bowling'){specialView.update(room);return;}cleanup();specialKind='bowling';specialView=bowlingView(main,room,{send:action,onExit:()=>room?.phase==='results'?(leave(),navigate('home')):confirmLeave(),now,reduced});return;}if(room.settings.mode==='pool'&&room.phase!=='lobby'&&room.pool){if(specialKind==='pool'){specialView.update(room);return;}cleanup();specialKind='pool';specialView=poolView(main,room,{send:action,onExit:()=>room?.phase==='results'?(leave(),navigate('home')):confirmLeave(),now});return;}if(room.settings.mode==='duel-online'&&room.phase!=='lobby'&&room.duel){if(specialKind==='duel-online'){specialView.update(room);return;}cleanup();specialKind='duel-online';specialView=createOnlineDuelView(main,room,{send:action,onExit:()=>room?.phase==='results'?(leave(),navigate('home')):confirmLeave(),now});return;}if(room.phase==='karaoke'){if(karaoke){karaoke.update(room);return;}cleanup();karaoke=createKaraoke(main,{room,send:action,onExit:()=>confirmLeave()});return;}
  if(room.phase==='results'&&room.ludo?.winner&&specialKind==='ludo'&&!reduced){
@@ -191,7 +230,7 @@ function renderRoom(){if(!room)return;if(room.settings.mode==='bowling'&&room.ph
    if(specialKind===key){specialView.update(room);return;}
    cleanup();specialKind=key;specialView=sportsView(main,room,{send:action,relay:data=>api('race',data),onExit:()=>confirmLeave(),now,reduced});return;
  }
- const q=room.question;const key=room.phase+':'+room.index+':'+!!room.myAnswer+':'+(q?.study?'study':'')+':'+room.hostId;
+ const q=room.question;const key=room.phase+':'+room.index+':'+!!room.myAnswer+':'+(q?.study?'study':'')+':'+room.hostId+':'+room.canPause;
  if(room.phase==='lobby'){renderLobby();return;}if(room.phase==='results'){if(renderKey!==key){renderKey=key;results();window.scrollTo(0,0);}else characterStage?.update([...room.players].sort((a,b)=>b.score-a.score));return;}
  if(key===renderKey){updateGameBits();return;}renderKey=key;
  if(room.phase==='countdown'){
@@ -203,8 +242,10 @@ function renderRoom(){if(!room)return;if(room.settings.mode==='bowling'&&room.ph
     updateGameBits();return;
  }
  if(!q)return;if(lastQuestion!==q.id){lastQuestion=q.id;window.scrollTo(0,0);selectedTokens=[];toastCount=-1;}
- const revealing=room.phase==='reveal',mine=room.myAnswer,studying=q.study&&!revealing&&now()<room.startedAt+q.studyMs;
+ const revealing=room.phase==='reveal',mine=room.myAnswer,studying=q.study&&!revealing&&(room.pause?.at??now())<room.startedAt+q.studyMs;
  page(roundHTML(room,studying));
+ const photo=$('.quiz-photo');
+ if(photo){const fallback=()=>{if(photo.dataset.fallback&&photo.getAttribute('src')!==photo.dataset.fallback){photo.src=photo.dataset.fallback;photo.alt='Ilustración temática';photo.parentElement.querySelector('figcaption')?.remove();}};photo.addEventListener('error',fallback,{once:true});if(photo.complete&&!photo.naturalWidth)fallback();}
  if(q.kind==='words'){renderWords(revealing||!!mine);$('#check-sentence').onclick=()=>submit(selectedTokens.map(i=>q.tokens[i]).join(' '));}
  if(q.kind==='reaction')$('#reaction-pad').onclick=()=>submit('go');
  if(revealing){Audio.sfx(mine?.correct?'correct':'wrong');if(mine?.correct)celebrate(reduced);
@@ -214,7 +255,28 @@ function renderRoom(){if(!room)return;if(room.settings.mode==='bowling'&&room.ph
   });}
  updateGameBits();}
 function renderWords(disabled=false){const q=room.question;if(!$('#token-pool'))return;$('#sentence-tray').innerHTML=selectedTokens.length?selectedTokens.map((i,j)=>`<button class="token" data-unpick="${j}" ${disabled?'disabled':''}>${esc(q.tokens[i])}</button>`).join(''):'<span class="hint">Tu frase aparecerá aquí…</span>';$('#token-pool').innerHTML=q.tokens.map((t,i)=>`<button class="token" data-token="${i}" ${disabled||selectedTokens.includes(i)?'disabled':''}>${esc(t)}</button>`).join('');$('#check-sentence').disabled=disabled||selectedTokens.length!==q.tokens.length;}
-function updateGameBits(){if(!room||pausedAt)return;const t=now();if(room.phase==='countdown'){const n=Math.max(1,Math.ceil((room.startedAt-t)/1000));if(n!==toastCount){if($('#count-number'))$('#count-number').textContent=n;toastCount=n;Audio.sfx('count');}return;}
+function updatePause(t){
+ const pause=room?.pause,overlay=$('#group-pause');
+ if(!pause){if(overlay)overlay.remove();if(pauseStateKey)Audio.sfx('go');main.querySelector('.game-shell')?.removeAttribute('inert');pauseSound='';pauseStateKey='';return false}
+ const key=room.code+':'+room.index+':'+pause.at, resumeAt=pause.resumeAt||(t>=pause.until?pause.until+3000:0);
+ let box=overlay;
+ if(!box||pauseStateKey!==key){
+  box?.remove();pauseStateKey=key;pauseSound='';
+  box=document.createElement('section');box.id='group-pause';box.className='group-pause';
+  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','pause-title');
+  box.innerHTML='<div class="pause-card"><div class="pause-symbol" aria-hidden="true">Ⅱ</div><h2 id="pause-title">Juego pausado</h2><p id="pause-by"></p><div id="pause-count" class="pause-count"></div><p id="pause-hint" class="muted"></p><button id="group-resume" class="btn btn-primary full" data-action="resume-group">▶ Continuar partida</button></div>';
+  main.append(box);main.querySelector('.game-shell')?.setAttribute('inert','');
+  $('#pause-by').textContent='Pausado por '+pause.name;
+ }
+ const left=Math.max(0,Math.ceil(((resumeAt||pause.until)-t)/1000)),digits=resumeAt?String(Math.max(1,left)):Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ if($('#pause-count').textContent!==digits)$('#pause-count').textContent=digits;
+ $('#pause-title').textContent=resumeAt?'¡Prepárate!':'Juego pausado';
+ $('#pause-hint').textContent=resumeAt?'La partida se reanuda en breve':'El juego continuará automáticamente';
+ $('#group-resume').hidden=!!resumeAt||!(room.me===pause.by||isHost());
+ if(resumeAt&&left>0&&left<=3&&pauseSound!==key+':'+left){pauseSound=key+':'+left;Audio.sfx('count')}
+ return true;
+}
+function updateGameBits(){if(!room||pausedAt)return;const t=now();if(updatePause(t))return;if(room.phase==='countdown'){const n=Math.max(1,Math.ceil((room.startedAt-t)/1000));if(n!==toastCount){if($('#count-number'))$('#count-number').textContent=n;toastCount=n;Audio.sfx('count');}return;}
  const board=$('#live-board');
  if(board){
    const sig=room.version+':'+room.answeredIds.length;
@@ -231,7 +293,7 @@ function updateGameBits(){if(!room||pausedAt)return;const t=now();if(room.phase=
  if(q?.kind==='reaction'&&!room.myAnswer){const ready=t>=room.startedAt+q.waitMs;$('#reaction-pad')?.classList.toggle('go',ready);if(ready&&$('#reaction-label')?.textContent!=='¡Ahora!'){$('#reaction-label').textContent='¡Ahora!';Audio.sfx('go');}}
  }if(room.phase==='reveal'&&room.deadline&&$('#auto-next'))$('#auto-next').textContent=`Siguiente ronda en ${Math.max(0,Math.ceil((room.deadline-t)/1000))}s.`;
 }
-function renderLobby(){const lk=JSON.stringify([room.hostId,room.settings,room.locked,room.players.map(p=>[p.id,p.ready,p.connected,p.chatMuted,p.vehicle,p.look,p.name])]);if(lobbyRenderKey===lk&&$('#lobby-stage')){characterStage?.update(room.players);return;}lobbyRenderKey=lk;const focused=document.activeElement,focusId=focused?.id,focusValue=focused?.value,settingsDraft=(()=>{try{return $('#room-settings')?readSettings($('#room-settings')):null;}catch{return null;}})();const host=isHost(),self=me(),s=room.settings;renderKey='lobby';page(`<div class="back-row"><h1>Sala de espera</h1><button class="back" data-action="leave">Salir</button></div><div class="panel room-hero"><div><small>${esc(mode(s.mode).name)}</small><div class="room-code">${esc(room.code)}</div><p>Hasta ${['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30} personas · ${room.locked?'Ingreso cerrado':'Sala abierta'}</p></div><button class="btn btn-outline" data-action="share">Compartir sala</button></div><div class="lobby-grid"><div><section class="panel"><div class="section-head"><h2>Tu grupo</h2><span class="badge">${room.players.length}/${['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30}</span></div><div class="lobby-metrics"><span><b>${room.players.filter(p=>p.ready||p.id===room.hostId).length}/${room.players.length}</b> listos</span><span><b>${(['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30)-room.players.length}</b> lugares disponibles</span><span><b>40</b> personajes</span></div>${s.mode==='motor'?`<label class="field">Tu vehículo<select id="my-vehicle">${vehicles.map(v=>`<option value="${v.id}" ${v.id===self.vehicle?'selected':''}>${v.name} · ${v.kind}</option>`).join('')}</select></label><p class="hint">${model(self.vehicle).perk}</p>`:''}<button class="btn btn-outline" data-action="customize-room">Elegir mi personaje</button><div id="lobby-stage" class="lobby-stage"></div><div class="emote-bar">${emoteButtons()}</div><div class="player-grid">${room.players.map(p=>`<div class="player-tile ${p.ready||p.id===room.hostId?'ready':''} ${p.connected?'':'offline'}"><span>${esc(p.avatar)}</span><b>${esc(p.name)}</b><em class="player-look">${s.mode==='motor'?model(p.vehicle).name:esc(characterFor(p.look).name)}</em><small>${p.id===room.hostId?'♛ Anfitrión':!p.connected?'Reconectando':p.ready?'✓ Listo':'Preparándose'}</small>${p.id!==room.me?`<button class="sticker-target" data-sticker="${esc(p.id)}" aria-label="Enviar un sticker privado a ${esc(p.name)}">✉ Sticker</button>`:''}${host&&p.id!==room.me?`<button class="manage-player" data-manage="${esc(p.id)}" aria-label="Gestionar ${esc(p.name)}">⋯</button>`:''}</div>`).join('')}${Array.from({length:Math.max(0,Math.min(4,(['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30)-room.players.length))},()=>'<div class="player-tile player-empty">＋</div>').join('')}</div><div class="lobby-actions">${host?'<button class="btn btn-primary full" data-action="start">Empezar la partida</button>':`<button class="btn btn-primary full" data-action="ready">${self.ready?'✓ Estoy listo (cambiar)':'Estoy listo para jugar'}</button>`}</div><div class="room-bottom"><span class="hint">${host?(['duel-online','pool'].includes(s.mode)&&room.players.length<2?'Invita a un amigo con el código.':'Todos deben marcar «Estoy listo».'):'La partida empieza cuando el anfitrión la inicia.'}</span>${host?`<button class="btn-text" data-action="lock">${room.locked?'Abrir ingreso':'Cerrar ingreso'}</button>`:''}</div></section><section class="panel"><h2>Chat del grupo</h2><p class="muted">Responde mensajes, reacciona y conversa también en la cámara de puntos.</p><button class="btn btn-outline" data-openchat="yes">Abrir chat del grupo 💬</button></section></div><section class="panel"><h2>${host?'Diseña tu partida':'Nuestra próxima partida'}</h2>${host?`<form id="room-settings">${settingsFields(settingsDraft||s)}<button class="btn btn-outline full" type="submit">Guardar ajustes</button><p class="hint">Guarda los cambios antes de empezar.</p></form>`:`<h3>${mode(s.mode).name}</h3><p class="muted">${s.mode==='bowling'?(s.bowlingVariant==='quick'?'Bowling rápido · 3 rondas':'Bowling normal · 10 rondas'):s.mode==='pool'?(s.poolVariant==='quick'?'Pool rápido · 4 de 7 bolas':'Pool normal · Bola 8'):s.mode==='duel-online'?'Duelo de rapidez · a '+(s.duelGoal||5)+' puntos':s.mode==='ludo'?(s.variant==='classic'?'Ludo clásico · 4 fichas':'Ludo exprés · primera ficha') :s.mode==='motor'?'3 carreras de autos · 75 s por pista':s.mode==='race'?'5 pistas · 75 s por pista':s.mode==='golf'?'8 hoyos · 90 s por hoyo':s.mode==='bachillerato'?'5 rondas · 60 segundos + revisión':s.mode==='bingo'?'90 bolitas · línea y cartón completo':s.mode==='impostor'?'Roles privados · pistas · votación':s.count+' rondas · '+(s.mode==='golf'?'90':s.time)+' segundos'}${['trivia','party'].includes(s.mode)?'<br>'+esc(CATEGORIES.find(c=>c[0]===s.category)?.[1]||s.category):''}</p>`}<div class="notice">Si alguien pierde la conexión, puede volver a esta misma pestaña. La sala recupera sus puntos y respuestas.</div></section></div>`);
+function renderLobby(){const lk=JSON.stringify([room.hostId,room.settings,room.locked,room.players.map(p=>[p.id,p.ready,p.connected,p.chatMuted,p.vehicle,p.look,p.name])]);if(lobbyRenderKey===lk&&$('#lobby-stage')){characterStage?.update(room.players);return;}lobbyRenderKey=lk;const focused=document.activeElement,focusId=focused?.id,focusValue=focused?.value,settingsDraft=lobbyDraft?.code===room.code&&lobbyDraft?.token===token?lobbyDraft.settings:null;const host=isHost(),self=me(),s=room.settings;renderKey='lobby';page(`<div class="back-row"><h1>Sala de espera</h1><button class="back" data-action="leave">Salir</button></div><div class="panel room-hero"><div><small>${esc(mode(s.mode).name)}</small><div class="room-code">${esc(room.code)}</div><p>Hasta ${['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30} personas · ${room.locked?'Ingreso cerrado':'Sala abierta'}</p></div><button class="btn btn-outline" data-action="share">Compartir sala</button></div><div class="lobby-grid"><div><section class="panel"><div class="section-head"><h2>Tu grupo</h2><span class="badge">${room.players.length}/${['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30}</span></div><div class="lobby-metrics"><span><b>${room.players.filter(p=>p.ready||p.id===room.hostId).length}/${room.players.length}</b> listos</span><span><b>${(['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30)-room.players.length}</b> lugares disponibles</span><span><b>40</b> personajes</span></div>${s.mode==='motor'?`<label class="field">Tu vehículo<select id="my-vehicle">${vehicles.map(v=>`<option value="${v.id}" ${v.id===self.vehicle?'selected':''}>${v.name} · ${v.kind}</option>`).join('')}</select></label><p class="hint">${model(self.vehicle).perk}</p>`:''}<button class="btn btn-outline" data-action="customize-room">Elegir mi personaje</button><div id="lobby-stage" class="lobby-stage"></div><div class="emote-bar">${emoteButtons()}</div><div class="player-grid">${room.players.map(p=>`<div class="player-tile ${p.ready||p.id===room.hostId?'ready':''} ${p.connected?'':'offline'}"><span>${esc(p.avatar)}</span><b>${esc(p.name)}</b><em class="player-look">${s.mode==='motor'?model(p.vehicle).name:esc(characterFor(p.look).name)}</em><small>${p.id===room.hostId?'♛ Anfitrión':!p.connected?'Reconectando':p.ready?'✓ Listo':'Preparándose'}</small>${p.id!==room.me?`<button class="sticker-target" data-sticker="${esc(p.id)}" aria-label="Enviar un sticker privado a ${esc(p.name)}">✉ Sticker</button>`:''}${host&&p.id!==room.me?`<button class="manage-player" data-manage="${esc(p.id)}" aria-label="Gestionar ${esc(p.name)}">⋯</button>`:''}</div>`).join('')}${Array.from({length:Math.max(0,Math.min(4,(['duel-online','pool'].includes(s.mode)?2:s.mode==='ludo'?4:30)-room.players.length))},()=>'<div class="player-tile player-empty">＋</div>').join('')}</div><div class="lobby-actions">${host?'<button class="btn btn-primary full" data-action="start">Empezar la partida</button>':`<button class="btn btn-primary full" data-action="ready">${self.ready?'✓ Estoy listo (cambiar)':'Estoy listo para jugar'}</button>`}</div><div class="room-bottom"><span class="hint">${host?(['duel-online','pool'].includes(s.mode)&&room.players.length<2?'Invita a un amigo con el código.':'Todos deben marcar «Estoy listo».'):'La partida empieza cuando el anfitrión la inicia.'}</span>${host?`<button class="btn-text" data-action="lock">${room.locked?'Abrir ingreso':'Cerrar ingreso'}</button>`:''}</div></section><section class="panel"><h2>Chat del grupo</h2><p class="muted">Responde mensajes, reacciona y conversa también en la cámara de puntos.</p><button class="btn btn-outline" data-openchat="yes">Abrir chat del grupo 💬</button></section></div><section class="panel"><h2>${host?'Diseña tu partida':'Nuestra próxima partida'}</h2>${host?`<form id="room-settings">${settingsFields(settingsDraft||s)}<p id="settings-status" class="hint" role="status">✓ Los cambios se aplican automáticamente.</p></form>`:`<h3>${mode(s.mode).name}</h3><p class="muted">${s.mode==='bowling'?(s.bowlingVariant==='quick'?'Bowling rápido · 3 rondas':'Bowling normal · 10 rondas'):s.mode==='pool'?(s.poolVariant==='quick'?'Pool rápido · 4 de 7 bolas':'Pool normal · Bola 8'):s.mode==='duel-online'?'Duelo de rapidez · a '+(s.duelGoal||5)+' puntos':s.mode==='ludo'?(s.variant==='classic'?'Ludo clásico · 4 fichas':'Ludo exprés · primera ficha') :s.mode==='motor'?'3 carreras de autos · 75 s por pista':s.mode==='race'?'5 pistas · 75 s por pista':s.mode==='golf'?'8 hoyos · 90 s por hoyo':s.mode==='bachillerato'?'5 rondas · 60 segundos + revisión':s.mode==='bingo'?'90 bolitas · línea y cartón completo':s.mode==='impostor'?'Roles privados · pistas · votación':s.count+' rondas · '+(s.mode==='golf'?'90':s.time)+' segundos'}${['trivia','party'].includes(s.mode)?'<br>'+esc(CATEGORIES.find(c=>c[0]===s.category)?.[1]||s.category):''}</p>`}<div class="notice">Si alguien pierde la conexión, puede volver a esta misma pestaña. La sala recupera sus puntos y respuestas.</div></section></div>`);
  if($('#my-vehicle'))$('#my-vehicle').onchange=async e=>{
    const el=e.currentTarget,vehicle=el.value
    el.disabled=true
@@ -239,7 +301,10 @@ function renderLobby(){const lk=JSON.stringify([room.hostId,room.settings,room.l
    catch(err){el.value=self.vehicle;toast(err.message)}finally{el.disabled=false}
  }
  if($('#room-settings'))bindSettings($('#room-settings'));
- if($('#room-settings'))$('#room-settings').onsubmit=async e=>{e.preventDefault();try{await action({type:'settings',settings:readSettings(e.target)});toast('Ajustes guardados.');}catch(err){toast(err.message);}};
+ if($('#room-settings')){
+  const form=$('#room-settings');form.onchange=()=>saveLobbySettings(form);
+  form.onsubmit=e=>{e.preventDefault();saveLobbySettings(form)};
+ }
  characterStage=createCharacterStage($('#lobby-stage'),room.players,{reduced,me:room.me,now});
  if(focusId&&document.getElementById(focusId)){const el=document.getElementById(focusId);if(focusValue!==undefined&&el.tagName==='INPUT')el.value=focusValue;el.focus();}
 }
@@ -271,15 +336,10 @@ function practiceResult(){
 }
 function results(){
  if(room.settings.practice){practiceResult();return;}
- const p=me(),sorted=[...room.players].sort((a,b)=>b.score-a.score),tied=sorted.filter(x=>x.score===sorted[0]?.score);const resultId=room.code+':'+room.startedAt;if(lastResult!==resultId){lastResult=resultId;if(room.settings.day){
-   const prior=storage.get('gq-cup',null);
-   currentCup=finishCup(prior,room.settings.day,p.score,p.correct);
-   storage.set('gq-cup',currentCup);
-   currentCup.newRecord=prior?.day===room.settings.day&&p.score>prior.best;
- }
- const key7=[room.settings.mode,room.total,room.settings.difficulty,room.settings.category,room.settings.time,room.settings.variant,room.settings.mode==='motor'?'v9-'+p.vehicle:''].join('|');
- const prev=history.filter(x=>x.key7===key7&&!x.cup)
- history.unshift({key7,personal:prev.length>0&&prev.every(x=>x.score<p.score),date:Date.now(),cup:!!room.settings.day,mode:room.settings.mode,score:p?.score||0,correct:p?.correct||0,total:room.total,streak:p?.bestStreak||0});history=history.slice(0,50);storage.set('gq3-history',history);Audio.sfx(tied.some(x=>x.id===room.me)?'win':'finish');celebrate(reduced);}
+ const p=me(),sorted=[...room.players].sort((a,b)=>b.score-a.score),tied=sorted.filter(x=>x.score===sorted[0]?.score);
+ const resultId=progressRow?.id||room.code+':'+room.startedAt;
+ if(lastResult!==resultId){lastResult=resultId;Audio.sfx(tied.some(x=>x.id===room.me)?'win':'finish');celebrate(reduced);}
+ if(room.settings.day&&!currentCup)currentCup=storage.get('gq-cup',null)||{attempts:1,best:p.score,bestEver:p.score};
  if(room.settings.day){
   const rank=medal(p.correct);
   page(`<div class="game-shell cup-end">
@@ -293,11 +353,11 @@ function results(){
     <section class="review"><h2>Tus seis retos</h2>${room.history.map(h=>`<details><summary>${h.mine?.correct?'✅':'❌'} ${esc(h.prompt)}</summary><p>${esc(h.answer)} · +${h.mine?.points||0} pts</p><p>${esc(h.explanation)}</p></details>`).join('')}</section>
   </div>`);return;
  }
- page(`<div class="game-shell"><div class="result-hero">${resultTitle(room,p,sorted,history[0]?.personal)}</div>
+ page(`<div class="game-shell"><div class="result-hero">${resultTitle(room,p,sorted,progressRow?.personal)}</div>
  <div class="rematch7">${isHost()?'<button class="btn btn-primary" data-action="replay">Revancha</button>':''}<button class="btn btn-outline" data-action="dare">${['ludo','impostor','bingo','bachillerato'].includes(room.settings.mode)?'Compartir juego':'Desafiar a un amigo'}</button>
  ${localRoom?'':isHost()?'<small>La revancha vuelve a abrir la misma sala.</small>':'<small>El anfitrión puede abrir la revancha.</small>'}</div>
  <div class="stats-grid">${scoreStats(room,p).map(([n,t])=>`<div class="stat"><b>${n}</b><small>${t}</small></div>`).join('')}</div><section class="score-chamber"><div class="section-head"><h2>La cámara de puntos</h2><span class="badge">${room.players.length} personajes únicos</span></div><div id="score-stage" class="score-stage"></div><div class="emote-bar">${emoteButtons()}</div><p class="hint">Elige un movimiento para celebrar.</p></section><div class="leaderboard">${sorted.map((p,i)=>`<div class="leader-row"><span class="rank">${i&&p.score===sorted[i-1].score?'=':i+1}</span><span>${esc(p.avatar)}</span><b>${esc(p.name)} ${p.id===room.me&&!room.settings.pass?'(tú)':''}</b><strong>${p.score} pts</strong></div>`).join('')}</div><div class="dialog-actions">${isHost()?`${room.settings.mode==='bachillerato'?'<button class="btn btn-lime" data-action="bachExtend">Jugar 3 rondas más</button>':''}${practiceButton()}`:'<span class="hint">El anfitrión puede abrir otra partida.</span>'}<button class="btn btn-outline" data-action="export">Descargar resultados</button><button class="btn btn-text" data-action="leave">Salir</button></div><section class="review"><h2>Tu partida al detalle</h2>${room.history.map(h=>`<details><summary>${h.mine?.correct?'✓':'○'} ${esc(h.prompt)}</summary><p><b>${esc(['race','motor'].includes(h.kind)?h.mine?.value||'Sin tiempo':h.answer)}</b><br>${esc(h.explanation)}</p></details>`).join('')}</section></div>`);characterStage=createCharacterStage($('#score-stage'),sorted,{reduced,me:room.me,now});}
-function progress(){const total=history.reduce((s,h)=>s+h.total,0),correct=history.reduce((s,h)=>s+h.correct,0);page(`<div class="welcome-row"><div><h1>Mi progreso</h1><p>Tu progreso personal, guardado en este dispositivo.</p></div></div>${cupStats()}<div class="stats-grid">${[[history.length,'Partidas'],[total,'Retos'],[total?Math.round(correct/total*100)+'%':'—','Aciertos'],[Math.max(0,...history.map(h=>h.streak)),'Mejor racha']].map(([n,t])=>`<div class="stat"><b>${n}</b><small>${t}</small></div>`).join('')}</div>${duelProgress()}<section class="panel"><h2>Tus últimas partidas</h2>${history.length?history.map(h=>`<div class="progress-entry"><div><b>${h.cup?"Copa Relámpago":mode(h.mode).name}</b><small>${new Date(h.date).toLocaleString('es-CL')}</small></div><span>${h.correct}/${h.total} aciertos · <b>${h.score} pts</b></span></div>`).join(''):'<div class="empty-state"><div class="empty-icon">✦</div><p>Tu primera partida es el comienzo de esta historia.</p><button class="btn btn-primary" data-nav="games">Explorar juegos</button></div>'}</section>`);}
+function progress(){const rows=readProgress();page(`<div class="welcome-row"><div><h1>Mi progreso</h1><p>Tus partidas y rondas se guardan automáticamente en este dispositivo, aunque salgas antes del resultado final.</p></div></div>${cupStats()}${progressStatsHTML(rows)}${duelProgress()}<section class="panel"><h2>Tus últimas partidas</h2>${progressListHTML(rows)}</section>`);}
 function help(){page(`<div class="welcome-row"><div><h1>Jugar es la parte fácil.</h1><p>Tres pasos para pasar un buen rato.</p></div></div><div class="game-grid">${[['01','Elige tu aventura','Practica en solitario o crea una sala. Party Mix combina seis tipos de reto.'],['02','Invita a tu grupo','Comparte el enlace o el código de 5 caracteres. Cada persona entra desde su dispositivo y marca «Estoy listo».'],['03','Juega y descubre','Responde, acumula puntos y lee la explicación. Puedes pausar entre rondas para conversar.']].map(([n,t,d])=>`<section class="panel"><span class="eyebrow">${n}</span><h2 style="margin-top:20px">${t}</h2><p class="muted">${d}</p></section>`).join('')}</div><section class="panel" style="margin-top:22px"><h2>Unos detalles que ayudan.</h2><p class="muted"><b>Duelo en mesa</b> · En posición vertical, siéntense uno frente al otro. El botón ↻ gira el lado superior. En computador se usan Q, W, A, S a la izquierda y U, I, J, K a la derecha.</p><p class="muted"><b>Puntaje</b> · en los quiz un acierto da 800 puntos, hasta 150 por rapidez y hasta 150 por racha. Un error da 0 y reinicia la racha. En Reflejo flash, adelantarse consume el intento.</p><p class="muted"><b>Sonido:</b> solo hay efectos locales con volumen y silencio propios. No hay música ambiental ni pistas de la carpeta Music. Ningún jugador puede activar tu sonido desde su dispositivo.</p><p class="muted"><b>Karaoke:</b> agrega enlaces de YouTube a la cola, usa una pista de tu dispositivo con letra LRC o prueba el calentamiento en inglés. Los videos dependen de su disponibilidad en YouTube.</p><p class="muted"><b>Conexión:</b> para crear una sala y jugar desde varios teléfonos necesitas conexión. Los juegos clásicos conservan su conexión Supabase. La práctica individual funciona con un servidor estático y, tras cargar sus recursos, sin conexión.</p><p class="hint">Hay 14 bancos nuevos con 150 preguntas cada uno, además de los bancos originales. Cruci Quiz trae 20 niveles con pistas de Chile y guarda el avance en este navegador.</p></section>`);}
 async function share(){const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',room.code);try{if(navigator.share)await navigator.share({title:'Juega conmigo en Game Quiz',text:'Entra con el código '+room.code,url:u.href});else{await navigator.clipboard.writeText(u.href);toast('Enlace copiado.');}}catch(e){if(e.name==='AbortError')return;modal('Comparte tu sala',`<p class="muted">Código: <b>${esc(room.code)}</b></p><input class="input" readonly value="${esc(u.href)}"><p class="hint">Copia el enlace y compártelo con tu grupo. Si dice localhost, usa la dirección Wi-Fi que muestra la ventana del servidor.</p>`);}}
 function exportResults(){const cell=s=>'"'+String(s).replace(/^[=+@-]/,"'").replace(/"/g,'""')+'"';const rows=[['Jugador','Puntos','Aciertos','Rondas','Mejor racha'],...[...room.players].sort((a,b)=>b.score-a.score).map(p=>[p.name,p.score,p.correct,room.total,p.bestStreak])];download('GameQuiz-resultados.csv','\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');}
@@ -320,6 +380,7 @@ if(a==='original'&&originalResult){
 }
 if(a==='shared')sharedSetup({mode:'impostor',count:6});
 if(a==='pause')pauseGame();
+if(a==='resume-group'){b.disabled=true;await safeAction({type:'resume'});b.disabled=false;}
 if(a==='finish'&&room?.phase==='results'){leave();navigate('home');}
 if(a==='share-score'&&room?.settings.day){
  const text=`⚡ Copa Relámpago · ${me().score} puntos · ${me().correct}/6 aciertos
@@ -330,7 +391,7 @@ ${room.history.map(h=>h.mine?.correct?'🟩':'🟪').join('')}
  else{await navigator.clipboard.writeText(text+' '+url);toast('Resultado copiado.');}}
  catch(err){if(err.name!=='AbortError')modal('Comparte tu resultado',`<textarea class="input" readonly rows="5">${esc(text+' '+url)}</textarea>`);}
 }
-if(a==='customize-room')editProfile();if(a==='join')joinDialog();if(a==='leave'){if(room?.phase==='results'){leave();navigate('home');}else confirmLeave();}if(a==='next'){b.disabled=true;await safeAction({type:'next'});b.disabled=false;}if(a==='start'){b.disabled=true;await safeAction({type:'start'});b.disabled=false;}if(a==='ready')safeAction({type:'ready',ready:!me().ready});if(a==='lock')safeAction({type:'lock'});if(a==='share')share();if(a==='replay'){b.disabled=true;await safeAction({type:'replay'});b.disabled=false;}if(a==='bachExtend')safeAction({type:'bachExtend'});if(a==='export')exportResults();});
+if(a==='customize-room')editProfile();if(a==='join')joinDialog();if(a==='leave'){if(room?.phase==='results'){leave();navigate('home');}else confirmLeave();}if(a==='next'){b.disabled=true;await safeAction({type:'next'});b.disabled=false;}if(a==='start'){b.disabled=true;try{await startLobby()}catch(e){toast(e.message)}finally{b.disabled=false;}}if(a==='ready')safeAction({type:'ready',ready:!me().ready});if(a==='lock')safeAction({type:'lock'});if(a==='share')share();if(a==='replay'){b.disabled=true;await safeAction({type:'replay'});b.disabled=false;}if(a==='bachExtend')safeAction({type:'bachExtend'});if(a==='export')exportResults();});
 $('#profile-button').onclick=editProfile;
 $('#motion-button').setAttribute('aria-pressed',String(reduced));
 function audioIcon(){$('#audio-button').innerHTML=icon(Audio.effects&&Audio.volume?'volume':'muted');}
@@ -340,12 +401,12 @@ $('#audio-button').onclick=()=>{modal('Tus efectos de sonido',`<p class="muted">
 function emoteButtons(){return [['dance','🕺 Bailar'],['wave','👋 Saludar'],['jump','✨ Saltar'],['spin','🌀 Girar']].map(([k,n])=>`<button class="chip" data-emote="${k}">${n}</button>`).join('');}
 
 window.addEventListener('online',()=>{if(token)connectStream();else connection('');});window.addEventListener('offline',()=>{if(!localRoom)connection('Sin conexión. La práctica ya cargada sigue disponible.');});
-document.addEventListener('keydown',e=>{if(e.repeat||$('#dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!room||room.phase!=='playing'||room.myAnswer)return;if(/^[1-4]$/.test(e.key)&&room.question.options&&!room.question.study){e.preventDefault();submit(+e.key-1);}if(e.code==='Space'&&room.question.kind==='reaction'){e.preventDefault();submit('go');}});
+document.addEventListener('keydown',e=>{if(e.repeat||room?.pause||$('#dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!room||room.phase!=='playing'||room.myAnswer)return;if(/^[1-4]$/.test(e.key)&&room.question.options&&!room.question.study){e.preventDefault();submit(+e.key-1);}if(e.code==='Space'&&room.question.kind==='reaction'){e.preventDefault();submit('go');}});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&token&&polling)connectStream();
  if(document.hidden&&localRoom&&!$('#dialog').open)pauseGame();
 });
-setInterval(()=>{if(!room||pausedAt)return;if(localRoom){const before=localRoom.phase+':'+localRoom.index+':'+localRoom.ludo?.seq+':'+localRoom.pool?.seq+':'+localRoom.bowling?.seq;tick(localRoom,Date.now());const after=localRoom.phase+':'+localRoom.index+':'+localRoom.ludo?.seq+':'+localRoom.pool?.seq+':'+localRoom.bowling?.seq;if(before!==after)accept(snapshot(localRoom,'local'));}updateGameBits();},60);
+setInterval(()=>{if(!room||pausedAt)return;if(localRoom){const before=localRoom.phase+':'+localRoom.index+':'+localRoom.ludo?.seq+':'+localRoom.pool?.seq+':'+localRoom.bowling?.seq+':'+localRoom.pause?.by+':'+localRoom.pause?.resumeAt;tick(localRoom,Date.now());const after=localRoom.phase+':'+localRoom.index+':'+localRoom.ludo?.seq+':'+localRoom.pool?.seq+':'+localRoom.bowling?.seq+':'+localRoom.pause?.by+':'+localRoom.pause?.resumeAt;if(before!==after)accept(snapshot(localRoom,'local'));}updateGameBits();},60);
 setInterval(()=>{if(token&&!polling)api('ping').catch(()=>{});},4000);
 window.addEventListener('hashchange',()=>{if(location.hash==='#home')navigate('home');});
 navigate('home');
@@ -381,8 +442,8 @@ if('serviceWorker'in navigator && !['localhost','127.0.0.1'].includes(location.h
  setInterval(()=>{if(!document.hidden&&!room&&!$('#dialog').open)update()},30000);
 }
 
-async function openCrossword(){try{if(room){toast('Sal de tu sala antes de abrir el crucigrama.');return;}const response=await fetch('data/cruci-chile.json');if(!response.ok)throw new Error('No se pudieron cargar los niveles.');const data=await response.json();cleanup();view='cruci';window.scrollTo(0,0);specialKind='cruci';specialView=createCrossword(main,data,{onExit:()=>navigate('home'),reduced});}catch(e){toast(e.message);}}
+async function openCrossword(){try{if(room){toast('Sal de tu sala antes de abrir el crucigrama.');return;}const response=await fetch('data/cruci-chile.json');if(!response.ok)throw new Error('No se pudieron cargar los niveles.');const data=await response.json();cleanup();view='cruci';window.scrollTo(0,0);specialKind='cruci';specialView=createCrossword(main,data,{onExit:()=>navigate('home'),reduced,onComplete:(id,words,hints)=>upsertProgress({id:'cruci-level:'+id,mode:'cruci',kind:'solo',date:Date.now(),score:0,total:words,correct:words,streak:0,completed:true,win:null,accuracy:false,detail:'Nivel '+id+' completado · '+hints+' pistas'})});}catch(e){toast(e.message);}}
 function sharedSetup(settings){modal('Impostor · pasa el teléfono',`<p class="muted">Entre 3 y 30 personas. Escribe un nombre por línea. Los roles y votos se ocultarán antes de pasar el teléfono.</p><form id="shared-form"><label class="field">Participantes<textarea id="shared-names" class="input" rows="8" required>${esc(profile.name)}
 Jugador 2
-Jugador 3</textarea></label><button class="btn btn-primary full">Repartir roles privados</button><p class="error-text" id="shared-error"></p></form>`);$('#shared-form').onsubmit=e=>{e.preventDefault();const names=$('#shared-names').value.split('\n').map(n=>n.trim()).filter(Boolean);if(names.length<3||names.length>30){$('#shared-error').textContent='Escribe entre 3 y 30 nombres.';return;}try{cleanup();view='pass-impostor';window.scrollTo(0,0);specialKind='pass';specialView=createPassImpostor(main,{names,settings,onExit:()=>navigate('home')});$('#dialog').close();}catch(e){$('#shared-error').textContent=e.message;}};}
+Jugador 3</textarea></label><button class="btn btn-primary full">Repartir roles privados</button><p class="error-text" id="shared-error"></p></form>`);$('#shared-form').onsubmit=e=>{e.preventDefault();const names=$('#shared-names').value.split('\n').map(n=>n.trim()).filter(Boolean);if(names.length<3||names.length>30){$('#shared-error').textContent='Escribe entre 3 y 30 nombres.';return;}try{cleanup();view='pass-impostor';window.scrollTo(0,0);specialKind='pass';specialView=createPassImpostor(main,{names,settings,onExit:()=>navigate('home'),onProgress:state=>recordRoomProgress(state)});$('#dialog').close();}catch(e){$('#shared-error').textContent=e.message;}};}
 function stickerDialog(target){const p=room?.players.find(p=>p.id===target);if(!p)return;modal('Un sticker para '+p.name,`<p class="muted">Solo tú y ${esc(p.name)} lo verán en el chat. No activará sonidos en otros dispositivos.</p><div class="sticker-picker">${['👏','💚','🔥','🥳','😎','🤝','🏆','😂','🦊','🐸','🦖','🌟'].map(e=>`<button data-send-sticker="${e}" aria-label="Enviar ${e}">${e}</button>`).join('')}</div>`);document.querySelectorAll('[data-send-sticker]').forEach(b=>b.onclick=async()=>{try{await action({type:'sticker',target,emoji:b.dataset.sendSticker});$('#dialog').close();groupChat.open();toast('Sticker enviado a '+p.name);}catch(e){toast(e.message);}});}

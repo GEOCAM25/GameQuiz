@@ -14,6 +14,9 @@ function point(color,d,i){
 export function table(canvas,layer,reduced){
  const w=stage(canvas,'#cdd3ff',true)
  const {camera,group,disc,box,orb,shape,T,fixed}=w
+ const perspective=new T.PerspectiveCamera(42,1,.1,180)
+ const corners=[];for(const x of [-8.16,8.16])for(const y of [-1.1,2.1])for(const z of [-8.16,8.16])corners.push(new T.Vector3(x,y,z))
+ const direction=new T.Vector3(.29,.60,1).normalize(),target=new T.Vector3(0,.3,0)
  canvas.style.background='transparent'
  const white='#fffef7',ink='#25245a',gold='#ffcd34'
  function slab(c,x,y,z,width,h,depth,r,parent=fixed){
@@ -24,10 +27,22 @@ export function table(canvas,layer,reduced){
      for(const k of [-1,1])disc(c,side,y,z+k*(depth/2-r),r,h,r,parent)
    }
  }
- slab('#211957',0,-.49,0,16.18,.55,16.18,.62)
+ slab('#130d3b',0,-.81,0,15.88,.34,15.88,.62)
+ slab('#302064',0,-.65,0,16.18,.16,16.18,.62)
+ slab('#211957',0,-.49,0,16.18,.35,16.18,.62)
  slab('#6c55ed',0,-.25,0,16.2,.34,16.2,.6)
  slab('#dfdcff',0,-.08,0,15.88,.24,15.88,.49)
  slab('#b1b5db',0,.05,0,15.2,.1,15.2,.32)
+ // Inlaid accents around the cabinet, safely outside playable cells.
+ for(const side of [-1,1]){
+   box('#ffd877',0,.045,side*7.78,13.05,.035,.045)
+   box('#ffd877',side*7.78,.045,0,.045,.035,13.05)
+   for(const other of [-1,1]){
+     const x=side*7.63,z=other*7.63
+     disc('#301e77',x,.055,z,.16,.06,.16)
+     disc('#ffe28b',x,.09,z,.105,.035,.105)
+   }
+ }
  const flags=[]
  for(let k=0;k<4;k++){
    const [x,z]=rotate(2.5,2.5,k),c=colors[k]
@@ -39,6 +54,7 @@ export function table(canvas,layer,reduced){
      disc(c,px,.45,pz,.86,.06,.86)
      disc('#e6e4fa',px,.49,pz,.72,.036,.72)
      disc('#d3d2ef',px,.51,pz,.58,.025,.58)
+     disc('#f9f7ff',px,.527,pz,.38,.014,.38)
    }
    for(let i=1;i<=6;i++){
      const [px,pz]=rotate(i,7,k)
@@ -84,24 +100,56 @@ export function table(canvas,layer,reduced){
    disc(c,0,.53,0,.22,.43,.22,base)
    orb(c,0,.88,0,.397,.398,.402,base)
    orb('#fff6dd',-.16,1.18,-.1,.099,.074,.069,base)
-   for(const side of [-1,1])orb('#201b49',side*.136,1.025,.348,.049,.088,.048,base)
+   for(const side of [-1,1]){orb('#201b49',side*.136,1.025,.348,.052,.086,.048,base);orb('#fff8e4',side*.136-.012,1.056,.389,.018,.023,.014,base)}
+   box('#201b49',0,.935,.39,.089,.024,.028,base)
    const beacon=shape('cone',gold,0,1.8,0,.21,.37,.21,base)
    beacon.rotation.x=Math.PI
    return {g,base,shade,beacon}
  }
  const models=new Map(),v=new T.Vector3()
  let raf=0,previous=new Map(),start=0,top=false,closed=false,last=-100,active=-1
+ let fittedAspect=0
  function resize(aspect){
-   const half=8.32
-   Object.assign(camera,{left:-half,right:half,top:half/aspect,bottom:-half/aspect})
+   if(!aspect||Math.abs(aspect-fittedAspect)<.0001)return
+   fittedAspect=aspect
+   // A true overhead camera, locked to the board axes. In all dimensions
+   // use the shorter viewport edge to frame the complete square.
+   const half=8.55*Math.max(1,1/aspect)
+   Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
+   camera.up.set(0,0,-1);camera.position.set(0,34,0)
+   camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+   perspective.aspect=aspect;perspective.updateProjectionMatrix()
+   // Fit the raised board and every pawn into a genuinely tilted view.
+   // Project all bounds while solving the distance, so no mobile clipping
+   // and overlay buttons stay aligned with the same projection.
+   let lo=15,hi=85
+   const point=new T.Vector3()
+   function projectedBounds(d){
+     perspective.position.copy(direction).multiplyScalar(d).add(target)
+     perspective.lookAt(target);perspective.updateMatrixWorld()
+     const rect=[Infinity,Infinity,-Infinity,-Infinity]
+     for(const c of corners){point.copy(c).project(perspective);rect[0]=Math.min(rect[0],point.x);rect[1]=Math.min(rect[1],point.y);rect[2]=Math.max(rect[2],point.x);rect[3]=Math.max(rect[3],point.y)}
+     return rect
+   }
+   for(let i=0;i<24;i++){
+     const d=(lo+hi)/2,b=projectedBounds(d)
+     if(b[2]-b[0]<=1.9&&b[3]-b[1]<=1.9)hi=d;else lo=d
+   }
+   // Off-axis lens centering keeps the fit tight on shorter screens as
+   // well as on square desktops. The camera used for picks is identical.
+   const b=projectedBounds(hi)
+   perspective.projectionMatrix.elements[8]+=(b[0]+b[2])/2
+   perspective.projectionMatrix.elements[9]+=(b[1]+b[3])/2
+   perspective.projectionMatrixInverse.copy(perspective.projectionMatrix).invert()
  }
  function draw(t){
    if(closed)return
    if(t-last<30){raf=requestAnimationFrame(draw);return}
    last=t
    let moving=false
-   camera.position.set(0,top?43:24,top?5:16)
-   camera.lookAt(0,.19,0)
+   if(!canvas.clientWidth||!canvas.clientHeight)return
+   resize(canvas.clientWidth/canvas.clientHeight)
+   const activeCamera=top?camera:perspective
    for(const [i,lamp] of flags.entries())lamp.scale.setScalar(i===active?1.23:.001)
    for(const [id,m] of models){
      const p=previous.get(id)
@@ -121,10 +169,10 @@ export function table(canvas,layer,reduced){
      m.beacon.position.y=1.7+(reduced?0:Math.sin(elapsed*.013)*.12)
      if(f<1||p.lit&&!reduced&&elapsed<1500)moving=true
    }
-   w.draw(resize)
+   w.draw(resize,activeCamera)
    for(const el of layer.children){
      const m=models.get(el.dataset.id)
-     v.copy(m.g.position);v.y+=.94*m.g.scale.x;v.project(camera)
+     v.copy(m.g.position);v.y+=.94*m.g.scale.x;v.project(activeCamera)
      el.style.left=(50+v.x*50)+'%';el.style.top=(50-v.y*50)+'%'
    }
    if(moving)raf=requestAnimationFrame(draw)

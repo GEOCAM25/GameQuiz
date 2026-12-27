@@ -10,6 +10,21 @@ export function buildVehicle(w,id,color,detail=true){
  const radius=kart ? .51 : truck ? .662 : buggy ? .49 : formula ? .432 : .402
  const root=group(0,truck ? .44 : buggy ? .14 : formula ? -.1 : 0,0,chassis)
  const block=(c,x,y,z,a,b,d)=>box(c,x,y,z,a,b,d,root)
+ const puff=(c,x,y,z,a,b,d)=>orb(c,x,y,z,a,b,d,root)
+ // Soft, inflated body panels read like toy cars rather than rectangular blocks.
+ const bumper=(z,y,width)=>{
+   puff(trim,0,y,z,width,.18,.2)
+   puff(silver,0,y+.035,z+Math.sign(z)*.105,width*.83,.085,.107)
+ }
+ const eye=(x,y,z,s=.25)=>{
+   puff(white,x,y,z,s,s*.78,.105)
+   puff(glass,x+.045,y,z-.09,s*.55,s*.54,.069)
+   puff(white,x+.08,y+.055,z-.151,.047,.045,.022)
+ }
+ const badge=(x,y,z,col,r=.18)=>{
+   const bg=tube(white,x,y,z,r,.055,r);bg.rotation.x=Math.PI/2
+   const mark=tube(col,x,y,z+.036,r*.63,.035,r*.63);mark.rotation.x=Math.PI/2
+ }
  const tube=(c,x,y,z,a,b,d)=>disc(c,x,y,z,a,b,d,root)
  const shade=disc('#292943',0,.048,0,1.38,.022,2.3,g)
  const wing=(h,z,width)=>{
@@ -25,6 +40,11 @@ export function buildVehicle(w,id,color,detail=true){
    const axle=group(0,0,0,wheel)
    axle.rotation.z=Math.PI/2
    disc(black,0,0,0,radius,width,radius,axle)
+   if(detail){
+     // The sidewall curls inward at both shoulders, leaving a thick rubber tire.
+     disc('#303248',0,-sign*(width*.44),0,radius*.94,.10,radius*.94,axle)
+     disc(black,0,sign*(width*.44),0,radius*.94,.10,radius*.94,axle)
+   }
    disc(silver,0,-sign*(width/2+.009),0,radius*.65,.03,radius*.65,axle)
    if(detail){
      disc(trim,0,-sign*(width/2+.03),0,radius*.48,.04,radius*.48,axle)
@@ -45,7 +65,10 @@ export function buildVehicle(w,id,color,detail=true){
  if(kart){
    // Zorro Jet: open cockpit with a scarf, goggles, gloves and a rear-mounted motor.
    const fur='#ff821e',cream='#fff2cc',aqua='#11efee'
-   block(color,0,.57,0,1.52,.38,3.92)
+   block(color,0,.55,0,1.30,.24,3.0)
+   puff(color,0,.59,0,.86,.27,1.99)
+   puff(color,0,.84,-1.34,.79,.25,.78)
+   bumper(-1.97,.5,1.13);bumper(1.94,.5,1.13)
    block(aqua,0,.49,-1.95,2.32,.14,.24)
    block(aqua,0,.49,1.93,2.32,.14,.24)
    block(color,0,.84,-1.43,1.29,.32,1.04)
@@ -79,11 +102,13 @@ export function buildVehicle(w,id,color,detail=true){
    disc(trim,0,.06,0,.787,.125,.717,head)
    disc('#f9ed49',0,.065,.72,.13,.057,.13,head).rotation.x=Math.PI/2
  }else if(formula){
-   block(color,0,.58,-.12,.76,.45,4.12)
+   puff(color,0,.61,-.16,.52,.31,2.08)
+   puff(color,0,.77,-1.28,.38,.20,.92)
    block(trim,0,.46,-2.06,2.24,.12,.53)
    block(white,0,.822,-1.34,.2,.033,1.52)
    block(black,0,.723,0,.87,.28,1.12)
-   orb('#fff04d',0,.975,0,.36,.36,.37,root)
+   orb('#fff04d',0,1.01,0,.45,.44,.43,root)
+   puff(white,0,1.37,.02,.09,.08,.36)
    orb(glass,0,.98,-.19,.35,.18,.254,root)
    block(color,0,1.03,.8,.53,.65,.46)
    block(trim,0,1.15,.52,.25,.21,.22)
@@ -96,9 +121,13 @@ export function buildVehicle(w,id,color,detail=true){
    wing(1.15,1.82,1.83)
    block(color,0,1.21,1.82,1.73,.09,.14)
  }else if(truck){
-   block(color,0,.74,0,2.03,.72,4.05)
+   block(color,0,.70,0,1.85,.63,3.76)
+   puff(color,0,.89,-1.25,1.02,.41,.88)
+   puff(color,0,1.05,1.25,1.02,.29,.82)
+   bumper(-2.03,.49,1.14);bumper(2.12,.49,1.14)
    block(trim,0,1.13,1.25,1.67,.115,1.31)
-   block(glass,0,1.46,-.37,1.86,.8,1.79)
+   puff(glass,0,1.43,-.39,.95,.55,.98)
+   if(detail)for(const i of [-1,1])eye(i*.4,1.51,-1.19,.29)
    block(color,0,1.915,-.34,1.97,.14,1.92)
    block(trim,0,2.035,-.99,1.66,.16,.22)
    for(let k=-2;k<=2;k++)block('#fff8c3',k*.32,2.05,-1.12,.22,.145,.12)
@@ -107,12 +136,18 @@ export function buildVehicle(w,id,color,detail=true){
      block(color,i*.90,1.47,.44,.12,.79,.18)
      block(color,i*.90,1.46,-1.20,.12,.76,.16)
      block(color,i*.935,1.16,1.25,.16,.25,1.54)
-     for(const z of [-1.26,1.25])block(trim,i*1.083,1.01,z,.49,.17,1.57)
+     for(const z of [-1.26,1.25]){
+       puff(trim,i*1.055,.91,z,.43,.31,.83)
+       puff(color,i*1.055,1.04,z,.37,.25,.72)
+     }
+     if(detail)puff('#ffd943',i*.95,1.11,.32,.072,.19,.41).rotation.x=i*.39
    }
    block(trim,0,.49,2.115,2.05,.21,.24)
    block(silver,0,.87,2.037,.48,.078,.073)
  }else if(buggy){
-   block(color,0,.67,0,1.53,.45,3.5)
+   puff(color,0,.68,0,.9,.3,1.87)
+   puff(color,0,.81,-1.29,.86,.26,.6)
+   bumper(-1.8,.48,.98);bumper(1.88,.5,.98)
    block(trim,0,.91,.08,1.43,.2,1.78)
    block(trim,0,.7,1.83,1.46,.62,.45)
    for(const i of [-1,1]){
@@ -120,6 +155,11 @@ export function buildVehicle(w,id,color,detail=true){
      for(const z of [-1,1])block(trim,i*.61,1.28,z*.67,.12,1.25,.12).rotation.x=-z*.65
      block(trim,i*.61,1.71,.05,.1,.11,.84)
      block('#514585',i*.295,1.19,.29,.42,.55,.18)
+     if(detail){
+       puff(i===1?'#ffad32':'#47dafa',i*.295,1.47,.14,.27,.29,.29)
+       puff(glass,i*.295,1.48,-.09,.255,.14,.12)
+       for(const z of [-1.26,1.25])puff(color,i*.88,.91,z,.39,.23,.66)
+     }
      block(silver,i*.61,.62,1.45,.074,.074,1.1).rotation.y=i*.29
      tube(white,i*.55,1.86,-.42,.15,.16,.15).rotation.x=Math.PI/2
    }
@@ -129,32 +169,62 @@ export function buildVehicle(w,id,color,detail=true){
    tube(trim,0,1.01,1.05,.57,.29,.57)
    tube(silver,0,1.16,1.05,.34,.04,.34)
  }else{
-   block(color,0,.66,0,2,.51,3.99)
-   block(color,0,.79,.25,1.92,.41,3.48)
-   block(glass,0,1.04,.21,1.72,.75,1.91)
-   block('#5085aa',0,1.14,-.81,1.63,.11,.78).rotation.x=-.64
+   block(color,0,.57,0,1.76,.36,3.54)
+   puff(color,0,.72,0,1.06,.37,2.02)
+   puff(color,0,.79,-1.26,.99,.32,.85)
+   puff(glass,0,1.12,.16,.88,.58,1.13)
+   if(detail)for(const i of [-1,1])eye(i*.32,1.19,-.91,.24)
+   bumper(-2.03,.49,1.04);bumper(2.04,.49,1.04)
+   puff('#5085aa',0,1.46,-.18,.65,.09,.70)
    block('#253252',0,1.13,1.22,1.66,.08,.83).rotation.x=.64
-   block(color,0,1.4,.22,1.76,.11,1.65)
+   puff(color,0,1.49,.22,.79,.23,.89)
    for(const i of [-1,1]){
-     block(white,i*.2,1.46,.22,.23,.018,1.65)
+     puff(white,i*.2,1.66,.22,.115,.034,.70)
      block(white,i*.2,.93,-1.53,.23,.025,.85)
      block(white,i*.2,1.01,1.72,.23,.03,.45)
-     block(color,i*.999,.91,-.63,.24,.128,.21)
+     puff(color,i*.999,.91,-.63,.19,.12,.18)
+     for(const z of [-1.26,1.25]){
+       puff(color,i*.82,.85,z,.43,.45,.72)
+       if(detail)puff(white,i*1.16,1.0,z,.07,.09,.36)
+     }
    }
    wing(1.26,1.76,2.02)
  }
  for(const i of [-1,1]){
    const x=i*(formula ? .23 : buggy ? .54 : .65),z=truck||buggy?2.06:formula?1.976:2
    block(trim,x,.709,z,.62,.26,.082)
-   block('#ff4655',x,.736,z+.05,formula ? .33 : .49,.139,.052)
-   block('#ffd3a0',x,.759,z+.08,.15,.043,.035)
+   puff('#ff4655',x,.745,z+.063,formula ? .17 : .255,.10,.071)
+   if(detail)puff('#ffd3a0',x-.037,.777,z+.119,.076,.034,.028)
    block(silver,x,.375,z,.265,.182,.18)
-   block(white,x,.783,buggy?-1.78:formula?-2.2:-2.04,formula ? .14 : .47,.157,.07)
+   puff('#fff5b2',x,.783,buggy?-1.78:formula?-2.2:-2.04,formula ? .10 : .245,.11,.09)
+   if(detail){
+     const zFront=buggy?-1.85:formula?-2.22:-2.115
+     puff(white,x-.04,.814,zFront,.077,.045,.031)
+   }
    fire.push(orb(cyan,x,.375,z+.42,.145,.135,.53,root))
  }
- if(!formula)block('#fff5c8',0,.58,2.057,.43,.187,.043)
+ if(!formula){
+   const z=truck?2.15:buggy?1.92:2.10
+   puff('#fff5c8',0,.56,z,.27,.115,.071)
+   if(detail)badge(0,.91,z,color,.16)
+ }
+ // Visible from the chase camera, each model has its own playful rear detail.
+ let antenna=null
+ if(detail&&(truck||buggy||sportHint())){
+   const z=truck?.98:buggy?.78:1.13
+   antenna=group(.66,truck?1.54:buggy?1.79:1.25,z,root)
+   disc(silver,0,.37,0,.033,.74,.033,antenna)
+   if(truck){
+     puff('#ff405e',0,.86,0,.17,.15,.17)
+   }else if(buggy){
+     w.shape('cone','#ffcf31',.13,.7,0,.27,.38,.04,antenna).rotation.z=-Math.PI/2
+   }else{
+     puff('#ffdf43',0,.8,0,.14,.14,.14)
+   }
+ }
+ function sportHint(){return id==='sport'}
  fire.forEach(o=>o.visible=false)
- return {g,chassis,fire,wheels,shade,radius,head}
+ return {g,chassis,fire,wheels,shade,radius,head,antenna}
 }
 
 export function preference(){return model(storage.get('gq8-vehicle','kart')).id}

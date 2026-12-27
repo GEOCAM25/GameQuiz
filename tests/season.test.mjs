@@ -59,7 +59,8 @@ test('368 preguntas suaves de 46 categorías con mezcla e ilustraciones temátic
    assert.equal(new Set(qs.map(q=>q.prompt)).size,8)
    const n=qs.filter(q=>light.some(o=>o.q===q.prompt)).length
    assert.ok(n>=5&&n<=6)
-   assert.equal(qs.filter(q=>q.img&&existsSync(q.img)).length,3)
+   assert.equal(qs.filter(q=>q.img&&existsSync(q.img)).length,8)
+   assert.ok(new Set(qs.map(q=>q.img)).size>=3,category)
  }
 })
 test('Karaoke incluye sus seis MP3 y tiempos de línea crecientes',()=>{

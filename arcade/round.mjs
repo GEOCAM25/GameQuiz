@@ -7,7 +7,7 @@ export function header(room) {
   const player=room.players.find(x=>x.id===room.me)
   const title=room.settings.practice?'Repaso':room.settings.day?'Copa Relámpago':local(room)?'Individual':'Sala '+room.code
   const count=room.index+1
-  const pause=local(room)&&['countdown','playing'].includes(room.phase)&&!['motor','race','golf'].includes(room.settings.mode)
+  const pause=['countdown','playing'].includes(room.phase)&&(['trivia','party'].includes(room.settings.mode)?room.canPause!==false:local(room)&&!['motor','race','golf'].includes(room.settings.mode))
   return `<div class="round-head">
     <button class="round-exit" data-action="leave" aria-label="Salir de la partida">×</button>
     <b>${esc(title)}</b>
@@ -51,7 +51,7 @@ export function roundHTML(room,studying) {
       <div class="kind-label">${icon(kind.icon)} ${kind.name}</div>
       <h2>${studying?'Recuerda el orden':esc(q.prompt)}</h2>
       ${q.kind==='stroop'?`<div class="stroop-word" style="color:${q.ink}">${esc(q.word)}</div>`:''}
-      ${q.kind==='trivia'&&q.img?'<img class="quiz-photo" alt="" src="'+esc(q.img)+'">':''}
+      ${q.kind==='trivia'&&q.img?`<figure class="quiz-visual"><img class="quiz-photo" alt="${esc(q.imgAlt||'Imagen temática')}" src="${esc(q.img)}" data-fallback="arcade/reference/${esc(room.settings.category)}.svg">${q.imgCredit&&q.imgSource?`<figcaption>Imagen temática · <a href="${esc(q.imgSource)}" target="_blank" rel="noopener noreferrer">${esc(q.imgCredit)}</a>${q.imgLicense?' · '+(q.imgLicenseUrl?`<a href="${esc(q.imgLicenseUrl)}" target="_blank" rel="noopener noreferrer">${esc(q.imgLicense)}</a>`:esc(q.imgLicense)):''}</figcaption>`:''}</figure>`:''}
       ${game}
       ${mine&&!revealing?'<div class="waiting-answer">✓ Respuesta recibida. Esperando al grupo…</div>':''}
     </section>${feedback}

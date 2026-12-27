@@ -1,3 +1,5 @@
+import {triviaVisual} from './trivia-images.mjs'
+import {EXTRA} from './trivia-extra.mjs'
 import {startBowling,tickBowling,bowlAction,bowlingPublic} from './bowling.mjs'
 import {startPool,tickPool,poolAction,leavePool} from './pool.mjs'
 import {startOnlineDuel,tickOnlineDuel,answerOnlineDuel,onlineDuelPublic,leaveOnlineDuel} from './duel-online.mjs'
@@ -15,24 +17,31 @@ export const normalize=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f
 export function seeded(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 export function shuffle(arr,rng=Math.random){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function choices(answer,rng){const a=new Set([answer]);for(let n=1;a.size<4;n++)a.add(answer+(rng()>.5?n:-n));return shuffle([...a],rng).map(String);}
-export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true}={}){
+// A stable question identity survives shuffling, rematches and server-generated round IDs.
+export function triviaKey(prompt){let h=2166136261;for(const c of normalize(prompt).replace(/[^a-z0-9 ]/g,'')){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)}
+export function cleanTriviaRecent(values){return Array.isArray(values)?[...new Set(values.filter(x=>typeof x==='string'&&/^[a-z0-9]{1,7}$/.test(x)))].slice(-600):[]}
+export function mergeTriviaRecent(...groups){const seen=new Set();for(const values of groups)for(const id of cleanTriviaRecent(values)){seen.delete(id);seen.add(id)}return [...seen].slice(-600)}
+export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true,recent=[]}={}){
  const rng=seeded(seed),hard=difficulty==='hard',easy=difficulty==='easy';
- const raw=category==='english'?ENGLISH:category==='learn'?LEARN:bank;
+ const baseBank=category==='english'?ENGLISH:category==='learn'?LEARN:bank;
+ const raw=mode==='trivia'?[...baseBank,...(EXTRA[category]||[])]:baseBank;
  const pool=shuffle(raw.filter(q=>q&&typeof q.q==='string'&&Array.isArray(q.o)&&q.o.length===4&&q.o.every(o=>typeof o==='string')&&Number.isInteger(q.c)&&q.c>=0&&q.c<4),rng);
  if(!pool.length&&['trivia','party'].includes(mode))throw new Error('La categoría no contiene preguntas válidas.');
+ // Prioritize unseen questions over difficulty quotas. Once exhausted, recycle oldest first.
+ const dedupe=new Set();const unique=q=>{const id=triviaKey(q.q);if(dedupe.has(id))return false;dedupe.add(id);return true};
  if(mode==='trivia'&&mixEasy){
-  const light=shuffle(EASY[category]||[],rng)
-  const used=new Set(light.map(q=>q.q.toLowerCase()))
-  const deep=pool.filter(q=>!used.has(q.q.toLowerCase()))
-  pool.length=0
-  // Keep a majority of short questions in a standard match, with varied placement.
+  const light=shuffle(EASY[category]||[],rng).filter(unique),deep=pool.filter(unique);
+  pool.length=0;
   while(light.length||deep.length){
-    const block=hard?[0,0,0,1]:easy?[1,1,1,1,0]:[1,1,0]
-    for(const soft of shuffle(block,rng)){
-      const q=soft?light.pop()||deep.pop():deep.pop()||light.pop()
-      if(q)pool.push(q)
-    }
+    const block=hard?[0,0,0,1]:easy?[1,1,1,1,0]:[1,1,0];
+    for(const soft of shuffle(block,rng)){const q=soft?light.pop()||deep.pop():deep.pop()||light.pop();if(q)pool.push(q)}
   }
+ }else {const uniquePool=pool.filter(unique);pool.splice(0,pool.length,...uniquePool)}
+ if(['trivia','party'].includes(mode)&&recent.length){
+  const order=new Map(cleanTriviaRecent(recent).map((k,i)=>[k,i]));
+  const fresh=pool.filter(q=>!order.has(triviaKey(q.q)));
+  const old=pool.filter(q=>order.has(triviaKey(q.q))).sort((a,b)=>order.get(triviaKey(a.q))-order.get(triviaKey(b.q)));
+  pool.splice(0,pool.length,...fresh,...old);
  }
  let lastRule,streak=0
  const sentences=shuffle(SENTENCES,rng);let qi=0,wi=0;
@@ -42,7 +51,8 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   const base={id:`${seed}-${i}`,kind,emoji:'✦',explanation:'',study:null};
   if(kind==='trivia'){
    const q=pool[qi++%pool.length],order=shuffle([0,1,2,3],rng);
-   return {...base,prompt:q.q,options:order.map(k=>q.o[k]),answer:order.indexOf(q.c),emoji:q.e||'🧠',img:qi%3===1?'arcade/reference/'+category+'.svg':null,explanation:q.explanation||`La respuesta del banco es «${q.o[q.c]}». Puedes repasarla al terminar.`};
+   const visual=mode==='trivia'?triviaVisual(category,q,seed+qi):null;
+   return {...base,triviaKey:triviaKey(q.q),prompt:q.q,options:order.map(k=>q.o[k]),answer:order.indexOf(q.c),emoji:q.e||'🧠',img:visual?.src||(qi%3===1?'arcade/reference/'+category+'.svg':null),imgAlt:visual?.alt||'Ilustración temática',imgCredit:visual?.credit||'',imgSource:visual?.source||'',imgLicense:visual?.license||'',imgLicenseUrl:visual?.licenseUrl||'',explanation:q.explanation||`La respuesta del banco es «${q.o[q.c]}». Puedes repasarla al terminar.`};
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
   if(kind==='ludo')return {...base,prompt:'Ludo'};
@@ -94,7 +104,7 @@ export function addPlayer(room,{id,name,avatar,look,vehicle},now=Date.now()){
  const p={id,name,avatar:a,look:chosen,vehicle:model(vehicle).id,emote:null,chatMuted:false,score:0,correct:0,streak:0,bestStreak:0,ready:false,connected:true,lastSeen:now,joinedAt:now};
  room.players.push(p);if(!room.hostId)room.hostId=id;return p;
 }
-export function begin(room,now=Date.now(),bank=[]){
+export function begin(room,now=Date.now(),bank=[],recent=[]){
  if(!['lobby','results'].includes(room.phase))throw new Error('Ya hay una partida en curso.');
  if(room.settings.mode==='bowling'){startBowling(room,now);return;}
  if(room.settings.mode==='pool'){startPool(room,now);return;}
@@ -102,13 +112,16 @@ export function begin(room,now=Date.now(),bank=[]){
  if(room.settings.mode==='karaoke'){room.phase='karaoke';return;}
  if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3)throw new Error('Impostor necesita al menos 3 personas.');
  if(room.settings.mode==='ludo'&&(room.players.length>4||room.players.filter(p=>p.connected).length<2))throw Error('Ludo necesita de 2 a 4 personas.');
- room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='ludo'?1:room.settings.mode==='motor'?circuits.length:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank});
+ room.pause=null;room.triviaSeen??={};
+ const category=room.settings.category,availableRecent=room.settings.day||room.settings.practice?[]:mergeTriviaRecent(cleanTriviaRecent(recent),room.triviaSeen[category]);
+ room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='ludo'?1:room.settings.mode==='motor'?circuits.length:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank,recent:availableRecent});
+ if(['trivia','party'].includes(room.settings.mode)&&!room.settings.day&&!room.settings.practice)room.triviaSeen[category]=mergeTriviaRecent(availableRecent,room.rounds.filter(q=>q.triviaKey).map(q=>q.triviaKey));
  room.players.forEach(p=>{p.score=0;p.correct=0;p.streak=0;p.bestStreak=0;});
  room.history=[];room.index=-1;nextRound(room,now);
 }
 export function nextRound(room,now=Date.now()){
  if(room.settings.mode==='impostor'&&room.players.filter(p=>p.connected).length<3){room.phase='results';room.deadline=0;return;}
- room.index++;room.answers={};
+ room.pause=null;room.pauseUsed=[];room.index++;room.answers={};
  if(room.index>=room.rounds.length){room.phase='results';room.deadline=0;return;}
  if(room.settings.mode==='ludo'){startLudo(room,now);return;}
  if(room.settings.mode==='bingo'){startBingo(room,now,seeded(room.seed));return;}
@@ -125,6 +138,7 @@ export function evaluate(q,value){
  return value===q.answer;
 }
 export function answer(room,playerId,value,roundId,now=Date.now()){
+ if(room.pause){tickPause(room,now);if(room.pause)throw new Error('La partida está en pausa.');}
  if(room.phase==='countdown'&&now>=room.startedAt&&now<room.deadline)room.phase='playing';
  if(now>=room.deadline&&room.phase==='playing')throw new Error('El tiempo para responder terminó.');
  if(room.phase!=='playing')throw new Error('Esta ronda no está recibiendo respuestas.');
@@ -152,7 +166,34 @@ export function reveal(room,now=Date.now()){
  room.history.push({id:q.id,prompt:q.prompt,kind:q.kind,answer:q.kind==='words'?q.answer:q.kind==='reaction'?'Tocar después de la señal':q.kind==='golf'?'Embocar con el menor número de golpes':q.options?.[q.answer]||'Ronda completada',explanation:q.explanation,answers:structuredClone(room.answers)});
  room.deadline=room.settings.study?0:now+6500;
 }
+// Pauses are authoritative and use wall-clock deadlines even if everyone backgrounds the app.
+export function pauseAction(room,p,a,now=Date.now()){
+ if(!['trivia','party'].includes(room.settings.mode)||!['playing','countdown'].includes(room.phase))throw Error('La pausa está disponible durante una ronda de trivia.');
+ if(!room.players.some(x=>x.id===p.id))throw Error('Jugador no encontrado.');
+ if(room.pause)tickPause(room,now);
+ if(a.type==='resume'){
+  if(!room.pause||room.pause.resumeAt)throw Error('La cuenta regresiva ya comenzó.');
+  if(p.id!==room.pause.by&&p.id!==room.hostId)throw Error('Solo quien pausó o el anfitrión puede continuar.');
+  room.pause.resumeAt=now+3000;return;
+ }
+ if(room.pause)throw Error('La partida ya está pausada.');
+ if(now>=room.deadline)throw Error('La ronda ya terminó.');
+ room.pauseUsed??=[];
+ if(room.pauseUsed.includes(p.id))throw Error('Ya usaste una pausa en esta ronda.');
+ room.pauseUsed.push(p.id);
+ room.pause={by:p.id,name:p.name,at:now,until:now+90000,resumeAt:0};
+}
+export function tickPause(room,now){
+ const pause=room.pause;
+ if(!pause)return false;
+ if(!pause.resumeAt&&now>=pause.until)pause.resumeAt=pause.until+3000;
+ if(!pause.resumeAt||now<pause.resumeAt)return true;
+ const shift=pause.resumeAt-pause.at;
+ room.startedAt+=shift;if(room.deadline)room.deadline+=shift;
+ room.pause=null;return false;
+}
 export function tick(room,now=Date.now()){
+ if(tickPause(room,now))return;
  if(room.phase==='bowling'){tickBowling(room,now);return;}
  if(room.phase==='pool'){tickPool(room,now);return;}
  if(room.phase.startsWith('duel-')){tickOnlineDuel(room,now);return;}
@@ -171,10 +212,10 @@ export function snapshot(room,playerId,now=Date.now()){
  const q=room.rounds[room.index];let question=null;
  if(q&&['playing','reveal'].includes(room.phase)){
   const {answer,explanation,study,...safe}=q;
-  question={...safe,study:study&& (now<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
+  question={...safe,study:study&& ((room.pause?.at??now)<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
   if(room.phase==='reveal')Object.assign(question,{answer,explanation,study});
  }
- return {code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
+ return {matchId:[room.code,room.createdAt,room.rounds[0]?.id||room.seed,room.settings.mode].join(':'),pause:room.pause||null,canPause:!room.pause&&!(room.pauseUsed||[]).includes(playerId),code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
 }
 export function validSettings(input={}){
  const s={};if(['normal','quick'].includes(input.bowlingVariant))s.bowlingVariant=input.bowlingVariant;if(['normal','quick'].includes(input.poolVariant))s.poolVariant=input.poolVariant;if([3,5,7].includes(+input.duelGoal))s.duelGoal=+input.duelGoal;if(['mix','numbers','sequence','stroop','trivia'].includes(input.duelTheme))s.duelTheme=input.duelTheme;if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&m.id!=='cruci'))s.mode=input.mode;
@@ -189,6 +230,7 @@ export function validSettings(input={}){
 function award(room,p,result){const priorStreak=p.streak,priorBestStreak=p.bestStreak;p.streak=result.correct?p.streak+1:0;p.bestStreak=Math.max(p.bestStreak,p.streak);if(result.correct)p.correct++;p.score+=result.points;room.answers[p.id]={...result,playerId:p.id,priorStreak,priorBestStreak};return room.answers[p.id];}
 function finishSpy(room,winner,now,reason){const s=room.impostor;s.outcome={winner,reason};for(const p of room.players){const spy=s.impostors.includes(p.id),won=spy?winner==='impostors':winner==='detectives',voteRight=!spy&&s.impostors.includes(s.votes[p.id]),bonus=voteRight&&winner!=='cancelled'?200:0;award(room,p,{value:s.votes[p.id]||'Sin voto',correct:won,points:(won?800:0)+bonus,basePoints:won?800:0,speedBonus:0,streakBonus:bonus,elapsed:now-room.startedAt});}room.phase='reveal';room.history.push({id:room.rounds[room.index].id,prompt:room.rounds[room.index].prompt,kind:'impostor',answer:s.word,explanation:reason,answers:structuredClone(room.answers)});room.deadline=room.settings.study?0:now+12000;}
 export function gameAction(room,p,a,now=Date.now()){
+ if(['pause','resume'].includes(a.type))return pauseAction(room,p,a,now);
  if(a.type==='bowling')return bowlAction(room,p,a,now);
  if(a.type==='pool')return poolAction(room,p,a,now);
  if(a.type==='duelAnswer')return answerOnlineDuel(room,p,a,now);

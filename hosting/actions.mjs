@@ -22,15 +22,24 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
   else if(cmd.kind==='move'){const i=k.queue.findIndex(q=>q.id===cmd.item);if(i>0)[k.queue[i-1],k.queue[i]]=[k.queue[i],k.queue[i-1]];}
   k.revision++;
  }
+     function checkedSettings(settings){
+      if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');
+      if(['duel-online','pool'].includes(settings?.mode)&&room.players.length>2)throw Error('Este juego necesita una sala de dos personas.');
+      if(settings?.mode==='ludo'&&room.players.length>4)throw Error('Para Ludo, crea una sala de hasta 4 personas.');
+      return {...room.settings,...validSettings(settings)};
+     }
      const hostActions=['settings','start','next','replay','kick','lock','transfer','chatDelete','chatMute','bachExtend'];
      if(hostActions.includes(a.type)&&!host)throw Object.assign(new Error('Esta acción corresponde al anfitrión.'),{status:403});
-     if(a.type==='settings'){if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');if(['duel-online','pool'].includes(a.settings?.mode)&&room.players.length>2)throw Error('Este juego necesita una sala de dos personas.');if(a.settings?.mode==='ludo'&&room.players.length>4)throw Error('Para Ludo, crea una sala de hasta 4 personas.');room.settings={...room.settings,...validSettings(a.settings)};}
+     if(a.type==='settings'){room.settings=checkedSettings(a.settings);}
      else if(a.type==='start'){
       if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
-      const qs=['trivia','party'].includes(room.settings.mode)?await bank(room.settings.category):[];
+      // Start also carries the form's current values, so a rapid selection + tap is atomic.
+      const selected=room.phase==='lobby'&&a.settings?checkedSettings(a.settings):{...room.settings};
+      const qs=['trivia','party'].includes(selected.mode)?await bank(selected.category):[];
       if(room.hostId!==p.id)throw new Error('Cambió el anfitrión. Vuelve a intentarlo.');
+      if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
       if(room.phase==='lobby'&&room.players.some(x=>x.id!==p.id&&x.connected&&!x.ready))throw new Error('Espera a que todos marquen «Estoy listo».');
-      begin(room,clock(),qs);room.rounds.forEach(q=>q.id=id());
+      room.settings=selected;begin(room,clock(),qs,a.recent);room.rounds.forEach(q=>q.id=id());
      }
      else if(a.type==='look'){
        if(room.phase!=='lobby')throw Error('El personaje se cambia en la sala de espera.')
@@ -42,10 +51,10 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
        p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','bowling'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
-     else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};
+     else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.pause=null;room.pauseUsed=[];room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};
       room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=room.pool=room.bowling=null;
       room.players.forEach(x=>{x.ready=false;x.score=0;x.correct=0;x.streak=0;x.bestStreak=0;});}
      else if(a.type==='leave'){remove(room,p.id);return 'left';}

@@ -60,10 +60,16 @@ function roll(room,now){
 function move(room,i,now){
  const g=room.ludo,s=g.seats[g.turn]
  if(!moves(g).includes(i))throw Error('Esa ficha no puede avanzar.')
- const d=s.pieces[i]<0?0:s.pieces[i]+g.die
+ const leaving=s.pieces[i]<0
+ const d=leaving?0:s.pieces[i]+g.die
  const caught=victims(g,d)
  for(const [other,k] of caught)other.pieces[k]=-1
  s.captures+=caught.length;s.pieces[i]=d
+ if(caught.length||leaving){
+   // Monotonic within a match; clients can deduplicate feedback through
+   // polling or a repeated snapshot and never replay it when joining.
+   g.event={id:g.seq,kind:caught.length?'capture':'exit',playerId:s.id,color:s.color,victims:caught.map(([other])=>other.id)}
+ }
  const bonus=g.die===6||caught.length>0
  g.note=s.name+(caught.length?' capturó a '+caught[0][0].name:d===goal?' llegó al centro':d===0?' salió de casa':' avanzó '+g.die)+(bonus?' · ¡Repite!':'.')
  if(d===goal&&(g.quick||s.pieces.every(x=>x===goal))){
