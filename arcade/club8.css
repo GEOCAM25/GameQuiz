@@ -144,3 +144,32 @@
  .putt .golf-camera{grid-row:1;align-self:start}
  .putt .swing{grid-row:2 / 4}
 }
+
+/* Pool / precision club: one clear play area and persistent camera tools. */
+.table-sport{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:6px;padding:max(7px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#245f62,#102c35);color:#fff}
+.table-head{display:flex;gap:10px;align-items:center;border-radius:14px;background:#0b272e;padding:6px 10px}.table-head>div:nth-child(2){flex:1;display:grid;line-height:1.2}.table-head small{font-size:12px;color:#afd6c5;font-weight:800;letter-spacing:.08em}.table-head b{font-size:20px}.table-head button,#table-clock{background:#23474a;color:#fff;border:0;border-radius:10px;min-width:44px;min-height:40px;display:grid;place-items:center;font-size:20px;font-weight:900}
+.table-score{display:grid;grid-template-columns:1fr 1fr;gap:6px}.table-score>div{padding:8px 10px;border-radius:12px;background:#143e43;display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;border:1px solid #ffffff17}.table-score>div.active{border:2px solid #f2cf77;background:#234f45}.table-score b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.table-score span{font-size:13px;white-space:nowrap;color:#e7edce}
+.table-view{position:relative;min-height:0;overflow:hidden;border-radius:15px;background:#0b343c}.table-sport .table-view canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.pool-numbers{position:absolute;inset:0;pointer-events:none;overflow:hidden}.pool-number{position:absolute;transform:translate(-50%,-50%);width:clamp(8px,1.25vw,15px);height:clamp(8px,1.25vw,15px);font-size:clamp(7px,.9vw,10px);font-weight:900;line-height:1;background:#fff;color:#151c21;border-radius:100%;display:grid;place-items:center}.pool-number[hidden]{display:none}
+.table-status{font-size:14px;text-align:center;font-weight:800;min-height:22px;color:#f4e4ae}
+.table-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;padding:10px;background:#f3f7ee;color:#1b443d;border-radius:15px}
+.table-cameras{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}.table-cameras button{border:0;background:#e2eadd;color:#164c3b;border-radius:10px;min-height:40px;min-width:44px;padding:7px 10px;font-size:14px}.table-cameras button[aria-pressed=true]{background:#235d45;color:#fff}.table-controls label{font-weight:800;font-size:14px;min-width:0}.table-controls output{float:right}.table-controls input{width:100%;accent-color:#296c4e;display:block;margin:4px 0;height:24px}.table-controls .btn{grid-column:1/-1;background:#235e45;color:#fff;min-height:44px}.table-controls .btn:disabled{opacity:.55}
+#table-result{position:absolute;inset:0;display:grid;place-items:center;background:#0b212bb0;z-index:5}#table-result[hidden]{display:none}#table-result section{width:min(340px,90%);text-align:center;background:#eff8ee;color:#164537;border-radius:20px;padding:20px;box-shadow:0 8px 25px #0004}#table-result button{display:block;width:100%;margin-top:8px}
+@media(min-width:670px){.table-controls{grid-template-columns:auto minmax(100px,1fr) minmax(100px,1fr) 130px;align-items:center}.table-cameras,.table-controls .btn{grid-column:auto}}
+@media(max-height:535px) and (orientation:landscape){.table-sport{grid-template-columns:minmax(0,1fr) minmax(185px,27%);grid-template-rows:auto auto minmax(0,1fr) auto;gap:4px}.table-head{grid-row:1;grid-column:1}.table-score{grid-column:1;grid-row:2}.table-view{grid-column:1;grid-row:3}.table-status{grid-column:1;grid-row:4}.table-controls{grid-column:2;grid-row:1/5;display:flex;flex-direction:column;justify-content:center;gap:7px}.table-cameras{gap:4px;justify-content:center}.table-controls .btn{width:100%}}
+
+/* Bowling alley: live scorecard, generous lane and real shot controls. */
+.bowl-sport{background:radial-gradient(ellipse at 50% 0,#34336c,#17172f)}
+.bowl-sport .table-head{background:#211d40}.bowl-sport .table-head button,#bowl-total{background:#453369;color:#f7eafe;border:0;border-radius:10px;font-weight:900;padding:10px}
+.bowl-score{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;min-width:0}
+.bowl-score>div{background:#252441;border:1px solid #514a78;border-radius:8px;min-width:0;text-align:center;display:grid;gap:2px;padding:4px}
+.bowl-score .current{border:2px solid #f3d279;background:#40365a}.bowl-score small{font-weight:900;font-size:12px;color:#e0d8ff}
+.bowl-score span{display:flex;justify-content:center;gap:2px}.bowl-score span b{display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff18;min-height:19px;flex:1;font-size:13px;color:#f8e9b9}.bowl-score strong{font-size:14px;color:#f2f3fc}
+.bowl-score:has(>div:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.bowl-sport .table-view{background:#191b38}.bowl-sport .table-status{color:#f0d7ff}
+.bowl-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px;padding:8px 11px;background:#f3eff9;color:#3d3161;border-radius:14px}
+.bowl-controls label{font-size:14px;font-weight:900;min-width:0}.bowl-controls output{float:right}.bowl-controls input{display:block;width:100%;height:24px;margin:1px 0;accent-color:#744cbb}
+.bowl-controls .table-cameras{justify-content:center}.bowl-controls .table-cameras button{color:#59418c;background:#e6dff2}.bowl-controls .table-cameras button[aria-pressed=true]{background:#6847aa;color:white}.bowl-controls .btn{grid-column:1/-1;background:#6745b2;color:white;min-height:44px}.bowl-controls .btn:disabled{opacity:.5}
+@media(max-width:480px){.bowl-score{grid-template-columns:repeat(5,minmax(0,1fr))}.bowl-score>div{padding:3px}}
+@media(min-width:870px){.bowl-controls{grid-template-columns:auto repeat(4,minmax(80px,1fr)) 135px;align-items:center}.bowl-controls .table-cameras,.bowl-controls .btn{grid-column:auto}}
+@media(max-height:535px) and (orientation:landscape){.bowl-controls{grid-column:2;grid-row:1/5;display:flex;flex-direction:column;justify-content:center;padding:6px;gap:3px}.bowl-controls input{height:19px}.bowl-controls .table-cameras button{min-height:32px;padding:4px 6px}.bowl-controls .btn{min-height:36px}.bowl-score>div{padding:2px}.bowl-score strong{font-size:11px}.bowl-score span b{min-height:14px;font-size:11px}}

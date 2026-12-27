@@ -1,0 +1,168 @@
+import {stage} from './world.mjs'
+import {POOL_W,POOL_H,POOL_R,POOL_POCKETS,legalCue} from './pool.mjs'
+import {esc,toast} from './ui.mjs'
+import {Audio} from './audio.mjs'
+const colors=['#fffdf2','#ffe035','#325ad8','#e44745','#8955bd','#f98b29','#25a96e','#9b3434','#18202a','#ffe035','#325ad8','#e44745','#8955bd','#f98b29','#25a96e','#9b3434'];
+const rad=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function poolScene(canvas,labels,state){
+ const w=stage(canvas,'#143a48',true),{T,camera,scene,box,disc,orb,group}=w;
+ const map=(x,y)=>[x-POOL_W/2,y-POOL_H/2];
+ const ballGeo=new T.SphereGeometry(1,w.webgl?24:16,w.webgl?16:10)
+ const rim='#a76436',rail='#286448',felt='#347d52';
+ // Floor, wood cabinet, felt bed, brass diamonds, six open pockets.
+ box('#123239',0,-116,0,1500,8,1000);
+ box('#59331e',0,-60,0,1080,86,590);
+ box('#945c34',0,-24,0,1100,39,600);
+ box(felt,0,-5,0,1000,10,500);
+ for(const side of [-1,1]){
+   for(const cx of [-250,250]){
+     box(rim,cx,10,side*278,442,30,48);box(rail,cx,14,side*256,442,18,20);
+   }
+   box(rim,side*528,10,0,49,30,437);box(rail,side*505,14,0,18,18,437);
+   for(let i=-3;i<=3;i++)if(i!==0){
+     const d=box('#efdec1',i*125,26,side*281,9,1,9);d.rotation.y=Math.PI/4;
+   }
+   for(let i=-1;i<=1;i++){
+     const d=box('#efdec1',side*531,26,i*125,9,1,9);d.rotation.y=Math.PI/4;
+   }
+   for(const z of [-200,200])box('#5b342c',side*430,-115,z,51,120,54)
+ }
+ for(const [x,y] of POOL_POCKETS){
+   const [px,pz]=map(x,y);disc('#a68a66',px,1,pz,30,3,30);disc('#101c21',px,3,pz,25,3,25)
+ }
+ for(const side of [-1,1])for(let i=0;i<4;i++)box('#543a2d',side*590,-106,(-3+2*i)*90,34,3,140)
+ for(let i=-20;i<=20;i++)box('#3c8858',i*24,.01,0,1,.1,490);
+ const objects=state.pool.balls.map(b=>{
+   const g=group(),r=POOL_R;
+   disc('#214a32',2,0,3,r*1.15,1,r*1.15,g);
+   const ball=orb(b.id>8?'#fcf8ea':colors[b.id],0,r,0,r,r,r,g);ball.geometry=ballGeo;
+   if(b.id>8)disc(colors[b.id],0,r,0,r*1.003,r*.75,r*1.003,g)
+   const highlight=orb('#fffdf5',-r*.27,r*1.77,r*.12,r*.18,r*.10,r*.18,g)
+   const label=document.createElement('span');label.className='pool-number';label.textContent=b.id||'';labels.append(label)
+   return {id:b.id,g,label}
+ })
+ const dots=Array.from({length:36},(_,i)=>disc(i%4===0?'#f5cd67':'#f7f3d8',0,1,0,2.4,1.1,2.4,scene))
+ const ghost=disc('#f5ce74',0,1,0,POOL_R,1,POOL_R,scene);const objectDots=Array.from({length:11},()=>disc('#79d4b5',0,1,0,2.5,1,2.5,scene))
+ const cue=group();
+ box('#d7bf81',-67,13,0,136,5,5,cue);box('#3a2920',-108,13,0,54,7,7,cue);box('#f4e7d1',-3,13,0,6,5,5,cue)
+ w.batch()
+ let mode='top',yaw=0,aspect=1;
+ function configure(){
+   aspect=Math.max(.25,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+   const top=mode==='top',rot=yaw+(aspect<1?Math.PI/2:0);
+   camera.up.set(top?Math.sin(rot):0,top?0:1,top?-Math.cos(rot):0);
+   camera.position.set(top?0:Math.sin(rot)*660,top?1100:690,top?0:Math.cos(rot)*660);
+   camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+   let hw=0,hh=0;
+   for(const x of [-558,558])for(const z of [-307,307])for(const y of [0,35]){
+     const v=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+     hw=Math.max(hw,Math.abs(v.x));hh=Math.max(hh,Math.abs(v.y))
+   }
+   const h=Math.max(hh,hw/aspect)*1.09;
+   camera.left=-h*aspect;camera.right=h*aspect;camera.top=h;camera.bottom=-h;camera.updateProjectionMatrix()
+ }
+ function position(event){
+   const r=canvas.getBoundingClientRect(),ray=new T.Raycaster(),v=new T.Vector3();
+   ray.setFromCamera({x:2*(event.clientX-r.left)/r.width-1,y:1-2*(event.clientY-r.top)/r.height},camera)
+   if(!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),v))return null;
+   const x=v.x+500,y=v.z+250;
+   return x>=0&&x<=1000&&y>=0&&y<=500?{x,y}:null
+ }
+ function draw(g,t,angle,power,canAim){
+   const shot=g.shot,interpolate=shot?.frames?.length&&t<shot.readyAt;
+   let f=0,u=0;
+   if(interpolate){const q=clamp((t-shot.at)/(shot.readyAt-shot.at),0,1)*(shot.frames.length-1);f=Math.floor(q);u=q-f}
+   configure();
+   for(const [i,o] of objects.entries()){
+     const b=g.balls.find(b=>b.id===o.id),A=interpolate?shot.frames[f][i]:null,B=interpolate?shot.frames[Math.min(f+1,shot.frames.length-1)][i]:null;
+     const visible=interpolate?!!A:!b.down;let x=b.x,y=b.y;
+     if(A){x=A[0]+((B?.[0]??A[0])-A[0])*u;y=A[1]+((B?.[1]??A[1])-A[1])*u;}
+     const [px,pz]=map(x,y);o.g.visible=visible;o.g.position.set(px,0,pz);
+     o.label.hidden=!visible||o.id===0;
+     if(visible&&o.id!==0){const v=new T.Vector3(px,POOL_R*2,pz).project(camera);o.label.style.left=(v.x+1)*50+'%';o.label.style.top=(1-v.y)*50+'%'}
+   }
+   const b=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle),[x,z]=map(b.x,b.y);let length=990,target=null;
+   if(canAim){
+     // Ray to first object or cushion, including the cue-ball radius.
+     for(const o of g.balls.slice(1))if(!o.down){
+       const ox=o.x-b.x,oy=o.y-b.y,p=ox*dx+oy*dy,q=ox*dy-oy*dx;
+       if(p>0&&Math.abs(q)<POOL_R*2){const l=p-Math.sqrt((POOL_R*2)**2-q*q);if(l<length){length=l;target=o}}
+     }
+     for(const v of [dx>0?(POOL_W-POOL_R-b.x)/dx:(POOL_R-b.x)/dx,dy>0?(POOL_H-POOL_R-b.y)/dy:(POOL_R-b.y)/dy])if(v>=0&&Number.isFinite(v)&&v<length){length=v;target=null}
+     length=Math.max(0,length)
+   }
+   for(const [i,d] of dots.entries()){const l=(i+1)*18;d.visible=canAim&&l<length;d.position.set(x+dx*l,1,z+dy*l)}
+   ghost.visible=canAim&&length>2;ghost.position.set(x+dx*length,1,z+dy*length)
+   for(const [i,dot] of objectDots.entries()){
+     dot.visible=false;
+     if(!canAim||!target)continue;
+     const tx=target.x-b.x-dx*length,ty=target.y-b.y-dy*length,n=Math.hypot(tx,ty)||1,l=(i+1)*17;
+     const px=target.x+tx/n*l,py=target.y+ty/n*l;
+     if(px<POOL_R||px>POOL_W-POOL_R||py<POOL_R||py>POOL_H-POOL_R)continue;
+     dot.visible=true;dot.position.set(px-500,1,py-250)
+   }
+   cue.visible=canAim;cue.rotation.y=-angle;cue.position.set(x-dx*(POOL_R+9+power*24),0,z-dy*(POOL_R+9+power*24))
+   w.draw(null,camera)
+ }
+ return {draw,position,mode(m){mode=m},orbit(dx){yaw+=dx*.01},destroy(){ballGeo.dispose();w.destroy()},webgl:w.webgl}
+}
+export function poolView(root,initial,{send,onExit,now}){
+ let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1;
+ root.innerHTML=`<section class="sports table-sport pool-sport">
+   <header class="table-head"><button id="table-exit" aria-label="Salir">×</button><div><small>POOL CLUB · ${s.pool.variant==='quick'?'RÁPIDO':'BOLA 8'}</small><b>Pool 3D</b></div><div id="table-clock"></div></header>
+   <div id="table-score" class="table-score"></div>
+   <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="table-result" hidden></div></div>
+   <div class="table-status" id="table-status" role="status"></div>
+   <div class="table-controls"><div class="table-cameras"><button data-view="top" aria-pressed="true">Cenital</button><button data-view="side" aria-pressed="false">3D</button><button id="turn-left" aria-label="Girar cámara">↺</button><button id="turn-right" aria-label="Girar cámara a la derecha">↻</button><button id="pool-place" hidden>Colocar blanca</button><button id="pool-help" aria-label="Cómo jugar">?</button></div>
+   <label>Dirección <output id="table-angle">0°</output><input type="range" id="table-direction" min="-180" max="180" value="0"></label>
+   <label>Potencia <output id="table-power-label">95%</output><input type="range" id="table-power" min="4" max="100" value="95"></label>
+   <button id="table-shoot" class="btn btn-primary">Golpear</button></div>
+ </section>`;
+ const $=q=>root.querySelector(q),cv=$('canvas'),keys=new AbortController();
+ game=poolScene(cv,$('.pool-numbers'),s);
+ const turn=()=>s.pool.ids[s.pool.turn]===s.me&&s.phase==='pool'&&!s.pool.shot&&!busy;
+ const name=id=>id==='pool-bot'?'Máquina':s.players.find(p=>p.id===id)?.name||'Rival';
+ const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v));$('#table-direction').value=Math.round(angle/rad);$('#table-angle').textContent=Math.round(angle/rad)+'°'};
+ const submit=async a=>{if(!turn())return;busy=true;try{await send({type:'pool',seq:s.pool.seq,...a})}catch(e){toast(e.message)}finally{busy=false}};
+ $('#table-exit').onclick=onExit;
+ $('#table-direction').oninput=e=>aim(+e.target.value*rad);
+ $('#table-power').oninput=e=>{power=+e.target.value/100;$('#table-power-label').textContent=e.target.value+'%'};
+ $('#table-shoot').onclick=()=>{placing=false;Audio.sfx('stroke');submit({kind:'shoot',angle,power})};
+ $('#pool-help').onclick=()=>{toast(s.pool.variant==='quick'?'Emboca 4 de 7 bolas para ganar. Evita la blanca. Si embocas sin falta, repites turno.':'Bola 8: después de romper, emboca una lisa o rayada para elegir grupo. Mete las 7 de tu grupo y después la negra. Falta: bola en mano.');};
+ $('#pool-place').onclick=()=>{placing=!placing;$('#pool-place').textContent=placing?'Cancelar':'Colocar blanca'};
+ root.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>{game.mode(btn.dataset.view);root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))});
+ $('#turn-left').onclick=()=>game.orbit(-32);$('#turn-right').onclick=()=>game.orbit(32);
+ let gesture;
+ cv.onpointerdown=e=>{if(gesture||e.button!==0)return;cv.setPointerCapture(e.pointerId);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,drag:false}};
+ cv.onpointermove=e=>{if(gesture?.id!==e.pointerId)return;if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.drag=true;if(gesture.drag){game.orbit(e.clientX-gesture.last);gesture.last=e.clientX}};
+ cv.onpointerup=e=>{
+   if(gesture?.id!==e.pointerId)return;const tap=!gesture.drag;gesture=null;
+   if(!tap||!turn())return;const p=game.position(e);if(!p)return;
+   if(placing){if(!legalCue(s.pool.balls,p.x,p.y)){toast('Ese espacio está ocupado.');return}placing=false;$('#pool-place').textContent='Colocar blanca';submit({kind:'place',...p});return}
+   const b=s.pool.balls[0];if(Math.hypot(p.x-b.x,p.y-b.y)>5)aim(Math.atan2(p.y-b.y,p.x-b.x))
+ };
+ cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null};
+ window.addEventListener('keydown',e=>{if(/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')aim(angle-.025);else if(e.key==='ArrowRight')aim(angle+.025);else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
+ function update(state){
+   s=state;const g=s.pool;
+   if(lastSeq!==g.seq){
+     lastSeq=g.seq;placing=false;$('#pool-place').textContent='Colocar blanca';
+     $('#table-score').innerHTML=g.ids.map((id,i)=>`<div class="${g.turn===i?'active':''}"><b>${esc(name(id))}</b><span>${g.variant==='normal'?(g.groups[i]==='solids'?'Lisas':g.groups[i]==='stripes'?'Rayadas':'Mesa abierta'):'Rápido'} · ${g.points[i]}${g.variant==='normal'?'/7':'/4'}</span></div>`).join('');
+     if(g.shot?.potted?.some(n=>n!==0))Audio.sfx('hole');
+     if(g.shots===1&&!g.shot&&power===.95){power=.55;$('#table-power').value=55;$('#table-power-label').textContent='55%'}
+   }
+   if(s.phase==='results'){
+     const el=$('#table-result');
+     if(el.hidden){el.hidden=false;el.innerHTML=`<section><h2>${g.winner===-1?'Empate':g.ids[g.winner]===s.me?'¡Ganaste!':'Ganó '+esc(name(g.ids[g.winner]))}</h2><p>${esc(g.reason)}</p><p>${g.shots} tiros</p>${s.code==='SOLO'||s.hostId===s.me?'<button id="table-replay" class="btn btn-primary">Revancha</button>':'<p>Esperando al anfitrión…</p>'}<button id="table-back" class="btn btn-outline">Salir</button></section>`;$('#table-back').onclick=onExit;if($('#table-replay'))$('#table-replay').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))}
+   }
+ }
+ function frame(ms){
+   if(stopped)return;raf=requestAnimationFrame(frame);if(document.hidden||ms-last<(game.webgl?16:50))return;last=ms;
+   const g=s.pool,t=now(),mine=turn();$('#table-clock').textContent=s.phase==='results'?'✓':g.shot?'●':Math.max(0,Math.ceil((s.deadline-t)/1000))+' s';
+   $('#table-status').textContent=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
+   $('#table-shoot').disabled=!mine;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;
+   game.draw(g,t,angle,power,mine&&!placing);
+ }
+ update(s);raf=requestAnimationFrame(frame);
+ return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();game.destroy()}}
+}
