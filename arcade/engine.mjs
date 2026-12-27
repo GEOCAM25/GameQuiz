@@ -8,7 +8,7 @@ import {circuits,model,resolvePulses} from './motor.mjs'
 import {tracks,verifyRun,raceDuration,raceBots,botFinish,raceQuota} from './race.mjs'
 import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
-import {reserveLook,characterFor,EMOTES} from './characters.mjs';
+import {reserveLook,characterFor,sanitizeLook,EMOTES} from './characters.mjs';
 import {courseFor,golfShot,settleGolf} from './golf.mjs';
 import {startImpostor,spyPublic,spyAction,tickSpy} from './impostor.mjs';
 import {startBingo,bingoPublic,bingoAction,startBach,bachPublic,bachAction,tickBach,calculateBach,LETTERS} from './party-games.mjs';
@@ -90,7 +90,8 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
 export function createMatch({code,seed=1,settings={}}={}){
  return {code,seed,settings:{mode:'party',count:8,time:25,difficulty:'normal',category:'learn',study:true,...settings},phase:'lobby',players:[],hostId:null,rounds:[],index:-1,startedAt:0,deadline:0,answers:{},history:[],messages:[],version:0,createdAt:Date.now(),updatedAt:Date.now(),locked:false,karaoke:{queue:[],now:null,playing:false,revision:0}};
 }
-export function addPlayer(room,{id,name,avatar,look,vehicle},now=Date.now()){
+export function addPlayer(room,{id,name,avatar,look,vehicle,profilePublic=null},now=Date.now()){
+ if(profilePublic){name=profilePublic.name;look=profilePublic.look;}
  name=String(name||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,20);
  if(!name)throw new Error('Escribe tu nombre para entrar.');
  if(room.settings.mode==='pool'&&room.players.length>=2)throw Error('Pool admite dos jugadores.');
@@ -100,8 +101,8 @@ export function addPlayer(room,{id,name,avatar,look,vehicle},now=Date.now()){
  if(room.phase!=='lobby'&&room.phase!=='karaoke')throw new Error('La partida ya empezó. Espera a la siguiente.');
  if(room.locked)throw new Error('El anfitrión cerró el ingreso a la sala.');
  if(room.players.some(p=>normalize(p.name)===normalize(name)))throw new Error('Ese nombre ya está en uso.');
- const chosen=reserveLook(room.players,look),a=characterFor(chosen).emoji;
- const p={id,name,avatar:a,look:chosen,vehicle:model(vehicle).id,emote:null,chatMuted:false,score:0,correct:0,streak:0,bestStreak:0,ready:false,connected:true,lastSeen:now,joinedAt:now};
+ const chosen=profilePublic?sanitizeLook(look):reserveLook(room.players,look),a=characterFor(chosen).emoji;
+ const p={id,name,avatar:a,look:chosen,...(profilePublic?{profileId:profilePublic.id,profileSummary:profilePublic.summary??null}:{}),vehicle:model(vehicle).id,emote:null,chatMuted:false,score:0,correct:0,streak:0,bestStreak:0,ready:false,connected:true,lastSeen:now,joinedAt:now};
  room.players.push(p);if(!room.hostId)room.hostId=id;return p;
 }
 export function begin(room,now=Date.now(),bank=[],recent=[]){

@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {esc,toast} from './ui.mjs'
 import {Audio} from './audio.mjs'
 
@@ -17,7 +18,7 @@ export function createOnlineDuelView(root,initial,{send,onExit,now}){
   const changed=key!=='';key=newKey
   const finish=phase==='results',count=phase==='duel-countdown',reveal=phase==='duel-reveal'
   const status=d.outcome?.reason==='tie'?'¡Empate de rapidez! Nadie suma puntos.':d.outcome?.reason==='timeout'?'Se acabó el tiempo.':d.outcome?.reason==='left'?'El rival salió de la sala.':d.outcome?.winner===state.me?'¡Punto para ti!':d.outcome?.winner?'Punto del rival.':''
-  const score=p=>p?'<div class="online-duel-player"><span>'+esc(p.avatar)+'</span><strong>'+esc(p.name)+'</strong><small>'+(p.connected?'Conectado':'Reconectando…')+'</small><b>'+p.score+' / '+d.goal+'</b></div>':'<div class="online-duel-player"><span>＋</span><strong>Sin rival</strong></div>'
+  const score=p=>p?'<div class="online-duel-player"><span>'+avatarBadge(p.look)+'</span><strong>'+esc(p.name)+'</strong><small>'+(p.connected?'Conectado':'Reconectando…')+'</small><b>'+p.score+' / '+d.goal+'</b></div>':'<div class="online-duel-player"><span>＋</span><strong>Sin rival</strong></div>'
   root.innerHTML='<section class="online-duel"><div class="back-row"><h1>Duelo online</h1><button class="back" data-online-exit>Salir</button></div><div class="online-duel-score">'+score(me)+'<span class="online-duel-versus">VS</span>'+score(rival)+'</div><div class="panel online-duel-stage">'+
     (finish?'<h2>'+ (d.outcome?.reason==='left'?'Duelo terminado':d.winner===state.me?'¡Ganaste!':d.winner?'¡Ganó '+esc(rival?.name||'tu rival')+'!':'¡Empate!')+'</h2><p>'+esc(status)+'</p>'+(state.hostId===state.me?'<button class="btn btn-primary full" data-online-replay>Revancha</button>':'<p>Espera a que el anfitrión prepare la revancha.</p>')+'<button class="btn btn-outline full" data-online-exit>Volver al inicio</button>':
     count?'<p class="daily">Reto '+(state.index+1)+'</p><h2>¡Prepárate!</h2><div class="online-duel-clock" data-duel-clock></div><p>La misma pregunta aparecerá para ambos.</p>':

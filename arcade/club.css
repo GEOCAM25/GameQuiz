@@ -379,3 +379,35 @@ footer strong{display:none}
  .form-grid .field select{padding:9px 19px 9px 6px;background-position:right 4px center}
  .club-nav button{font-size:.74rem}
 }
+
+/* Persistent player identity, accessible avatar selection and personal progress. */
+.avatar-portrait{width:100%;height:100%;object-fit:contain;display:block;border-radius:inherit;pointer-events:none}
+#profile-avatar{overflow:hidden;flex-shrink:0}
+.profile-portraits{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;max-height:min(33vh,310px);overflow:auto;padding:6px 3px 10px;overscroll-behavior:contain}
+.profile-portraits button{min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:6px;border:2px solid transparent;border-radius:15px;background:#f5f3ff;color:var(--ink);box-shadow:none}
+.profile-portraits button.selected{border-color:#7252f4;background:#eee9ff;box-shadow:0 2px 0 #7252f4}
+.profile-portraits button .avatar-portrait{width:62px;height:62px;border-radius:14px}
+.profile-portraits button small{display:block;text-align:center;font-size:.68rem;line-height:1.13;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.cloud-profile-form .profile-stage{min-height:150px;height:150px;max-height:23vh;border-radius:22px;background:radial-gradient(circle at 50% 10%,#fff5cc,#e9dfff 57%,#c8c4ff)}
+.cloud-profile-panel{margin:16px 0 6px;border:1px solid #e5e0fc;border-radius:16px;padding:12px;background:#f8f6ff}
+.cloud-profile-panel details{margin-top:12px}.cloud-profile-panel details summary{font-weight:800;cursor:pointer}
+.cloud-profile-panel .btn{margin-top:7px}.cloud-profile-status{margin:0 0 4px;font-weight:800;font-size:.86rem;color:#4e3da5}
+.cloud-share-setting{margin:13px 0}.cloud-share-setting small{font-size:.76rem}
+.profile-room-summary{display:flex;flex-direction:column;gap:4px;font-size:.72rem;background:#f2f1fd;padding:7px 5px;border-radius:10px;line-height:1.15;color:#4d437a;max-width:100%}
+.profile-room-summary small,.profile-room-summary em{font-size:.72rem;font-weight:700;white-space:normal;color:inherit}
+.player-tile .room-avatar{display:block;width:56px;height:56px;max-width:100%;margin:0 auto;background:#e9e6ff;overflow:hidden;border-radius:18px}
+.profile-progress-identity{display:flex;align-items:center;gap:14px;min-width:0;margin-bottom:12px}
+.profile-progress-identity .avatar-portrait{width:70px;height:70px;flex:0 0 70px;border-radius:16px;background:#eee9ff}
+.profile-progress-identity h2{margin:0 0 4px}.profile-progress-identity p{margin:0;color:#5948a1;font-size:.84rem}
+.cloud-progress-card{margin:12px 0 20px}
+@media(max-width:420px){.profile-portraits{grid-template-columns:repeat(3,minmax(0,1fr));max-height:30vh}.profile-portraits button .avatar-portrait{width:55px;height:55px}.player-tile .room-avatar{width:46px;height:46px}.profile-room-summary{font-size:.67rem}.profile-room-summary small,.profile-room-summary em{font-size:.67rem}}
+
+/* The selected personal avatar follows the player through each game HUD. */
+.game-avatar{display:inline-block;vertical-align:middle;object-fit:contain;flex:0 0 auto;width:30px;height:30px;max-width:100%;margin-inline-end:4px;border-radius:50%;background:#e9e5ff}
+.round-head .game-avatar{width:29px;height:29px;margin:0}
+.sport-top small .game-avatar,.table-head small .game-avatar{width:23px;height:23px;margin-inline-end:5px}
+.ludo-players .game-avatar{width:26px;height:26px;margin:0}
+.pool-player-name .game-avatar{width:23px;height:23px;margin-inline-end:4px}
+.online-duel-player .game-avatar{width:42px;height:42px}
+.live-player .game-avatar,.clue-card .game-avatar{width:24px;height:24px}
+@media(max-width:400px){.round-head .game-avatar{width:23px;height:23px}.pool-player-name .game-avatar,.ludo-players .game-avatar{width:21px;height:21px}}

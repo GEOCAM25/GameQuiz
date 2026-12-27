@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
 import {POOL_W,POOL_H,POOL_R,POOL_POCKETS,legalCue} from './pool.mjs'
 import {esc,toast} from './ui.mjs'
@@ -236,7 +237,7 @@ export function poolView(root,initial,{send,onExit,now}){
      $('#table-score').innerHTML=g.ids.map((id,i)=>{
        const group=g.groups[i],ids=g.variant==='quick'?[]:group==='solids'?[1,2,3,4,5,6,7]:group==='stripes'?[9,10,11,12,13,14,15]:[];
        const tray=ids.length?ids.map(n=>'<i aria-label="Bola '+n+'" class="pool-score-ball '+(n>8?'stripe ':'')+(g.balls.find(b=>b.id===n)?.down?'potted':'')+'" style="--ball:'+colors[n]+'"></i>').join(''):'<i class="pool-score-ball neutral"></i>';
-       return '<div class="'+(g.turn===i?'active':'')+'"><div class="pool-player-name"><b>'+esc(name(id))+'</b><strong>'+g.points[i]+'<small>/'+(g.variant==='normal'?7:4)+'</small></strong></div><div class="pool-player-detail"><span>'+(g.variant==='normal'?(group==='solids'?'Lisas':group==='stripes'?'Rayadas':'Mesa abierta'):'Rápido')+'</span><div class="pool-score-tray">'+tray+'</div></div></div>';
+       return '<div class="'+(g.turn===i?'active':'')+'"><div class="pool-player-name"><b>'+avatarBadge(s.players.find(p=>p.id===id)?.look||{character:'c9'})+esc(name(id))+'</b><strong>'+g.points[i]+'<small>/'+(g.variant==='normal'?7:4)+'</small></strong></div><div class="pool-player-detail"><span>'+(g.variant==='normal'?(group==='solids'?'Lisas':group==='stripes'?'Rayadas':'Mesa abierta'):'Rápido')+'</span><div class="pool-score-tray">'+tray+'</div></div></div>';
      }).join('');
      if(g.shot?.potted?.some(n=>n!==0))Audio.sfx('hole');
      if(g.shots===1&&!g.shot&&power===.95){power=.55;$('#table-power').value=55;$('#table-power-label').textContent='55%'}

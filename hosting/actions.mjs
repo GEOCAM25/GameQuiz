@@ -1,4 +1,4 @@
-import {reserveLook,characterFor} from '../arcade/characters.mjs'
+import {reserveLook,characterFor,sanitizeLook} from '../arcade/characters.mjs'
 import {vehicles} from '../arcade/motor.mjs'
 import {begin,nextRound,answer,validSettings,gameAction} from '../arcade/engine.mjs';
 // Both transports run the same commands. Only the server can reveal answers or award points.
@@ -43,7 +43,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
      }
      else if(a.type==='look'){
        if(room.phase!=='lobby')throw Error('El personaje se cambia en la sala de espera.')
-       p.look=reserveLook(room.players.filter(x=>x.id!==p.id),a.look)
+       p.look=p.profileId?sanitizeLook(a.look):reserveLook(room.players.filter(x=>x.id!==p.id),a.look)
        p.avatar=characterFor(p.look).emoji
      }
      else if(a.type==='vehicle'){

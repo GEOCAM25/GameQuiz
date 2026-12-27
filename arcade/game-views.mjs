@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {esc,toast} from './ui.mjs';
 import {Audio} from './audio.mjs';
 export function createImpostorView(root,initial,{send,onExit,now}){
@@ -11,7 +12,7 @@ export function createImpostorView(root,initial,{send,onExit,now}){
  }
  if(phase==='spy-clue'&&spy.myClue&&$('#spy-form'))$('#spy-form').innerHTML='<p class="notice">✓ Tu pista está guardada. '+esc(spy.myClue)+'</p>';
  if(phase==='spy-vote'&&spy.myVote)root.querySelectorAll('[data-vote]').forEach(b=>{b.disabled=true;b.classList.toggle('selected',b.dataset.vote===spy.myVote);});
- $('#spy-clues').innerHTML=s.players.map(p=>`<div class="clue-card"><b>${esc(p.avatar)} ${esc(p.name)}</b><p>${esc(spy.clues[p.id]||'Pensando…')}</p>${spy.voted.includes(p.id)?'<small>✓ Voto guardado</small>':''}</div>`).join('');
+ $('#spy-clues').innerHTML=s.players.map(p=>`<div class="clue-card"><b>${avatarBadge(p.look)} ${esc(p.name)}</b><p>${esc(spy.clues[p.id]||'Pensando…')}</p>${spy.voted.includes(p.id)?'<small>✓ Voto guardado</small>':''}</div>`).join('');
  if(phase==='reveal'){$('#spy-secret').textContent='La palabra era: '+spy.word;$('#spy-reveal').innerHTML=`<div class="feedback"><h2>${spy.outcome?.winner==='cancelled'?'Ronda anulada':spy.outcome?.winner==='detectives'?'¡Ganaron los detectives!':'¡Ganaron los impostores!'}</h2><p>${esc(spy.outcome?.reason)}</p><p>Impostores: ${spy.impostors.map(id=>esc(s.players.find(p=>p.id===id)?.name||'Jugador que salió')).join(', ')}</p><b>+${s.myAnswer?.points||0} puntos</b><p class="hint">800 por victoria de equipo · 200 extra por votar a un impostor.</p>${s.me===s.hostId?'<button class="btn btn-primary" id="spy-next">Siguiente →</button>':'<p>Esperando al anfitrión…</p>'}</div>`;$('#spy-next')?.addEventListener('click',()=>send({type:'next'}).catch(e=>toast(e.message)));}}
  timer=setInterval(()=>{if($('#spy-clock'))$('#spy-clock').textContent=state.deadline?Math.max(0,Math.ceil((state.deadline-now())/1000))+' s':'Pausa';},200);update(state);return {update,destroy(){clearInterval(timer);}};
 }

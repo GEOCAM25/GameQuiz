@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {icon,esc} from './ui.mjs'
 import { MODES } from './catalog.mjs'
 const num=n=>n.toLocaleString('es-CL')
@@ -12,6 +13,7 @@ export function header(room) {
     <button class="round-exit" data-action="leave" aria-label="Salir de la partida">×</button>
     <b>${esc(title)}</b>
     <span class="round-no">Ronda ${count}/${room.total}</span>
+    ${avatarBadge(player.look)}
     <span class="hud-score" title="Puntos">${icon('star')} ${num(player.score)}</span>
     ${player.streak>1?`<span class="streak" title="Racha">${icon('flame')}${player.streak}</span>`:''}
     ${pause?`<button class="round-exit" data-action="pause" aria-label="Pausar">${icon('pause')}</button>`:''}

@@ -1,3 +1,4 @@
+import {createAvatarFactory} from './avatar-model.mjs'
 import {stage} from './world.mjs'
 import {moving} from './race.mjs'
 
@@ -286,32 +287,13 @@ export function course(canvas,level,players,me){
    box(c,(i-7.5)*.75,.027,-length+j*.55,.75,.05,.55)
  }
  w.batch()
+ // Reuse the exact wardrobe avatar selected in the room or personal profile.
+ const avatarFactory=createAvatarFactory(w.T,{lod:'low',merge:w.webgl});
  function robot(p,hero){
-   const root=group(),body=group(0,0,0,root),color=hero?'#00d3d0':p.look.color
-   const shade=disc(side,0,.06,0,.49,.025,.43,root)
-   const feet=[]
-   if(hero||players.length<=10){
-     orb(color,0,.85,0,.38,.47,.3,body)
-     box('#ffffff',0,.87,.29,.44,.49,.18,body)
-     box('#5447be',0,.87,.39,.23,.19,.03,body)
-     for(const i of [-1,1]){
-       const leg=group(.2*i,.62,0,body);feet.push(leg)
-       orb('#242b61',0,-.21,0,.115,.24,.11,leg)
-       orb('#ff7338',0,-.43,-.08,.19,.16,.29,leg)
-       orb('white',0,-.49,-.1,.195,.095,.29,leg)
-       orb('white',i*.45,.74,0,.15,.21,.16,body)
-       shape('cone','#c1a1ff',i*.34,1.81,0,.23,.48,.22,body).rotation.z=-i*.33
-     }
-     orb(color,0,1.43,0,.56,.49,.47,body)
-     orb('#13204c',0,1.46,-.22,.53,.36,.32,body)
-     for(const i of [-1,1])orb('#fffed9',i*.18,1.46,-.53,.055,.125,.055,body)
-     box('#ffe24d',0,1.5,.46,.28,.065,.05,body)
-   }else{
-     orb(color,0,.86,0,.41,.57,.4,body);orb(color,0,1.47,0,.56,.48,.5,body)
-     box('white',0,.86,.36,.47,.37,.16,body)
-   }
-   if(hero)shape('cone','#fff040',0,2.4,0,.19,.34,.19,body).rotation.z=Math.PI
-   return {root,body,shade,feet}
+   const a=avatarFactory.build(p.look,{lod:hero?'high':'low'});scene.add(a.root);
+   const shade=disc(side,0,.04,0,.48,.024,.39,a.root);
+   if(hero)shape('cone','#fff040',0,2.48,0,.19,.34,.19,a.root).rotation.z=Math.PI;
+   return {...a,shade};
  }
  const actors=new Map(players.map(p=>[p.id,robot(p,p.id===me)]))
  function draw(run,others,reduce,starting=false,spectator=false){
@@ -324,14 +306,14 @@ export function course(canvas,level,players,me){
      a.root.position.set(p.x,0,-p.z)
      a.body.position.y=p.y+.08*Math.abs(swing)
      a.body.rotation.x=p.finish?0:-.12
-     a.body.rotation.y=p.finish?Math.PI:0
+     a.body.rotation.y=p.finish?0:Math.PI
      a.shade.visible=p.y>=0
-     a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79)
+     a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79);a.arms.forEach((arm,i)=>{arm.rotation.x=(i?-1:1)*swing*.56;arm.rotation.z=p.y>0?(i?-.6:.6):0})
    }
    const x=starting?0:run.x*.83
    camera.position.set(x,starting?8.6:6.05+(reduce?0:Math.max(0,run.y*.26)),(starting?12:8.4)-run.z)
    camera.lookAt(x,.92,-run.z-(starting?3:6))
    w.draw()
  }
- return {draw,destroy:w.destroy,webgl:w.webgl}
+ return {draw,destroy(){avatarFactory.dispose();w.destroy()},webgl:w.webgl}
 }

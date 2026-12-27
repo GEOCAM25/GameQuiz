@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
 import {PIN_LAYOUT,ALL_PINS,bowlingScore,simulateBowl} from './bowling.mjs'
 import {esc,toast} from './ui.mjs'
@@ -126,7 +127,7 @@ const rollText=(f,j)=>f[j]==null?'':f[j]===10?'X':j===1&&f[0]!==10&&f[0]+f[1]===
 export function bowlingView(root,initial,{send,onExit,now,reduced}){
  let s=initial,game,raf,disposed=false,busy=false,last=-Infinity,lastSeq=-1,lastLaneSeq=-1,controls={x:0,angle:0,power:.68,spin:0};
  root.innerHTML=`<section class="sports table-sport bowl-sport">
- <header class="table-head"><button id="bowl-exit" aria-label="Salir">×</button><div><small>BOWLING CLUB · ${s.bowling.total===3?'RÁPIDO':'10 RONDAS'}</small><b>Bowling 3D</b></div><div id="bowl-total">0 pts</div></header>
+ <header class="table-head"><button id="bowl-exit" aria-label="Salir">×</button><div><small>${avatarBadge(s.players.find(p=>p.id===s.me)?.look)} BOWLING CLUB · ${s.bowling.total===3?'RÁPIDO':'10 RONDAS'}</small><b>Bowling 3D</b></div><div id="bowl-total">0 pts</div></header>
  <div class="bowl-score" id="bowl-score"></div><div class="table-view"><canvas aria-label="Pista de bowling 3D"></canvas><div id="table-result" hidden></div></div>
  <div class="table-status" id="bowl-status" role="status"></div>
  <div class="bowl-controls">
@@ -159,7 +160,7 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
      const result=$('#table-result'),board=[...b.board].sort((a,b)=>b.score-a.score);
      if(result.hidden){
        result.hidden=false;const mine=board.find(p=>p.id===s.me);
-       result.innerHTML=`<section><h2>${board.length===1?'¡Partida completa!':board[0]?.score===board[1]?.score?'¡Empate en la cima!':board[0]?.id===s.me?'¡Primer lugar!':'Bowling terminado'}</h2><p><b>${mine?.score??0} puntos</b></p><ol>${board.slice(0,10).map(p=>`<li>${esc(p.name)} · ${p.score} pts</li>`).join('')}</ol>${s.code==='SOLO'||s.hostId===s.me?'<button id="bowl-replay" class="btn btn-primary">Revancha</button>':'<p>Esperando al anfitrión…</p>'}<button id="bowl-back" class="btn btn-outline">Salir</button></section>`;
+       result.innerHTML=`<section><h2>${board.length===1?'¡Partida completa!':board[0]?.score===board[1]?.score?'¡Empate en la cima!':board[0]?.id===s.me?'¡Primer lugar!':'Bowling terminado'}</h2><p><b>${mine?.score??0} puntos</b></p><ol>${board.slice(0,10).map(p=>`<li>${avatarBadge(s.players.find(x=>x.id===p.id)?.look)} ${esc(p.name)} · ${p.score} pts</li>`).join('')}</ol>${s.code==='SOLO'||s.hostId===s.me?'<button id="bowl-replay" class="btn btn-primary">Revancha</button>':'<p>Esperando al anfitrión…</p>'}<button id="bowl-back" class="btn btn-outline">Salir</button></section>`;
        $('#bowl-back').onclick=onExit;if($('#bowl-replay'))$('#bowl-replay').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))
      }
    }

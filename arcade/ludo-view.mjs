@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {moves,goal} from './ludo.mjs'
 import {table,colors} from './table.mjs'
 import {esc,toast} from './ui.mjs'
@@ -67,7 +68,7 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
    const rolled=lastRoll!==g.rolls
    lastRoll=g.rolls;key=g.seq;shown=signature
    const legal=mine&&!g.winner?moves(g):[],c=colors[active.color]
-   $('.ludo-players').innerHTML=g.seats.filter(p=>!p.left).map(p=>`<div class="${p===active?'active':''}" style="--seat:${colors[p.color]}"><i></i><b>${esc(p.name)}${p.id===s.me&&!s.settings.pass?' · tú':''}</b><strong>${p.pieces.filter(d=>d===goal).length}/${g.quick?1:4}</strong></div>`).join('')
+   $('.ludo-players').innerHTML=g.seats.filter(p=>!p.left).map(p=>`<div class="${p===active?'active':''}" style="--seat:${colors[p.color]}"><i></i>${avatarBadge(s.players.find(a=>a.id===p.id)?.look||{character:p.cpu?"c9":"c0"})}<b>${esc(p.name)}${p.id===s.me&&!s.settings.pass?' · tú':''}</b><strong>${p.pieces.filter(d=>d===goal).length}/${g.quick?1:4}</strong></div>`).join('')
    $('.pieces').innerHTML=legal.map(i=>`<button data-id="${active.color}-${i}" data-piece="${i}" aria-label="${labels[active.color]}, ficha ${i+1}" class="pick8">${i+1}</button>`).join('')
    stage.update(g,legal,rolled)
    feedback(g.event,s)

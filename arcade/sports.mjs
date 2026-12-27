@@ -1,3 +1,4 @@
+import {avatarBadge} from './characters.mjs'
 import {esc,toast,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
 import {tracks,runner,hz,step,pilot,raceSpawn,raceBots} from './race.mjs'
@@ -14,14 +15,14 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  const on=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal})
  const vehicle=model(s.players.find(p=>p.id===s.me)?.vehicle)
  const rivals=vehicles.filter(v=>v!==vehicle).sort((a,b)=>b.top-a.top)
- const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,vehicle:rivals[i].id,look:{color:motor?rivals[i].color:['#bcff23','#ff9137','#ff54aa'][i]}})).filter(b=>!salto||!s.race||s.race.active.includes(b.id)):[]
+ const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,vehicle:rivals[i].id,look:{character:['c1','c3','c9'][i],color:['#72dbb5','#ffac82','#f594bc'][i],outfit:'Deportista'}})).filter(b=>!salto||!s.race||s.race.active.includes(b.id)):[]
  const people=[...s.players.filter(p=>!salto||!s.race||s.race.active.includes(p.id)||p.id===s.me),...bots],others=new Map(),live=new Map()
  const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
  const run=salto?raceSpawn(s.race?.active,s.me,solo):init()
  const recordKey=motor?'gq9-best-'+vehicle.id+'-'+q.track:'gq96-best-'+q.kind+'-'+q.track
  const saved=solo&&!golf?storage.get(recordKey,null):null
  const ghost=typeof saved==='string'&&(motor?/^[0-8]{1,2250}$/:/^[0-5]{1,2250}$/).test(saved)?init():null
- if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{color:'#913dff'}})
+ if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{character:'c27',color:'#a69afa',outfit:'Deportista'}})
  const penalties=[0,0,0]
  const delay=i=>motor?[0,6,14][i]+penalties[i]:0
  let use=false,startCue=null,goCue=false,watching=false
@@ -34,7 +35,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar, arrastra para girar la cámara.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
-    <div><small>${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:motor?' · '+vehicle.name:''}</small><b>${esc(level.name)}</b></div>
+    <div><small>${avatarBadge(s.players.find(p=>p.id===s.me)?.look)} ${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:motor?' · '+vehicle.name:''}</small><b>${esc(level.name)}</b></div>
     ${golf?'<div class="golf-score"><b id="sport-label"></b><small id="golf-distance"></small></div>':''}<strong id="seconds"></strong>
    </div>
    ${golf?'':'<div class="sport-hud"><b id="sport-label"></b><b id="place"></b></div>'}
@@ -44,7 +45,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
       <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
       <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
-   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar · v9.6</div><div class="swing">
+   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar · v9.7</div><div class="swing">
       <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
       <label>Potencia <output id="percent">50%</output><input id="power" type="range" min="5" max="100" value="50"></label>
       <button id="strike" class="btn btn-primary">Golpear</button>
@@ -96,7 +97,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
     ${solo&&!golf&&run.finish?`<p class="record7">${record&&ghost?'¡Nuevo récord! · ':''}Mejor tiempo · ${((record?run.finish:saved.length)/hz).toFixed(2)} s</p>`:''}
     ${motor?`<p class="stats8">Poderes ${run.used} · Saltos ${run.jumps} · Derrapes ${run.slides}</p>`:''}
     ${bots.length?`<ol>${places.map(p=>`<li class="${p.name==='Tú'?'self7':''}">${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
-    `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${esc(p.avatar)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
+    `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${avatarBadge(p.look)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
     ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}</div>`
    if($('#sport-next'))$('#sport-next').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await send({type:'next'})}catch(err){toast(err.message);b.disabled=false}}
  }
