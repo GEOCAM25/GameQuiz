@@ -30,7 +30,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
    if(route.startsWith('/api/')){
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'9.5.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'9.6.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -49,7 +49,12 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
     const s=getSession(req),{room,p}=s;
     if(route==='/api/race'&&req.method==='POST'){
       if(limited('run:'+s.token,200,60000))return json(res,429,{error:'Reduce la frecuencia.'});
-      const a=await body(req),pos=racePoint(verifyRun(room,p,a,clock()),p.id)
+      const a=await body(req)
+      if(a.spectate===true){
+       const q=room.rounds[room.index];if(q?.kind!=='race'||q.id!==a.roundId||!['playing','reveal'].includes(room.phase))throw Error('La pista está cerrada.')
+       return json(res,200,{runners:room.positions?.roundId===a.roundId?Object.values(room.positions.players):[]})
+      }
+      const pos=racePoint(verifyRun(room,p,a,clock()),p.id)
       if(room.positions?.roundId!==a.roundId)room.positions={roundId:a.roundId,players:{}}
       room.positions.players[p.id]=pos
       return json(res,200,{runners:Object.values(room.positions.players)})
@@ -96,7 +101,7 @@ export function createGameServer({clock=Date.now,maxRooms=100}={}){
  });
  const interval=setInterval(()=>{
   const now=clock();for(const room of rooms.values()){
-   const before=room.phase+':'+room.index+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+Object.keys(room.answers).length;
+   const before=room.phase+':'+room.index+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;
    for(const p of room.players){if(p.connected&&now-p.lastSeen>12000){p.connected=false;changed=true;}}
    const host=room.players.find(p=>p.id===room.hostId);
    if(host&&!host.connected&&now-host.lastSeen>18000){const next=room.players.find(p=>p.connected);if(next){room.hostId=next.id;changed=true;}}

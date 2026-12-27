@@ -5,7 +5,7 @@ import {EASY} from '../arcade/easy.mjs'
 import {LYRICS} from '../arcade/lyrics.mjs'
 import {CATEGORIES} from '../arcade/catalog.mjs'
 import {begin,createMatch,addPlayer,snapshot,gameAction,tick,nextRound,makeRounds} from '../arcade/engine.mjs'
-import {tracks,runner,step,pilot,verifyRun} from '../arcade/race.mjs'
+import {tracks,runner,step,pilot,verifyRun,raceSpawn,raceBots,botFinish} from '../arcade/race.mjs'
 import {COURSES,simulateShot} from '../arcade/golf.mjs'
 
 function match(mode,n=2){
@@ -78,29 +78,33 @@ test('Minigolf usa 8 pistas, rebote en pared y golpe al hoyo',()=>{
  const rebound=simulateShot(c,ball,Math.PI,.4)
  assert.ok(rebound.x>100)
 })
-test('Los 5 circuitos admiten un recorrido válido y rechazan llegadas prematuras',()=>{
+test('Los 5 circuitos admiten recorridos válidos y rechazan llegadas prematuras',()=>{
  const r=match('race')
  assert.equal(r.rounds.length,5)
  let time=0
  for(const [i,q] of r.rounds.entries()){
+   assert.equal(r.startedAt,time+3000)
    tick(r,time+=3000)
-   const p=runner()
-   let keys=''
-   while(!p.finish&&p.f<2250){
-     const k=pilot(p,tracks[i],0)
-     keys+=k
-     step(p,tracks[i],k)
-   }
-   assert.ok(p.finish)
-   const a={type:'race',roundId:q.id,keys}
+   const controls=r.raceTourney.active.map(id=>{const p=raceSpawn(r.raceTourney.active,id);let keys='';while(!p.finish&&p.f<2250){const k=pilot(p,tracks[i],0);keys+=k;step(p,tracks[i],k)}assert.ok(p.finish);return [id,keys,p.finish]})
+   const a={type:'race',roundId:q.id,keys:controls[0][1]}
    assert.throws(()=>verifyRun(r,r.players[0],a,time))
-   time+=Math.ceil(keys.length*1000/30)
-   assert.equal(verifyRun(r,r.players[0],a,time).finish,p.finish)
+   time+=Math.ceil(Math.max(...controls.map(x=>x[2]))*1000/30)
+   assert.equal(verifyRun(r,r.players[0],a,time).finish,controls[0][2])
    assert.throws(()=>gameAction(r,r.players[0],{...a,keys:'1111'},time))
-   for(const player of r.players)gameAction(r,player,a,time)
+   for(const [id,keys] of controls.slice(0,r.raceTourney.quota))gameAction(r,r.players.find(p=>p.id===id),{...a,keys},time)
    assert.equal(r.phase,'reveal')
    nextRound(r,time)
  }
- assert.equal(r.phase,'results')
- assert.equal(r.players[0].correct,5)
+ assert.equal(r.phase,'results');assert.equal(r.players[0].correct,5);assert.equal(r.players[1].correct,4)
+})
+test('Salto Turbo solo · robots comienzan juntos, llenan cupos y eliminan al jugador',()=>{
+ const r=createMatch({code:'SOLO',seed:5,settings:{mode:'race'}})
+ addPlayer(r,{id:'local',name:'Jugador'},0);begin(r,0)
+ assert.equal(r.raceTourney.active.length,4)
+ assert.equal(new Set(r.raceTourney.active.map(id=>raceSpawn(r.raceTourney.active,id,true).x)).size,4)
+ for(const t of tracks)for(const id of raceBots)assert.ok(botFinish(t,id)>0,t.name+id)
+ tick(r,3000);assert.equal(r.phase,'playing')
+ tick(r,3000+Math.ceil(Math.max(...Object.values(r.raceTourney.botTimes))*1000/30)+200)
+ assert.equal(r.phase,'reveal');assert.equal(snapshot(r,'local').race.status,'eliminated');assert.equal(r.players[0].score,0)
+ tick(r,r.deadline);assert.equal(r.phase,'results')
 })

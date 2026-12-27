@@ -119,3 +119,13 @@ body:has(.sports) .chat-dock{display:none}
 .quiz-visual .quiz-photo{width:100%;height:clamp(110px,22svh,200px);margin:0;object-fit:contain;background:#f0edf8;border-radius:16px}
 .quiz-visual figcaption{font-size:.72rem;color:#696779;text-align:right;line-height:1.35;margin-top:4px;overflow-wrap:anywhere}
 .quiz-visual figcaption a{text-decoration:underline;color:inherit}
+
+/* Salto Turbo: unique launch cue and server-authoritative qualification board. */
+.salto-turbo .race-slots{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 124px);left:50%;transform:translateX(-50%);padding:6px 16px;background:#293157ee;border:2px solid #ffea7c;border-radius:24px;color:#fff;font-weight:800;font-size:13px;white-space:nowrap;z-index:1;pointer-events:none}
+.salto-turbo .race-start{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:3;font-size:clamp(80px,19vw,142px);font-weight:1000;color:#fff3a1;text-shadow:0 7px 0 #373370,0 0 26px #fff3a1a0;line-height:1;text-align:center;pointer-events:none}
+.salto-turbo .race-start[hidden]{display:none}
+.salto-turbo .sport-finish{z-index:4}
+.race-result-actions{display:grid;gap:8px}
+@media(max-height:535px) and (orientation:landscape){.salto-turbo .race-slots{top:62px;right:8px;left:auto;transform:none}.salto-turbo .race-start{font-size:80px}}
+.salto-turbo .distance{top:calc(158px + max(10px,env(safe-area-inset-top)))}
+@media(max-height:535px) and (orientation:landscape){.salto-turbo .distance{top:95px}}

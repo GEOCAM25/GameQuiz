@@ -75,6 +75,11 @@ export function roomProgress(state,now=Date.now()){
  }else if(mode==='duel-online'){
   acted=total>0;completed=state.phase==='results'&&state.duel?.outcome?.reason!=='left';
   if(completed&&state.duel?.winner)win=state.duel.winner===state.me;
+ }else if(mode==='race'&&state.race){
+  const eliminated=state.race.eliminated?.[state.me],champion=state.race.champion;
+  if(eliminated!==undefined){completed=true;total=Math.min(total,eliminated+1);win=false;detail='Eliminado en pista '+(eliminated+1)}
+  else if(completed){win=champion===state.me;detail=win?'Campeón':'Finalizado'}
+  acted=total>0||completed;
  }else if(mode==='ludo'){
   acted=state.ludo?.rolls>0;total=completed?1:0;detail=n(state.ludo?.seats?.find(x=>x.id===state.me)?.captures)+' capturas';
   if(completed&&state.ludo?.winner&&kind!=='shared')win=state.ludo.winner===state.me;
