@@ -5,6 +5,7 @@ import {course} from './course.mjs'
 import {circuits,driver,drive,autoDrive,model,vehicles,powers,pulseTarget,stepRival} from './motor.mjs'
 import {coast} from './coast.mjs'
 import {green} from './green.mjs'
+import {GOLF_VIEW_LABELS} from './golf-camera.mjs'
 
 export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  let s=initial,disposed=false,raf,lastDraw=-100,game,busy=false,finishKey=''
@@ -29,16 +30,19 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
  else bots.forEach((bot,i)=>others.set(bot.id,init(i+1)))
  root.innerHTML=`<section class="sports ${golf?'putt':motor?'sprint driving':'sprint'}">
-   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
+   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar, arrastra para girar la cámara.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
     <div><small>${golf?'Hoyo':'Pista'} ${s.index+1} de ${s.total} ${golf?' · Par '+level.par:motor?' · '+vehicle.name:''}</small><b>${esc(level.name)}</b></div>
-    <strong id="seconds"></strong>
+    ${golf?'<div class="golf-score"><b id="sport-label"></b><small id="golf-distance"></small></div>':''}<strong id="seconds"></strong>
    </div>
-   <div class="sport-hud"><b id="sport-label"></b>${golf?'<button id="zoom">Ver campo</button>':'<b id="place"></b>'}</div>
+   ${golf?'':'<div class="sport-hud"><b id="sport-label"></b><b id="place"></b></div>'}
    ${motor?'<div class="road-info"><span id="road8"></span><span id="reserve9"></span><span id="combo8"></span></div>':''}
    <div class="sport-tip" role="status"></div>
-   ${golf?`<div class="swing">
+   ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
+      <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
+      <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
+   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar</div><div class="swing">
       <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
       <label>Potencia <output id="percent">50%</output><input id="power" type="range" min="5" max="100" value="50"></label>
       <button id="strike" class="btn btn-primary">Golpear</button>
@@ -76,6 +80,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    if(state.phase==='reveal'||state.myAnswer)drawResult()
  }
  function aim(a){
+   if(!Number.isFinite(a))return
    angle=a
    $('#direction').value=Math.round(angle*180/Math.PI)
    $('#degrees').textContent=$('#direction').value+'°'
@@ -87,13 +92,54 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  }
  function initGolf(){
    game=green(cv,s);aim(angle)
-   say('Toca el césped para apuntar',3800)
    $('#direction').oninput=e=>aim(+e.target.value*Math.PI/180)
    $('#power').oninput=e=>{power=+e.target.value/100;$('#percent').textContent=e.target.value+'%'}
-   $('#zoom').onclick=e=>e.target.textContent=game.zoom()?'Ver campo':'Acercar'
+   const select=mode=>{
+     if(!game.select(mode))return
+     root.querySelectorAll('[data-golf-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.golfView===mode)))
+   }
+   root.querySelectorAll('[data-golf-view]').forEach(btn=>btn.onclick=()=>select(btn.dataset.golfView))
+   $('#orbit-left').onclick=()=>game.orbit(-40)
+   $('#orbit-right').onclick=()=>game.orbit(40)
+   $('#golf-in').onclick=()=>game.zoom(1.17)
+   $('#golf-out').onclick=()=>game.zoom(1/1.17)
+   $('#golf-reset').onclick=()=>game.recenter(s.golf[s.me])
    $('#strike').onclick=shoot
-   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(ready)aim(game.aim(e,s.golf[s.me]))}
-   cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)&&ready)aim(game.aim(e,s.golf[s.me]))}
+   // Tap = aim. Drag = orbit. Never change aim during a drag, and never shoot.
+   let gesture=null
+   cv.onpointerdown=e=>{
+     if(gesture!==null||e.button!==0)return
+     e.preventDefault();cv.setPointerCapture(e.pointerId)
+     gesture={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
+   }
+   cv.onpointermove=e=>{
+     if(gesture?.id!==e.pointerId)return
+     if(!gesture.drag&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.drag=true
+     if(gesture.drag){
+       game.orbit(e.clientX-gesture.px,e.clientY-gesture.py)
+       gesture.px=e.clientX;gesture.py=e.clientY
+     }
+   }
+   cv.onpointerup=e=>{
+     if(gesture?.id!==e.pointerId)return
+     const tap=!gesture.drag&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=8
+     gesture=null
+     if(tap&&ready){const a=game.aim(e,s.golf[s.me]);if(a!==null)aim(a)}
+   }
+   cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null}
+   on(cv,'wheel',e=>{e.preventDefault();game.zoom(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003))})
+   on(window,'keydown',e=>{
+     if(e.target.matches('input,textarea,button,select')||document.querySelector('dialog[open]'))return
+     if(e.code==='Digit1')select('ball')
+     else if(e.code==='Digit2')select('field')
+     else if(e.code==='Digit3')select('top')
+     else if(e.code==='ArrowLeft')game.orbit(-20)
+     else if(e.code==='ArrowRight')game.orbit(20)
+     else if(e.code==='KeyC')game.recenter(s.golf[s.me])
+     else if(e.code==='Space'){if(!e.repeat)shoot()}
+     else return
+     e.preventDefault()
+   })
  }
  function initRace(){
    game=(motor?coast:course)(cv,level,people,s.me)
@@ -235,6 +281,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    ready=!b.sunk&&b.strokes<8&&t>=b.readyAt
    $('#strike').disabled=!ready||busy
    $('#sport-label').textContent='Golpes · '+b.strokes+'/8'
+   $('#golf-distance').textContent='Al hoyo · '+(Math.hypot(level.hole[0]-b.x,level.hole[1]-b.y)/20).toFixed(1)+' m'
    game.draw(s,t,angle,power,ready,reduced)
  }
  if(golf)initGolf();else initRace()

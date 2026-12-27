@@ -105,3 +105,42 @@
  .driving .road-info #combo8{position:absolute;right:0}
 }
 .driving .pad button{transition:transform .12s}
+
+/* Golf: camera controls never overlap the interactive canvas. */
+.sports.putt{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:linear-gradient(150deg,#d7f6e4,#e5f5ff);color:#153c36}
+.sports.putt canvas{position:relative;inset:auto;grid-row:3;grid-column:1;width:100%;height:100%;min-height:0;border-radius:18px;box-shadow:0 2px 8px #174e4b26;cursor:crosshair}
+.putt .sport-top,.putt .sport-hud,.putt .swing{position:relative;inset:auto;transform:none;width:100%;max-width:none;margin:0}
+.putt .sport-top{grid-row:1;grid-column:1;padding:5px 10px;border-radius:15px;box-shadow:none;background:#ffffffed}
+.putt .sport-top strong,.putt .sport-out{min-width:40px;line-height:40px}
+.putt .sport-hud{grid-row:1;grid-column:1;justify-self:end;align-self:end;display:none}
+.putt .golf-camera{grid-row:2;grid-column:1;display:flex;gap:6px;align-items:center;justify-content:space-between;min-width:0;background:#ffffffd9;border-radius:15px;padding:5px}
+.putt .golf-views,.putt .golf-orbit{display:flex;align-items:center;gap:3px;min-width:0}
+.putt .golf-camera button{border:0;border-radius:10px;min-height:42px;padding:6px 9px;background:#eaf3ee;color:#174535;font-size:14px;white-space:nowrap}
+.putt .golf-orbit button{min-width:40px;padding:4px 6px;font-size:20px}
+.putt .golf-views button[aria-pressed=true]{background:#245d46;color:white;box-shadow:0 2px #194131}
+.putt .golf-hint{grid-column:1;grid-row:4;text-align:center;font-size:13px;font-weight:800;color:#295b4a}
+.putt .swing{grid-row:5;grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:9px 12px;border-radius:15px;box-shadow:none}
+.putt .swing label{font-size:14px}
+.putt .swing .btn{grid-column:1/-1;background:#245d46;color:white;min-height:44px;box-shadow:0 3px #153d2b}
+.putt .sport-tip{z-index:2}
+.putt .sport-finish{z-index:5}
+@media(max-width:460px){.putt .golf-camera{flex-direction:column;align-items:stretch}.putt .golf-views,.putt .golf-orbit{justify-content:center}.putt .golf-views button{flex:1}.putt .golf-orbit button{flex:1}}
+@media(min-width:680px){.putt .swing{grid-template-columns:1fr 1fr 150px;align-items:center}.putt .swing .btn{grid-column:auto}.putt .sport-top{width:100%}.putt .sport-hud{display:flex;width:auto;padding-right:110px;pointer-events:none;align-self:center}.putt .sport-hud>*{background:#e5f3eb;color:#245d46;box-shadow:none}}
+@media(max-height:535px) and (orientation:landscape){
+ .sports.putt{grid-template-columns:minmax(0,1fr) minmax(176px,27%);grid-template-rows:auto minmax(0,1fr) auto;gap:5px}
+ .putt .sport-top{grid-column:1;grid-row:1}.putt canvas{grid-column:1;grid-row:2}
+ .putt .golf-camera{grid-column:2;grid-row:1 / 3;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px}
+ .putt .golf-views,.putt .golf-orbit{flex-wrap:wrap;justify-content:center}
+ .putt .golf-views button{flex:1}.putt .golf-orbit button{flex:1;min-width:36px;min-height:38px}
+ .putt .swing{grid-column:2;grid-row:2 / 4;align-self:end;display:block;padding:8px}
+ .putt .swing .btn{width:100%;margin-top:2px}
+ .putt .golf-hint{grid-row:3;grid-column:1}.putt .sport-hud{display:none}
+}
+.putt .sport-top .golf-score{flex:0 0 auto;text-align:right;min-width:76px}
+.putt .golf-score b{font-size:13px;color:#245d46}
+.putt .golf-score small{font-size:12px;color:#476d61}
+@media(max-width:380px){.putt .sport-top{gap:5px;padding:5px}.putt .golf-score b{font-size:12px}.putt .golf-score small{font-size:11px}}
+@media(max-height:535px) and (orientation:landscape){
+ .putt .golf-camera{grid-row:1;align-self:start}
+ .putt .swing{grid-row:2 / 4}
+}
