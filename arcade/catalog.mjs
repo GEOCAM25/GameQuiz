@@ -1,5 +1,6 @@
 export const AVATARS = ['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🚀','🌵','🍄','👾'];
 export const MODES = [
+ {id:'football',name:'Fútbol Arena 3D',icon:'orbit',tag:'1 vs 1 · 5 vs 5',color:'mint',desc:'Domina el balón con tu avatar, juega solo contra bots o reúne hasta 30 amigos. Los equipos tienen de uno a cinco jugadores y los demás pueden ser suplentes o espectadores.',skill:'Trabajo en equipo y precisión',minutes:'2–5 min',glyph:'⚽'},
  {id:'motor',name:'Costa Nitro 3D',icon:'zap',tag:'4 PODERES · HASTA 30',color:'blue',desc:'Elige un carril para recoger un cristal. Toca el poder o pulsa E para activarlo. Guarda el nitro para las rectas.',skill:'Pilotaje',minutes:'2–4 min',glyph:'⚡'},
  {id:'ludo',name:'Ludo 3D',icon:'grid',tag:'EXPRÉS O CLÁSICO',color:'purple',desc:'Saca un 6 para salir. Si solo hay una jugada, tu ficha avanza sola. Captura para repetir y usa las estrellas para protegerte.',skill:'Estrategia',minutes:'3–30 min',glyph:'⚄'},
  {id:'cruci',name:'Cruci Quiz Chile',icon:'letters',tag:'20 NIVELES · TU PROGRESO',color:'blue',desc:'Pistas de acá, palabras cruzadas y una clave por descubrir.',skill:'Vocabulario y cultura',minutes:'A tu ritmo',glyph:'▦'},

@@ -51,11 +51,11 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
        p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['football','footballRole','ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
      else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.pause=null;room.pauseUsed=[];room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};
-      room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=room.pool=room.bowling=null;
+      room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=room.pool=room.bowling=room.football=null;
       room.players.forEach(x=>{x.ready=false;x.score=0;x.correct=0;x.streak=0;x.bestStreak=0;});}
      else if(a.type==='leave'){remove(room,p.id);return 'left';}
      else if(a.type==='kick'){if(a.player===p.id)throw new Error('Usa Salir para abandonar la sala.');if(!room.players.some(x=>x.id===a.player))throw new Error('Jugador no encontrado.');remove(room,a.player);}

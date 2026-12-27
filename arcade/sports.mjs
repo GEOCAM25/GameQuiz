@@ -45,7 +45,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
       <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
       <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
-   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar · v9.8</div><div class="swing">
+   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar · v9.9</div><div class="swing">
       <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
       <label>Potencia <output id="percent">50%</output><input id="power" type="range" min="5" max="100" value="50"></label>
       <button id="strike" class="btn btn-primary">Golpear</button>

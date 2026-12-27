@@ -3,13 +3,13 @@ import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 import {progressStatsHTML} from './progress.mjs'
 
-const order = ['motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
+const order = ['football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
-  party:['Para la fiesta',['motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
+  party:['Para la fiesta',['football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
   mind:['Ingenio',['ludo','trivia','cruci','numbers','words','balance','sequence']],
-  quick:['Agilidad',['motor','race','memory','reaction','stroop']],
+  quick:['Agilidad',['football','motor','race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
 }
 export function favorites() {
@@ -31,7 +31,7 @@ function cards(list) {
     const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':id==='pool'?'1–2':id==='cruci'?'1':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
-        <span class="cover"><img src="arcade/media/${id==='duel-online'?'duel':id}.webp" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${['motor','ludo','duel-online','pool','bowling'].includes(id)?'<span class="duel-tag">NUEVO</span>':''}</span>
+        <span class="cover"><img src="arcade/media/${id==='duel-online'?'duel':id==='football'?'football':id}.${id==='football'?'svg':'webp'}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${['football','motor','ludo','duel-online','pool','bowling'].includes(id)?'<span class="duel-tag">NUEVO</span>':''}</span>
         <span class="tile-info">
           <strong>${name}</strong>
           <span class="tile-meta">${icon('users')} ${players} <i></i> ${icon('clock')} ${m.minutes}</span>
@@ -68,7 +68,7 @@ export function homeHTML(all,filter) {
   ${cards(order.slice(0,4))}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
-  ${cards(['pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
+  ${cards(['football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
   ${classic()}`
 }
 function classic() {
