@@ -1,6 +1,6 @@
 export const AVATARS = ['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🚀','🌵','🍄','👾'];
 export const MODES = [
- {id:'motor',name:'Costa Nitro 3D',icon:'zap',tag:'3 CARRERAS · HASTA 30',color:'blue',desc:'Elige tu vehículo. Gira con las flechas, salta en las rampas moradas y usa el nitro en las rectas.',skill:'Pilotaje',minutes:'2–4 min',glyph:'⚡'},
+ {id:'motor',name:'Costa Nitro 3D',icon:'zap',tag:'4 PODERES · HASTA 30',color:'blue',desc:'Elige un carril para recoger un cristal. Toca el poder o pulsa E para activarlo. Guarda el nitro para las rectas.',skill:'Pilotaje',minutes:'2–4 min',glyph:'⚡'},
  {id:'ludo',name:'Ludo 3D',icon:'grid',tag:'EXPRÉS O CLÁSICO',color:'purple',desc:'Saca un 6 para salir. Si solo hay una jugada, tu ficha avanza sola. Captura para repetir y usa las estrellas para protegerte.',skill:'Estrategia',minutes:'3–30 min',glyph:'⚄'},
  {id:'cruci',name:'Cruci Quiz Chile',icon:'letters',tag:'20 NIVELES · TU PROGRESO',color:'blue',desc:'Pistas de acá, palabras cruzadas y una clave por descubrir.',skill:'Vocabulario y cultura',minutes:'A tu ritmo',glyph:'▦'},
  {id:'bingo',name:'Bingo del club',icon:'grid',tag:'CARTONES DE 90 NÚMEROS',color:'yellow',desc:'Marca las bolitas, completa una línea y canta bingo.',skill:'Atención y números',minutes:'10–20 min',glyph:'90'},

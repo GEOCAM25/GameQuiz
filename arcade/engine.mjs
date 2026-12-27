@@ -1,5 +1,5 @@
 import {startLudo,tickLudo,leftLudo,ludoAction} from './ludo.mjs'
-import {circuits,model} from './motor.mjs'
+import {circuits,model,resolvePulses} from './motor.mjs'
 import {tracks,verifyRun,raceDuration} from './race.mjs'
 import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
@@ -43,7 +43,7 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
   if(kind==='ludo')return {...base,prompt:'Ludo'};
-  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Gira hacia el interior de la curva para derrapar y recargar. Salta con las rampas moradas y reserva el nitro para las rectas.'};
+  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Elige un cristal por carril. Pulso suma 1 s al rival más cercano hasta 65 m por delante. Escudo bloquea el ataque. Derrapa para recargar nitro.'};
   if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
@@ -139,6 +139,7 @@ export function answer(room,playerId,value,roundId,now=Date.now()){
 export function reveal(room,now=Date.now()){
  if(room.phase!=='playing')return;
  room.phase='reveal';const q=room.rounds[room.index];
+ if(q.kind==='motor')resolvePulses(room,circuits[q.track])
  for(const p of room.players)if(!room.answers[p.id])p.streak=0;
  room.history.push({id:q.id,prompt:q.prompt,kind:q.kind,answer:q.kind==='words'?q.answer:q.kind==='reaction'?'Tocar después de la señal':q.kind==='golf'?'Embocar con el menor número de golpes':q.options?.[q.answer]||'Ronda completada',explanation:q.explanation,answers:structuredClone(room.answers)});
  room.deadline=room.settings.study?0:now+6500;
@@ -192,6 +193,7 @@ export function gameAction(room,p,a,now=Date.now()){
    const elapsed=Math.round(run.finish*1000/30)
    const points=room.settings.mode==='motor'?Math.max(100,3200-Math.round(elapsed/20)):Math.max(100,1800-Math.round(elapsed/40))
    award(room,p,{value:(elapsed/1000).toFixed(2)+' s',elapsed,points,basePoints:points,speedBonus:0,streakBonus:0,correct:true})
+   if(room.settings.mode==='motor'&&room.players.length>1)Object.assign(room.answers[p.id],{controls:a.keys,shots:run.shots})
    if(room.players.every(x=>room.answers[x.id]))reveal(room,now)
    return
  }

@@ -117,9 +117,9 @@ test('Ludo automático · una jugada, elección con seis, captura y turno sin sa
  assert.deepEqual(start.ludo.seats[0].pieces,[0,-1,-1,-1])
  assert.equal(start.ludo.turn,0)
 })
-test('Costa Nitro · doce combinaciones de circuito y vehículo, saltos y repetición del servidor',()=>{
+test('Costa Nitro · quince combinaciones de circuito y vehículo, saltos y repetición del servidor',()=>{
  assert.deepEqual(circuits.map(c=>c.spans.filter(s=>s.dir).length),[12,15,19])
- assert.equal(vehicles.length,4)
+ assert.equal(vehicles.length,5)
  for(const [index,c] of circuits.entries()){
    assert.ok(c.spans.some(s=>!s.dir&&s.end-s.at>=100))
    const ramp=c.items.find(a=>a.type==='ramp')
@@ -142,4 +142,66 @@ test('Costa Nitro · doce combinaciones de circuito y vehículo, saltos y repeti
      assert.equal(replay.finish,car.finish)
    }
  }
+})
+
+test('Cristales · cada carril entrega un poder y se debe activar explícitamente',()=>{
+ for(const [lane,kind] of [[-1,'shield'],[0,'comet'],[1,'pulse']]){
+   const p=driver(),c=circuits[0]
+   drive(p,c,7)
+   assert.equal(p.used,0)
+   for(let f=0;f<35;f++)drive(p,c,f<12?lane+1:1)
+   assert.equal(p.held,kind)
+   drive(p,c,7)
+   assert.equal(p.effect,kind)
+   assert.equal(p.held,null)
+   for(let i=0;i<14;i++)drive(p,c,7)
+   assert.equal(p.used,1)
+   if(kind==='comet')assert.ok(p.speed>2.6)
+   if(kind==='pulse')assert.equal(p.saves,1)
+ }
+})
+test('Planeo y escudo evitan barreras, expiran y no consumen el siguiente cristal',()=>{
+ for(const kind of ['shield','glide']){
+   const c=circuits[0],p=driver()
+   p.held=kind;p.z=54;p.x=4
+   drive(p,c,7)
+   for(let i=0;i<9;i++)drive(p,c,1)
+   assert.equal(p.miss,0)
+   if(kind==='glide')assert.ok(p.y>2)
+   else assert.equal(p.saves,1)
+   while(p.f<134)drive(p,c,1)
+   assert.equal(p.effect,null)
+   assert.ok(p.held)
+ }
+})
+test('Pulso en sala · aplica un segundo al cerrar la carrera, respeta el escudo y oculta las entradas',()=>{
+ for(const protectedCar of [false,true]){
+   const r=room('motor',2);tick(r,3100)
+   const roundId=r.rounds[0].id
+   const runs=r.players.map((player,i)=>{
+     let keys=''
+     const p=driver(),lane=i?1:protectedCar?-1:0
+     while(!p.finish&&p.f<2250){
+       const f=p.f
+       const key=!i&&f===0?4:f<12?1+lane:f===36&&(i||protectedCar)?7:1
+       keys+=key
+       drive(p,circuits[0],key)
+     }
+     assert.ok(p.finish)
+     return {type:'race',roundId,keys}
+   })
+   const now=3100+Math.ceil(Math.max(...runs.map(a=>a.keys.length))*1000/30)
+   gameAction(r,r.players[0],runs[0],now)
+   const score=r.players[0].score
+   assert.ok(!JSON.stringify(snapshot(r,'p0',now)).includes('controls'))
+   gameAction(r,r.players[1],runs[1],now)
+   assert.equal(r.phase,'reveal')
+   assert.equal(r.players[0].score,score-(protectedCar?0:50))
+   assert.equal(r.history[0].answers.p0.penalty||0,protectedCar?0:1)
+   assert.ok(!JSON.stringify(r.history).includes('controls'))
+ }
+})
+test('Salto Turbo sigue rechazando los controles de poderes de Costa Nitro',()=>{
+ const r=room('race',1);tick(r,3100)
+ assert.throws(()=>verifyRun(r,r.players[0],{roundId:r.rounds[0].id,keys:'7'},3200),/sincronización/)
 })

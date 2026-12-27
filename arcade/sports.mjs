@@ -2,7 +2,7 @@ import {esc,toast,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
 import {tracks,runner,hz,step,pilot} from './race.mjs'
 import {course} from './course.mjs'
-import {circuits,driver,drive,autoDrive,model,vehicles} from './motor.mjs'
+import {circuits,driver,drive,autoDrive,model,vehicles,powers,pulseTarget,stepRival} from './motor.mjs'
 import {coast} from './coast.mjs'
 import {green} from './green.mjs'
 
@@ -17,11 +17,13 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  const people=[...s.players,...bots],others=new Map(),live=new Map()
  const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
  const run=init()
- const recordKey=motor?'gq8-best-'+vehicle.id+'-'+q.track:'gq7-best-'+q.kind+'-'+q.track
+ const recordKey=motor?'gq9-best-'+vehicle.id+'-'+q.track:'gq7-best-'+q.kind+'-'+q.track
  const saved=solo&&!golf?storage.get(recordKey,null):null
- const ghost=typeof saved==='string'&&/^[0-5]{1,2250}$/.test(saved)?init():null
+ const ghost=typeof saved==='string'&&(motor?/^[0-8]{1,2250}$/:/^[0-5]{1,2250}$/).test(saved)?init():null
  if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{color:'#913dff'}})
- const delay=i=>motor?[7,32,49][i]:4+i*6
+ const penalties=[0,0,0]
+ const delay=i=>motor?[0,6,14][i]+penalties[i]:4+i*6
+ let use=false
  let keys='',direction=0,jump=0,lastPost=-1e5,posting=false,lastTry=0,noticeUntil=0
  let angle=0,power=.5,ready=false
  if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
@@ -34,13 +36,13 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
     <strong id="seconds"></strong>
    </div>
    <div class="sport-hud"><b id="sport-label"></b>${golf?'<button id="zoom">Ver campo</button>':'<b id="place"></b>'}</div>
-   ${motor?'<div class="road-info"><span id="road8"></span><span id="combo8"></span></div>':''}
+   ${motor?'<div class="road-info"><span id="road8"></span><span id="reserve9"></span><span id="combo8"></span></div>':''}
    <div class="sport-tip" role="status"></div>
    ${golf?`<div class="swing">
       <label>Dirección <output id="degrees"></output><input id="direction" type="range" min="-180" max="180" value="${Math.round(angle*180/Math.PI)}"></label>
       <label>Potencia <output id="percent">50%</output><input id="power" type="range" min="5" max="100" value="50"></label>
       <button id="strike" class="btn btn-primary">Golpear</button>
-   </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button><button id="jump">${motor?'Nitro':'Saltar'}</button></div>
+   </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button>${motor?'<button id="cast" disabled><b>◇</b><small>Poder</small></button>':''}<button id="jump">${motor?'Nitro':'Saltar'}</button></div>
    <div class="distance"><i></i>${ghost?'<b id="pace"></b>':''}</div>`}
    <div class="sport-finish" hidden></div>
  </section>`
@@ -63,7 +65,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    panel.innerHTML=`<div><small>${esc(level.name)}</small><h2>${end?status:golf?'Hoyo terminado':'¡Meta!'}</h2>
     <b>${end?(mine?.correct?esc(golf?self:mine.value)+' · ':'')+'+'+(mine?.points||0)+' puntos':self}</b>
     ${solo&&!golf&&run.finish?`<p class="record7">${record&&ghost?'¡Nuevo récord! · ':''}Mejor tiempo · ${((record?run.finish:saved.length)/hz).toFixed(2)} s</p>`:''}
-    ${motor?`<p class="stats8">${run.jumps} saltos · ${run.slides} derrapes · Racha ×${run.best}</p>`:''}
+    ${motor?`<p class="stats8">Poderes ${run.used} · Saltos ${run.jumps} · Derrapes ${run.slides}</p>`:''}
     ${bots.length?`<ol>${places.map(p=>`<li class="${p.name==='Tú'?'self7':''}">${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
     `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${esc(p.avatar)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
     ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}</div>`
@@ -95,10 +97,15 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  }
  function initRace(){
    game=(motor?coast:course)(cv,level,people,s.me)
-   say(ghost?'El violeta marca tu mejor carrera':motor?'Verde recarga · Morado te lanza':solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
+   say(ghost?'El violeta marca tu mejor carrera':motor?'Elige tu cristal con las flechas':solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
    for(const b of root.querySelectorAll('[data-steer]')){
      b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);direction=+b.dataset.steer}
      b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{if(direction===+b.dataset.steer)direction=0}
+   }
+   if(motor){
+     const trigger=()=>{if(run.held&&!run.effect)use=true}
+     $('#cast').onpointerdown=e=>{e.preventDefault();trigger()}
+     $('#cast').onclick=e=>{if(e.detail===0)trigger()}
    }
    $('#jump').onpointerdown=e=>{e.preventDefault();jump=5}
    $('#jump').onclick=e=>{if(e.detail===0)jump=5}
@@ -106,12 +113,13 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      if(e.target.matches('input,textarea')||document.querySelector('dialog[open]'))return
      if(['ArrowLeft','KeyA'].includes(e.code))direction=-1
      else if(['ArrowRight','KeyD'].includes(e.code))direction=1
-     else if(['Space','ArrowUp','KeyW'].includes(e.code)){if(!e.repeat)jump=5}
+     else if(motor&&e.code==='KeyE'){if(!e.repeat&&run.held&&!run.effect)use=true}
+     else if(['Space','ArrowUp','KeyW'].includes(e.code)){if(!e.repeat&&run.effect!=='comet')jump=5}
      else return
      e.preventDefault()
    })
    on(window,'keyup',e=>{if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))direction=0})
-   on(window,'blur',()=>direction=jump=0)
+   on(window,'blur',()=>{direction=jump=0;use=false})
  }
  async function sync(ms){
    if(posting||solo||ms-lastPost<550||!keys.length||s.myAnswer)return
@@ -128,22 +136,46 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  function raceFrame(ms,t){
    const goal=Math.min(2250,Math.floor((t-s.startedAt)*hz/1000))
    while(!run.finish&&run.f<goal){
-     const k=direction+1+(jump?3:0)
-     if(jump)jump=run.y>0?jump-1:0
+     const k=direction+1+(use?6:jump?3:0)
+     if(!use&&jump)jump=run.y>0?jump-1:0
+     use=false
+     const held=run.held,used=run.used,saves=run.saves
      const hits=run.miss,pads=run.pads,jumps=run.jumps,slides=run.slides
      keys+=k;simulate(run,level,k)
      if(motor){
-       if(run.miss!==hits)say('¡Choque! Recupera velocidad',760)
+       // Step opponents on the same clock even if several frames were batched.
+       for(const [i,b] of bots.entries()){
+         const bot=others.get(b.id)
+         if(!bot.finish&&bot.f<run.f-delay(i))stepRival(bot,level,i,run)
+       }
+       if(run.used!==used){
+         let msg=powers[run.effect].name+' · '+powers[run.effect].tip
+         if(run.effect==='pulse'){
+           if(solo){
+             const pack=bots.map(b=>others.get(b.id)),target=pulseTarget(run,pack)
+             const i=pack.indexOf(target)
+             if(i>=0&&penalties[i]<90){
+               penalties[i]+=30;target.burst=18
+               msg='¡Pulso! '+bots[i].name+' +1 s'
+             }else msg='Pulso · Nitro recargado'
+           }else msg='Pulso · Impacto al cierre de pista'
+         }
+         say(msg,1050);Audio.sfx('go')
+       }else if(!held&&run.held){
+         const effect=powers[run.held]
+         say(effect.name+' · '+effect.tip,1080);Audio.sfx('join')
+       }else if(saves!==run.saves)say('¡Barrera rota!',650)
+       else if(run.miss!==hits)say('¡Choque!',550)
        else if(run.jumps!==jumps)say('¡En el aire!',740)
        else if(run.slides!==slides)say('¡Derrape! + Nitro',750)
-       else if(run.pads!==pads)say('¡Recarga!',650)
+       else if(run.pads!==pads&&run.charge<100)say('¡Recarga!',650)
        else if(run.boost===56)say('¡Nitro!',700)
        continue
      }
      if(run.fall===21)say('¡Ups! Vuelve a intentarlo',900)
      if(run.boost===29)say('¡Turbo!',800)
    }
-   for(const [i,b] of bots.entries()){
+   if(!motor)for(const [i,b] of bots.entries()){
      const p=others.get(b.id)
      while(!p.finish&&p.f<goal-delay(i))simulate(p,level,ai(p,level,i))
    }
@@ -158,10 +190,10 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    for(const [id,p] of live){
      const v=others.get(id)
      for(const k of ['x','y','z'])v[k]+=(p[k]-v[k])*.16
-     v.f++;v.finish=p.finish;v.boost=p.boost;v.air=p.air;v.dx=p.dx
+     v.f++;v.finish=p.finish;v.boost=p.boost;v.air=p.air;v.dx=p.dx;v.effect=p.effect;v.left=p.left;v.burst=p.burst
    }
    others.delete('record')
-   const pos=1+[...others.values()].filter(p=>p.z>run.z||p.finish&&p.finish<run.finish).length
+   const pos=1+[...others.values()].filter((p,i)=>p.z>run.z||p.finish&&p.finish+(bots.length?delay(i):0)<run.finish).length
    $('#place').textContent=pos+'º de '+(bots.length+s.players.length)
    if(motor){
      const span=level.spans.find(a=>a.end>run.z+12)||level.spans.at(-1)
@@ -169,9 +201,21 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      $('#road8').textContent=ramp?'Rampa '+(ramp.x===0?'↑':ramp.x<0?'↖':'↗'):span.dir?(span.dir<0?'↰ Izquierda':'↱ Derecha')+(span.strong?' · cerrada':''):'↑ Recta'
      $('#combo8').textContent=run.streak>1?'Racha ×'+run.streak:''
      $('#sport-label').textContent=Math.round(run.speed*108)+' km/h · '+Math.ceil(level.length-run.z)+' m'
+     const btn=$('#cast'),fx=powers[run.effect||run.held]
+     const queue=$('#reserve9')
+     const target=run.held==='pulse'&&!run.effect&&pulseTarget(run,others.values())
+     queue.textContent=run.effect&&run.held?'Luego · '+powers[run.held].name:target?'◎ A tiro':''
+     btn.disabled=!!run.effect||!run.held
+     btn.classList.toggle('lit',!!fx)
+     btn.classList.toggle('inuse',!!run.effect)
+     btn.style.setProperty('--gem',fx?.color||'#d8d8ff')
+     btn.firstElementChild.textContent=fx?.icon||'◇'
+     btn.lastElementChild.textContent=run.effect?(run.left/hz).toFixed(1)+' s':fx?.name||'Poder'
+     btn.setAttribute('aria-label',fx?(run.effect?'Activo · ':'Usar ')+fx.name:'Recoge un cristal')
+     $('#jump').style.setProperty('--tank',run.charge+'%')
      $('#jump').textContent=run.boost?'¡Turbo!':run.charge>=100?'Nitro ⚡':Math.floor(run.charge)+'%'
-     $('#jump').disabled=run.boost>0||run.charge<100
-     root.querySelector('.driving').classList.toggle('boosting',!!run.boost&&!reduced)
+     $('#jump').disabled=run.boost>0||run.charge<100||run.effect==='comet'
+     root.querySelector('.driving').classList.toggle('boosting',(!!run.boost||run.effect==='comet')&&!reduced)
    }else $('#sport-label').textContent=Math.floor(run.z)+' / '+level.length+' m'
    $('.distance i').style.width=(100*run.z/level.length)+'%'
    if(ghost)others.set('record',ghost)

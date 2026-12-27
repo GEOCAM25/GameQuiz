@@ -2,11 +2,18 @@
 // Repeating a heading creates a straight. Transitions connect tangentially.
 export const vehicles=[
  {id:'sport',name:'Rayo GT',kind:'Deportivo',color:'#fc3151',perk:'Aceleración rápida',top:1.16,accel:.034,grip:1,steer:.074,damage:.42,nitro:1.73},
+ {id:'kart',name:'Zorro Jet',kind:'Kart',color:'#ed3299',perk:'Dirección rápida',top:1.18,accel:.032,grip:.8,steer:.095,damage:.45,nitro:1.75},
  {id:'truck',name:'Titán 4×4',kind:'Monster truck',color:'#ff8215',perk:'Resiste mejor los choques',top:1.09,accel:.025,grip:.86,steer:.067,damage:.77,nitro:1.62},
  {id:'formula',name:'Fórmula X',kind:'Monoplaza',color:'#04adc6',perk:'Más velocidad en rectas',top:1.27,accel:.022,grip:1.12,steer:.072,damage:.34,nitro:1.87},
  {id:'buggy',name:'Duna RS',kind:'Buggy',color:'#99cf0b',perk:'Agarre extra en curvas',top:1.12,accel:.03,grip:.64,steer:.082,damage:.52,nitro:1.69}
 ]
 export function model(id){return vehicles.find(v=>v.id===id)||vehicles[0]}
+export const powers={
+ comet:{name:'Cometa',color:'#ff832e',icon:'☄',tip:'Aceleración extrema',duration:64},
+ shield:{name:'Escudo',color:'#13eaff',icon:'⬡',tip:'Resiste golpes y pulsos',duration:128},
+ pulse:{name:'Pulso',color:'#ff48a7',icon:'◎',tip:'Ataca al rival de delante',duration:39},
+ glide:{name:'Planeo',color:'#b2ff45',icon:'✦',tip:'Vuela sobre las barreras',duration:86}
+}
 const courses=[
  [[110,0],[56,46],[32,46],[64,-22],[48,13],[118,13],[60,-44],[50,-6],[40,28],[140,28],[62,-35],[39,-4],[48,42],[50,42],[64,-23],[48,8],[46,0],[116,0]],
  [[88,0],[44,-41],[57,25],[48,-24],[55,36],[120,36],[70,-45],[30,-45],[44,4],[39,41],[60,-27],[106,-27],[42,11],[35,-23],[44,28],[52,-31],[54,18],[142,18],[60,-44],[43,0],[105,0]],
@@ -52,12 +59,20 @@ function route(sections,zone){
      curve++
    }
  }
+ // Gate spacing leaves time to react. The same lane awards the same crystal on replay.
+ const colors=['shield','comet','pulse','glide']
+ for(let row=0,z=44;z<length-62;row++,z+=144){
+   while(items.some(it=>Math.abs(it.z-z)<10))z++
+   if(z>length-45)break
+   for(let lane=0;lane<3;lane++)items.push({type:'gem',x:4*(lane-1),z,power:colors[(row+zone+lane)%4]})
+ }
+ items.sort((a,b)=>a.z-b.z)
  return {points,spans,length,items}
 }
 export const circuits=[
- {name:'Costa Esmeralda',sky:'#50b8fb',land:'#18c6cb',accent:'#ff5063'},
- {name:'Cañón del Sol',sky:'#ffaf75',land:'#e79056',accent:'#ff9637'},
- {name:'Bahía Neón',sky:'#4941a1',land:'#34276d',accent:'#f750bd'}
+ {name:'Costa Esmeralda',sky:'#00afff',land:'#00d6c3',accent:'#ff5063'},
+ {name:'Cañón del Sol',sky:'#ff918c',land:'#e79056',accent:'#ff9637'},
+ {name:'Bahía Neón',sky:'#6731c4',land:'#34276d',accent:'#f750bd'}
 ].map((c,zone)=>({...c,zone,...route(courses[zone],zone)}))
 export function pose(c,d,side=0){
  const i=Math.max(0,Math.min(c.length-1,Math.floor(d))),t=d-i,a=c.points[i],b=c.points[i+1]
@@ -65,7 +80,7 @@ export function pose(c,d,side=0){
  return {x:a.x+(b.x-a.x)*t+Math.cos(angle)*side,z:a.z+(b.z-a.z)*t+Math.sin(angle)*side,angle}
 }
 export function driver(i=0,vehicle='sport'){
- return {vehicle:model(vehicle).id,f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,speed:.32,boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
+ return {vehicle:model(vehicle).id,f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,speed:.66,held:null,effect:null,left:0,used:0,saves:0,burst:0,cursor:0,shots:[],boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
 }
 function reward(p,amount){
  p.streak++;p.best=Math.max(p.streak,p.best)
@@ -75,48 +90,118 @@ export function drive(p,c,k){
  if(p.finish)return
  p.f++
  const car=model(p.vehicle),steer=k%3-1
- if(k>=3&&p.charge>=100&&!p.boost){
+ if(p.burst)p.burst--
+ if(p.left&&!--p.left)p.effect=null
+ if(k>=6&&p.held&&!p.effect){
+   p.effect=p.held;p.left=powers[p.held].duration;p.held=null;p.used++
+   p.hit=0
+   if(p.effect==='pulse'){p.charge=100;p.burst=18;p.shots.push(p.f)}
+   if(p.effect==='glide')p.air=0
+ }
+ const flying=p.effect==='glide',fast=p.effect==='comet',safe=p.effect==='shield'
+ if(!fast&&k>=3&&k<6&&p.charge>=100&&!p.boost){
    p.charge=0;p.boost=57
  }
  if(p.hit)p.hit--
  if(p.boost)p.boost--
- const top=p.boost?car.nitro:car.top
- p.speed+=Math.min(car.accel,(top-p.speed)*.12)
+ const top=fast?2.91:Math.max(flying?2.08:0,p.boost?car.nitro*1.31:car.top*1.36)
+ p.speed+=Math.min(fast ? .19 : car.accel*1.88,(top-p.speed)*.12)
  const bend=c.points[Math.floor(p.z)].curve
  if(p.air>0)p.air--
- p.y=.012*p.air*(28-p.air)
- p.dx=p.dx*.73+steer*car.steer*(p.air ? .6 : 1)-bend*p.speed*p.speed*car.grip*(p.air ? .24 : .98)
+ p.y=flying?Math.min(2.45,(87-p.left)*.29,p.left*.29):.012*p.air*(28-p.air)
+ p.dx=p.dx*.73+steer*car.steer*(p.air ? .84 : 1.33)-bend*Math.min(2.15,p.speed)**2*car.grip*(p.air||flying||fast ? .08 : .49)
  p.x+=p.dx
  // Reward holding the inside line while countering the outward drift.
- if(!p.air&&!p.hit&&Math.abs(bend)>.011&&steer*bend>0&&Math.abs(p.x)<5.7){
+ if(!p.air&&!flying&&!p.hit&&Math.abs(bend)>.011&&steer*bend>0&&Math.abs(p.x)<5.7){
    if(++p.drift===7){p.slides++;reward(p,24)}
  }else if(Math.abs(bend)<.007||p.hit)p.drift=0
  if(Math.abs(p.x)>5.96){
    p.x=Math.sign(p.x)*5.96
-   if(!p.hit){p.speed*=car.damage;p.hit=15;p.miss++;p.boost=p.streak=0}
+   if(!p.hit&&!safe&&!fast&&!flying){p.speed*=car.damage;p.hit=15;p.miss++;p.boost=p.streak=0}
    p.dx=-Math.sign(p.x)*.19
  }
  const prev=p.z
  p.z+=p.speed
  p.charge=Math.min(100,p.charge+.26)
- for(const item of c.items){
-   if(item.z<=prev||item.z>p.z||Math.abs(p.x-item.x)>1.95||p.y>.96)continue
+ while(p.cursor<c.items.length&&c.items[p.cursor].z<=p.z){
+   const item=c.items[p.cursor++]
+   if(item.z<=prev)continue
+   if(item.type==='gem'){
+     const lane=p.x< -2?-4:p.x>2?4:0
+     if(!p.held&&lane===item.x)p.held=item.power
+     continue
+   }
+   if(Math.abs(p.x-item.x)>1.95||p.y>.96||flying)continue
    if(item.type==='pad'){
-     p.pads++;reward(p,43);p.speed=Math.max(p.speed,1.47)
+     p.pads++;reward(p,43);p.speed=Math.max(p.speed,1.98)
    }else if(item.type==='ramp'){
-     p.air=28;p.jumps++;p.speed=Math.max(p.speed,1.3);reward(p,38)
+     p.air=28;p.jumps++;p.speed=Math.max(p.speed,1.78);reward(p,38)
    }else{
+     if(safe||fast||p.effect==='pulse'){
+       p.saves++;p.burst=13;reward(p,16);continue
+     }
      p.hit=19;p.miss++;p.speed=Math.max(.39,p.speed*car.damage);p.boost=p.streak=0;p.dx=p.x>=item.x ? .22 : -.22
    }
  }
  if(p.z>=c.length){p.z=c.length;p.finish=p.f}
 }
+// Keep the solo pack close without changing the player's physics or the last sprint.
+export function stepRival(bot,c,i,player){
+ let k=autoDrive(bot,c,i)
+ const gap=bot.z-player.z
+ if(gap>14&&k>=3&&c.length-player.z>130)k%=3
+ drive(bot,c,k)
+ if(!bot.finish&&c.length-player.z>130){
+   const lead=25+i*6
+   if(gap>lead)bot.speed=Math.min(bot.speed,Math.max(1.06,player.speed-.12-i*.09))
+   else if(gap< -50)bot.speed=Math.max(bot.speed,1.67-i*.07)
+ }
+}
 export function autoDrive(p,c,i){
  const bend=c.points[Math.floor(p.z)].curve
  let target=[-2,2,0][i]
- const near=c.items.find(a=>a.z>p.z&&a.z<p.z+32)
+ const near=c.items.find(a=>a.type!=='gem'&&a.z>p.z&&a.z<p.z+40)
  if(near&&i<2)target=near.type!=='block'?near.x:near.x===0?-4:0
  const d=target-p.x-p.dx*2.2+bend*19
  const straight=c.spans.some(s=>!s.dir&&p.z>=s.at&&p.z+39<s.end)
- return (Math.abs(d)<.24?1:d>0?2:0)+(p.charge===100&&p.f>32+i*67&&i!==2&&(straight||i===1)?3:0)
+ return (Math.abs(d)<.24?1:d>0?2:0)+(p.held&&!p.effect&&p.f%17===0?6:p.charge===100&&p.f>32+i*67&&i!==2&&(straight||i===1)?3:0)
+}
+
+// A pulse targets the nearest car in front. A shield absorbs it for the pack.
+export function pulseTarget(car,pack){
+ let nearest=null,distance=65
+ for(const rival of pack){
+   const gap=rival.z-car.z
+   if(!rival.finish&&gap>0&&gap<=distance){nearest=rival;distance=gap}
+ }
+ return nearest?.effect==='shield'?null:nearest
+}
+
+// Resolve at common simulation frames, independent of network delay and finish order.
+// The raw controls never leave the server and are dropped before recording history.
+export function resolvePulses(room,track){
+ const entries=room.players.filter(p=>room.answers[p.id]?.controls).map(p=>({
+   player:p,answer:room.answers[p.id],car:driver(0,p.vehicle),hits:0
+ }))
+ const frames=new Set(entries.flatMap(e=>e.answer.shots))
+ if(entries.length>1)for(const frame of [...frames].sort((a,b)=>a-b)){
+   const pack=entries.map(({car,answer})=>{
+     while(!car.finish&&car.f<frame)drive(car,track,+answer.controls[car.f])
+     return car
+   })
+   for(const e of entries)if(e.answer.shots.includes(frame)){
+     const target=pulseTarget(e.car,pack)
+     if(target)entries[pack.indexOf(target)].hits++
+   }
+ }
+ for(const {player,answer,hits} of entries){
+   delete answer.controls;delete answer.shots
+   if(!hits)continue
+   answer.penalty=Math.min(hits,3)
+   answer.elapsed+=answer.penalty*1000
+   const points=Math.max(100,3200-Math.round(answer.elapsed/20))
+   player.score+=points-answer.points
+   answer.points=answer.basePoints=points
+   answer.value=(answer.elapsed/1000).toFixed(2)+' s (incluye +'+answer.penalty+' s por pulso)'
+ }
 }

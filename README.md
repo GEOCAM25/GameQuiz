@@ -1,6 +1,17 @@
 # GameQuiz · Copa Relámpago
 
-GameQuiz 8.0 reúne 19 juegos, una copa diaria y los clásicos.
+GameQuiz 9.0 reúne 19 juegos, una copa diaria y los clásicos.
+
+## Novedades de GameQuiz 9.0
+
+**Costa Nitro 3D · Copa Prisma** agrega el kart Zorro Jet. Los cinco vehículos tienen un 36 % más de velocidad punta sin nitro. Los récords y las repeticiones de esta versión se guardan por separado porque cambiaron las físicas.
+
+Gira con las flechas o A y D. Elige carril antes de cada arco de cristales. Puedes guardar un poder y recoger otro durante su efecto. Toca el botón del poder o pulsa E para activarlo. El nitro se usa con el botón amarillo o la barra espaciadora.
+
+- **Naranja · Cometa** acelera hasta 314 km/h y atraviesa barreras.
+- **Celeste · Escudo** protege contra golpes y pulsos.
+- **Verde · Planeo** despliega alas y eleva el auto sobre las barreras.
+- **Rosa · Pulso** recarga nitro y alcanza al rival más cercano hasta 65 m por delante. Si tiene escudo absorbe el ataque. En solitario el robot se detiene un segundo. En sala el servidor compara las posiciones al momento de cada ataque y agrega un segundo por impacto al tiempo final, hasta tres por piloto y pista.
 
 ## Novedades de GameQuiz 8.0
 

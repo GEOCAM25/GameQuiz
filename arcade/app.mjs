@@ -184,7 +184,7 @@ function renderRoom(){if(!room)return;if(room.phase==='karaoke'){if(karaoke){kar
     window.scrollTo(0,0);
     page(`<div class="game-shell quiz">${header(room)}<section class="stage countdown">
       <h2>${room.index===0?'¡Prepárate!':'Siguiente reto'}</h2><div class="count-number" id="count-number"></div>
-      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':room.settings.mode==='motor'?model(me().vehicle).name+' · Gira con las flechas. Pulsa Nitro o la barra espaciadora.':room.settings.mode==='golf'?'Toca para apuntar y ajusta la potencia.':room.settings.mode==='race'?'Esquiva los muros y salta las barras. Usa los botones o las flechas y la barra espaciadora.':'Suma puntos por tu rapidez y tus rachas.'}</p>
+      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':room.settings.mode==='motor'?model(me().vehicle).name+' · Gira con las flechas. Poder con E y nitro con espacio.':room.settings.mode==='golf'?'Toca para apuntar y ajusta la potencia.':room.settings.mode==='race'?'Esquiva los muros y salta las barras. Usa los botones o las flechas y la barra espaciadora.':'Suma puntos por tu rapidez y tus rachas.'}</p>
     </section></div>`);
     updateGameBits();return;
  }
@@ -263,7 +263,7 @@ function results(){
    storage.set('gq-cup',currentCup);
    currentCup.newRecord=prior?.day===room.settings.day&&p.score>prior.best;
  }
- const key7=[room.settings.mode,room.total,room.settings.difficulty,room.settings.category,room.settings.time,room.settings.variant,room.settings.mode==='motor'?'v8-'+p.vehicle:''].join('|');
+ const key7=[room.settings.mode,room.total,room.settings.difficulty,room.settings.category,room.settings.time,room.settings.variant,room.settings.mode==='motor'?'v9-'+p.vehicle:''].join('|');
  const prev=history.filter(x=>x.key7===key7&&!x.cup)
  history.unshift({key7,personal:prev.length>0&&prev.every(x=>x.score<p.score),date:Date.now(),cup:!!room.settings.day,mode:room.settings.mode,score:p?.score||0,correct:p?.correct||0,total:room.total,streak:p?.bestStreak||0});history=history.slice(0,50);storage.set('gq3-history',history);Audio.sfx(tied.some(x=>x.id===room.me)?'win':'finish');celebrate(reduced);}
  if(room.settings.day){
