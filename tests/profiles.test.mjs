@@ -2,13 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {profileAPI,publicProfile,createMemoryProfileDB,createSQLiteProfileDB,mergeProfileRows,profileSummary} from '../hosting/profiles.mjs'
+import {profileAPI,publicProfile,createMemoryProfileDB,createSQLiteProfileDB,mergeProfileRows,profileSummary,nameKey} from '../hosting/profiles.mjs'
 
 let fixture=0
 function setup(t,{memory=false}={}){
  const sql=memory?null:new DatabaseSync(':memory:')
- if(sql){sql.exec(readFileSync('drizzle/0001_game_profiles.sql','utf8'));t.after(()=>sql.close())}
- const db=memory?createMemoryProfileDB():{prepare(query){const stmt=sql.prepare(query);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}},ip='192.0.2.'+(++fixture),now=1800000000000
+ if(sql){sql.exec(readFileSync('drizzle/0001_game_profiles.sql','utf8'));sql.exec(readFileSync('drizzle/0002_profile_names.sql','utf8'));t.after(()=>sql.close())}
+ const db=memory?createMemoryProfileDB():{prepare(query){const stmt=sql.prepare(query);return {bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}}}}},ip='192.0.2.'+(++fixture),now=1800000000000
  async function request(route,{method,body,credential,origin,headers={}}={}){
   return profileAPI(new Request('https://game.local/api/profile/'+route,{method:method||((body===undefined)?'GET':'POST'),headers:{'CF-Connecting-IP':ip,...(body===undefined?{}:{'Content-Type':'application/json'}),...(credential?{Authorization:'Bearer '+credential}:{}),...(origin?{Origin:origin}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)}),db,()=>now)
  }
@@ -32,8 +32,11 @@ test('perfil D1: credencial privada, verificador almacenado y recuperación en o
  await get('state',{credential:account.credential.slice(0,-1)+(account.credential.at(-1)==='a'?'b':'a')},401)
  await get('sync',{body:{rows:[row('unauthorized')]}},401)
 })
-test('perfiles con nombres iguales son independientes; no se pueden leer por nombre o ID',async t=>{
- const {db,get,create}=setup(t),a=await create('Jugador',[row('a')]),b=await create('Jugador',[row('b')])
+test('nombres únicos e independientes; no se pueden leer por nombre o ID',async t=>{
+ const {db,get,create}=setup(t),a=await create('Jugádor',[row('a')]),b=await create('Jugador 2',[row('b')])
+ const rejected=await get('create',{body:{name:'  JUGADOR  ',rows:[row('b')]}},409)
+ assert.equal(rejected.code,'NAME_TAKEN')
+ assert.equal(rejected.credential,undefined)
  assert.notEqual(a.profile.id,b.profile.id);assert.notEqual(a.credential,b.credential)
  assert.deepEqual((await get('state',{credential:a.credential})).rows.map(r=>r.id),['a'])
  assert.deepEqual((await get('state',{credential:b.credential})).rows.map(r=>r.id),['b'])
@@ -89,7 +92,7 @@ test('retención acotada, registros más recientes primero, totales estables sin
 })
 
 test('no se crea esquema D1 durante requests; falta de migración devuelve 503',async t=>{
- const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());const db={prepare(query){const stmt=sql.prepare(query);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}};
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());const db={prepare(query){const stmt=sql.prepare(query);return {bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})}}}}};
  const request=new Request('https://game.local/api/profile/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'A'})});
  const response=await profileAPI(request,db);assert.equal(response.status,503);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'game_profiles'").get().n,0);
  const local=createSQLiteProfileDB(sql);const localResponse=await profileAPI(new Request('https://game.local/api/profile/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'A'})}),local);assert.equal(localResponse.status,201);
@@ -101,4 +104,68 @@ test('límite de sincronización no permite bloquear otra cuenta con su ID públ
  assert.equal((await request('state',{credential:account.credential})).status,200);
  for(let i=0;i<179;i++)assert.equal((await request('state',{credential:account.credential})).status,200);
  assert.equal((await request('state',{credential:account.credential})).status,429);
+})
+
+
+test('nombres normalizados, simultáneos y cambios que conservan los puntos al colisionar',async t=>{
+ for(const memory of [false,true]){
+  const {get,request,create}=setup(t,{memory})
+  const a=await create('Álvaro   Pérez',[row('original')]),b=await create('María')
+  const failed=await get('sync',{credential:b.credential,body:{profile:{name:'ALVARO Perez',shareProgress:false},revision:b.revision,rows:[row('offline')]}},409)
+  assert.equal(failed.code,'NAME_TAKEN');assert.equal(failed.nameConflict,true);assert.equal(failed.profile.name,'María')
+  assert.equal(failed.profile.shareProgress,false);assert.equal(failed.rows.length,1)
+  const restored=await get('state',{credential:b.credential})
+  assert.equal(restored.rows[0].id,'offline')
+  const same=await get('sync',{credential:a.credential,body:{profile:{name:'álvaro pérez'},revision:a.revision}})
+  assert.equal(same.profile.name,'álvaro pérez')
+  const claims=await Promise.all(['Pudú','PUDU'].map(name=>request('create',{body:{name}})))
+  assert.deepEqual(claims.map(r=>r.status).sort(),[201,409])
+  const c=await create('C'),d=await create('D')
+  const renames=await Promise.all([c,d].map(account=>request('sync',{credential:account.credential,body:{profile:{name:'Único'},revision:0,rows:[row(account.profile.name)]}})))
+  assert.deepEqual(renames.map(r=>r.status).sort(),[200,409])
+  for(const x of [c,d])assert.equal((await get('state',{credential:x.credential})).rows.length,1)
+ }
+})
+test('ranking Top 20 por juego, sin datos privados ni jugadores que no jugaron',async t=>{
+ for(const memory of [false,true]){
+  const {get,request,create}=setup(t,{memory})
+  for(let i=0;i<23;i++)await create('Jugador '+i,[row('private-'+i,{score:i===21?210:i*10,win:i%2===0}),row('bowling-'+i,{mode:'bowling',score:100+i})])
+  const publicA=await create('Primer puesto',[row('secret-1',{score:9999,detail:'no mostrar'}),row('secret-2',{score:1000,completed:false,total:1})])
+  await create('Privado',[row('hidden',{score:999999})],{shareProgress:false})
+  await create('Sin jugar',[row('not-started',{score:0,total:0,completed:false,win:false})])
+  const result=await get('leaderboard?mode=trivia')
+  assert.equal(result.source,'personal');assert.equal(result.players.length,20)
+  assert.equal(result.players[0].name,publicA.profile.name);assert.equal(result.players[0].score,10999);assert.equal(result.players[0].played,2)
+  assert.equal(result.players[0].rank,1);assert.equal(result.players[19].rank,20)
+  assert.ok(result.players.every(p=>p.name!=='Privado'&&p.name!=='Sin jugar'))
+  assert.deepEqual(Object.keys(result.players[0]).sort(),['avatar','completed','look','name','played','rank','score','wins'])
+  assert.ok(!JSON.stringify(result).includes('secret-1'))
+  const bowling=await get('leaderboard?mode=bowling');assert.equal(bowling.players[0].name,'Jugador 22')
+  const empty=await get('leaderboard?mode=karaoke');assert.deepEqual(empty.players,[])
+  await get('leaderboard?mode=trash',{},400)
+  const cors=await request('leaderboard?mode=trivia',{origin:'https://geocam25.github.io'});assert.equal(cors.headers.get('Access-Control-Allow-Origin'),'https://geocam25.github.io')
+  await get('sync',{credential:publicA.credential,body:{profile:{shareProgress:false},revision:publicA.revision}})
+  assert.ok((await get('leaderboard?mode=trivia')).players.every(p=>p.name!=='Primer puesto'))
+ }
+})
+test('migración D1 y SQLite conserva credenciales, historial y nombres no repetidos',async t=>{
+ for(const local of [false,true]){
+  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close())
+  sql.exec(readFileSync('drizzle/0001_game_profiles.sql','utf8'))
+  const names=['Álvaro','alvaro','JúAN','juan','José','Jose','José · 6','Pingüino','PÏNGÜINO','Åke','ake','Δήμος','δημος','🦊','́']
+  for(const [i,name] of names.entries()){
+   const payload=JSON.stringify({profile:{name,shareProgress:true},rows:[row('id-'+i)]})
+   sql.prepare('INSERT INTO game_profiles VALUES (?,?,?,?,?)').run('account-'+i,'verifier-'+i,7,i,payload)
+  }
+  if(local)createSQLiteProfileDB(sql);else sql.exec(readFileSync('drizzle/0002_profile_names.sql','utf8'))
+  const got=sql.prepare('SELECT * FROM game_profiles ORDER BY updated_at,id').all()
+  assert.equal(new Set(got.map(x=>x.name_key)).size,names.length)
+  for(const [i,x] of got.entries()){
+   const payload=JSON.parse(x.payload)
+   assert.equal(x.name_key,nameKey(payload.profile.name),payload.profile.name)
+   assert.equal(x.id,'account-'+i);assert.equal(x.auth_hash,'verifier-'+i);assert.deepEqual(payload.rows,[row('id-'+i)])
+   if([0,2,4,6,7,9,11,13].includes(i)){assert.equal(payload.profile.name,names[i]);assert.equal(x.revision,7)}
+   else {assert.notEqual(payload.profile.name,names[i]);assert.equal(x.revision,8)}
+  }
+ }
 })

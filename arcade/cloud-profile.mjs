@@ -36,11 +36,11 @@ const cleanRows=rows=>rows.filter(validRow).map(rowPayload);
 export function createCloudProfile({store=storage,request=roomRequest,onChange=()=>{},online=()=>globalThis.navigator?.onLine!==false,deferMs=1100}={}){
  let state=store.get(cloudKey,{})||{},profile=profileValue(store.get(profileKey,{}));
  const sent=new Map();
- let active=null,timer=null,queued=false,epoch=0,loaded=false,status='local',lastError='',profileGeneration=0;
+ let active=null,timer=null,queued=false,epoch=0,loaded=false,status=state.nameConflict?'name-conflict':'local',lastError=state.nameConflict?'Ese nombre ya está ocupado. Elige otro; tus puntos están a salvo.':'',profileGeneration=0;
  function save(){store.set(cloudKey,state);store.set(profileKey,profile)}
- function notify(){onChange({status,lastError,profile:{...profile},setup:!!state.setup,credential:!!state.credential,summary:state.summary||null})}
+ function notify(){onChange({status,lastError,profile:{...profile},setup:!!state.setup,credential:!!state.credential,summary:state.summary||null,nameConflict:!!state.nameConflict})}
  function setStatus(value,error=''){status=value;lastError=error;notify()}
- function setProfile(value,{pending=true}={}){profile=profileValue(value);if(pending){state.setup=true;state.dismissed=false;state.pendingProfile=true;profileGeneration++;}save();notify()}
+ function setProfile(value,{pending=true}={}){profile=profileValue(value);if(pending){state.setup=true;state.dismissed=false;state.pendingProfile=true;state.nameConflict=false;lastError='';status='local';profileGeneration++;}save();notify()}
  function mergeRows(rows){const local=readProgress(store),merged=mergeCloudRows(local,Array.isArray(rows)?rows:[]);if(JSON.stringify(local)!==JSON.stringify(merged))store.set(ledgerKey,{version:1,rows:merged})}
  function apply(data,{acceptProfile=true,generation=profileGeneration}={}){
   if(!data||!data.profile||!Array.isArray(data.rows))throw Error('La nube no confirmó tu perfil.');
@@ -53,11 +53,12 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
   return readProgress(store).some(r=>sent.get(r.id)!==fp(r));
  }
  function schedule(wait=deferMs){
-  if(!state.setup||status==='credential-error'||(!state.pendingProfile&&loaded&&!due()))return;
+  if(!state.setup||status==='credential-error'||(state.nameConflict&&!state.credential)||(!state.pendingProfile&&loaded&&!due()))return;
   if(timer!==null&&wait>=deferMs)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;sync()},wait);
  }
  async function doSync(){
   if(!state.setup)return;
+  if(state.nameConflict&&!state.credential){setStatus('name-conflict','Ese nombre ya está ocupado. Elige otro; tus puntos están a salvo.');return;}
   if(!online()){setStatus('offline');return;}
   const scope=epoch,generation=profileGeneration;
   setStatus('syncing');
@@ -88,8 +89,20 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
     apply(data,{generation:gen});
     rows.forEach(r=>sent.set(r.id,fp(r)));
    }
-   if(scope===epoch){queued=due()||state.pendingProfile;setStatus(queued?'pending':'synced');}
-  }catch(err){if(scope!==epoch)return;setStatus(err.status===401||err.status===403?'credential-error':online()?'pending':'offline',err.message||'No pudimos sincronizar.')}
+   if(scope===epoch){queued=due()||state.pendingProfile;setStatus(state.nameConflict?'name-conflict':queued?'pending':'synced',state.nameConflict?'Ese nombre ya está ocupado. Elige otro; tus puntos están a salvo.':'');}
+  }catch(err){if(scope!==epoch)return;
+   if(err.code==='NAME_TAKEN'||err.data?.code==='NAME_TAKEN'){
+    if(generation===profileGeneration){
+     state.nameConflict=true;state.pendingProfile=false;
+     if(state.credential&&err.data?.profile&&Array.isArray(err.data.rows)){
+      apply(err.data,{generation});
+      err.data.rows.filter(validRow).forEach(r=>sent.set(r.id,fp(r)));
+     }
+     save();setStatus('name-conflict',err.message||'Ese nombre ya está ocupado. Elige otro. Tus puntos se conservan.');
+    }else{queued=true;}
+    return;
+   }
+   setStatus(err.status===401||err.status===403?'credential-error':online()?'pending':'offline',err.message||'No pudimos sincronizar.')}
  }
  function sync(){
   if(active){queued=true;return active}
@@ -113,7 +126,7 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
   profile=profileValue(data.profile);state={credential,setup:true,summary:data.summary||null,revision:data.revision,lastSync:Date.now(),pendingProfile:false};loaded=true;sent.clear();data.rows.filter(validRow).forEach(r=>sent.set(r.id,fp(r)));save();setStatus('synced');return profile;
  }
  return {
-  get profile(){return profile},get credential(){return state.credential||''},get status(){return status},get summary(){return state.summary||null},
+  get profile(){return profile},get credential(){return state.credential||''},get status(){return status},get lastError(){return lastError},get nameConflict(){return !!state.nameConflict},get summary(){return state.summary||null},
   get needsSetup(){return !state.setup&&!state.dismissed},get configured(){return !!state.setup},
   configure(value){setProfile(value);schedule(100);return profile},
   dismiss(){state.dismissed=true;save();notify()},

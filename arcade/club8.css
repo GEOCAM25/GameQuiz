@@ -227,3 +227,31 @@
 .ludo8 .ludo-foot{text-align:center;margin:7px 0 0}
 .ludo-exit-link{background:none;border:0;color:#6652b4;font-weight:700;min-height:44px;padding:8px 16px;touch-action:manipulation;cursor:pointer}
 @media(max-height:510px) and (orientation:landscape) and (min-width:600px){.ludo-shell.ludo8{padding-top:6px}.ludo8 .ludo-foot{grid-column:2}}
+
+/* Logros: ranking global por minijuego. */
+.leaderboard{margin-top:1.25rem;overflow:hidden;padding:1.1rem}
+.ranking-heading{display:flex;align-items:center;gap:.85rem;margin-bottom:1rem}
+.ranking-heading h2{margin:0;font-size:1.45rem}
+.ranking-heading p{margin:3px 0 0;color:var(--muted,#66637c);font-size:.9rem}
+.ranking-trophy{width:54px;height:54px;display:grid;place-items:center;border-radius:18px;color:#775000;background:linear-gradient(145deg,#fff39b,#ffd349);box-shadow:0 4px 0 #dcb146;flex-shrink:0}
+.ranking-trophy svg{width:30px;height:30px}
+.ranking-select{display:grid;gap:.35rem;margin-bottom:.85rem}
+.ranking-caption{display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;gap:10px}
+.ranking-caption button{min-height:44px}
+.ranking-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.ranking-row{display:grid;grid-template-columns:32px 46px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 9px;border:1px solid #e8e4fa;border-radius:15px;background:#fff;min-height:70px}
+.ranking-podium{background:linear-gradient(110deg,#fff9de,#fff);border-color:#f0d682}
+.ranking-self{outline:2px solid #6b4cea;background:#f3efff}
+.rank-no{font-weight:900;text-align:center;color:#544a83;font-size:1.08rem}
+.ranking-podium .rank-no{font-size:1.45rem}
+.ranking-row img{border-radius:50%;background:#eceafa;object-fit:contain}
+.ranking-player,.ranking-points{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ranking-player b{font-size:1rem;overflow-wrap:anywhere}
+.ranking-player small,.ranking-points small{font-size:.76rem;color:#66637c}
+.ranking-points{text-align:right;white-space:nowrap;max-width:115px}
+.ranking-points b{font-size:1.05rem;color:#4d32c8}
+.rank-you{display:inline-block;padding:2px 5px;border-radius:6px;background:#6750d8;color:#fff;font-size:.7rem;vertical-align:middle}
+.ranking-empty{text-align:center;padding:1.4rem .4rem;background:#f6f4ff;border-radius:16px;display:grid;gap:.3rem}
+.ranking-empty span{font-size:2rem}.ranking-empty p{margin:0;color:#6c6287}
+.ranking-count,.ranking-note{font-size:.8rem;color:#66637c;margin:.8rem 0 0}
+@media(max-width:360px){.ranking-row{grid-template-columns:25px 36px minmax(0,1fr) auto;gap:6px;padding:8px 6px}.ranking-row img{width:36px;height:36px}.ranking-player small{font-size:.72rem}.ranking-points b{font-size:.94rem}}

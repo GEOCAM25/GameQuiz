@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {profileAPI,publicProfile,createMemoryProfileDB,createSQLiteProfileDB} from './hosting/profiles.mjs';
+import {profileAPI,publicProfile,isReservedProfileName,createMemoryProfileDB,createSQLiteProfileDB} from './hosting/profiles.mjs';
 import {applyAction} from './hosting/actions.mjs';
 import {createMatch,addPlayer,tick,snapshot,validSettings,playerLeft} from './arcade/engine.mjs';
 import {verifyRun,racePoint} from './arcade/race.mjs'
@@ -39,13 +39,16 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'9.7.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'9.8.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
      if(limited('join:'+ip,80,60000))return json(res,429,{error:'Espera un momento antes de volver a entrar.'});
      const data=await body(req);
+     const requiresProfile=data.profileCredential!==undefined;
      data.verifiedProfile=typeof data.profileCredential==='string'?await publicProfile(profileDB,data.profileCredential):null;delete data.profileCredential;
+     if(requiresProfile&&!data.verifiedProfile)return json(res,401,{error:'No se pudo verificar tu perfil. Recupera tu cuenta para entrar.'});
+     if(!data.verifiedProfile&&await isReservedProfileName(profileDB,data.name))return json(res,409,{error:'Ese nombre pertenece a otro perfil. Elige otro nombre o recupera tu cuenta.',code:'NAME_TAKEN'});
      if(route==='/api/create'){
       if(rooms.size>=maxRooms)return json(res,503,{error:'Todas las salas están ocupadas. Intenta más tarde.'});
       let code;do{code=newCode();}while(rooms.has(code));

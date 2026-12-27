@@ -71,3 +71,36 @@ test('profile sync client interoperates with authenticated server, private progr
  pub=await publicProfile(backend,first.credential);assert.equal(pub.summary,null);
  const second=createCloudProfile({store:b,request});await second.recover(first.credential);assert.equal(second.profile.name,'Ricardo');assert.equal(readProgress(b).length,1);assert.equal(second.profile.shareProgress,false);
 });
+
+test('offline name conflict preserves unsynced progress and permits a new name',async()=>{
+ const db=store();let online=false,attempts=0;
+ const service=mock(),request=async(path,data,auth)=>{
+  if(path==='profile/create'){attempts++;if(data.name.toLowerCase()==='ocupado')throw Object.assign(Error('Ese nombre ya está ocupado'),{status:409,code:'NAME_TAKEN'});}
+  return service.request(path,data,auth);
+ };
+ const cloud=createCloudProfile({store:db,request,online:()=>online});cloud.configure({name:'Ocupado'});
+ upsertProgress(row('offline-1',4,{completed:true,win:true}),db);await cloud.sync();
+ assert.equal(cloud.status,'offline');assert.equal(attempts,0);
+ online=true;await cloud.sync();assert.equal(cloud.status,'name-conflict');assert.equal(cloud.credential,'');
+ assert.equal(readProgress(db)[0].score,400);
+ await cloud.sync();assert.equal(attempts,1,'do not hammer name conflict on reconnect');
+ cloud.configure({name:'Disponible'});await cloud.sync();
+ assert.equal(cloud.status,'synced');assert.equal(cloud.profile.name,'Disponible');
+ assert.equal(service.accounts.get(cloud.credential).rows.length,1);assert.equal(service.accounts.get(cloud.credential).rows[0].score,400);
+});
+test('duplicate rename reverts to canonical name but syncs points without duplicate retries',async()=>{
+ const db=store(),service=mock();
+ const request=async(path,data,auth)=>{
+  if(path==='profile/sync'&&data?.profile?.name==='Ocupado'){
+   const canonical=await service.request(path,{rows:data.rows},auth);
+   throw Object.assign(Error('Ese nombre ya está ocupado'),{status:409,code:'NAME_TAKEN',data:canonical});
+  }
+  return service.request(path,data,auth);
+ };
+ const cloud=createCloudProfile({store:db,request});cloud.configure({name:'Original'});await cloud.sync();
+ upsertProgress(row('new-score',2),db);cloud.configure({...cloud.profile,name:'Ocupado'});await cloud.sync();
+ assert.equal(cloud.status,'name-conflict');assert.equal(cloud.profile.name,'Original');assert.equal(service.accounts.get(cloud.credential).rows.length,1);
+ upsertProgress(row('more-score',3),db);await cloud.sync();
+ assert.equal(service.accounts.get(cloud.credential).rows.length,2);assert.equal(cloud.profile.name,'Original');
+ cloud.configure({...cloud.profile,name:'Otro'});await cloud.sync();assert.equal(cloud.status,'synced');
+});

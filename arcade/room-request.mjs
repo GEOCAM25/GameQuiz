@@ -23,7 +23,7 @@ export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeo
   try{result=await response.json();}catch{
    throw Object.assign(new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'El servidor no respondió correctamente. Vuelve a intentarlo.'),{status:response.status});
   }
-  if(!response.ok)throw Object.assign(new Error(result?.error||'No se pudo completar la acción.'),{status:response.status});
+  if(!response.ok)throw Object.assign(new Error(result?.error||'No se pudo completar la acción.'),{status:response.status,code:result?.code,data:result});
   if(!result||typeof result!=='object')throw new Error('El servidor no respondió correctamente. Vuelve a intentarlo.');
   if((path==='create'||path==='join')&&(!result.token||!result.state?.code))throw new Error('La sala no se confirmó. Vuelve a intentarlo.');
   return result;
