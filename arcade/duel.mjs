@@ -1,3 +1,4 @@
+import {curatedDuelBank} from './duel-questions.mjs'
 import {esc,icon,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
 import {celebrate} from './scene.mjs'
@@ -55,10 +56,10 @@ export function createDuel(root,{loadBank,exit,reduced}) {
     const refresh=()=>{
       $('#duel-category').hidden=fields.theme.value!=='trivia'
       $('.duel-hint').textContent=({
-        mix:'Se alternan cálculo, series, colores y cultura general.',
+        mix:'Predominan preguntas fáciles de distintas categorías, con un poco de cálculo básico, series y colores.',
         trivia:'Tienen 15 segundos para elegir la respuesta correcta.',
-        numbers:'Resuelvan sumas, restas y multiplicaciones.',
-        sequence:'Descubran qué número sigue en la serie.',
+        numbers:'Sumas y restas de hasta 20, y tablas pequeñas del 1 al 5.',
+        sequence:'Series fáciles: contar de uno en uno, de dos en dos o de cinco en cinco.',
         stroop:'Fíjense si se pide la palabra o la tinta.'
       })[fields.theme.value]
     }
@@ -75,12 +76,20 @@ export function createDuel(root,{loadBank,exit,reduced}) {
       config={names,theme:data.theme,category:data.theme==='mix'?'trivia':data.category,goal:+data.goal}
       submit.disabled=true;alert.textContent=''
       try{
-        bank=['mix','trivia'].includes(config.theme)?await loadBank(config.category):[]
+        bank=[]
+        if(config.theme==='trivia'){
+          bank=curatedDuelBank(config.category)
+          // Specific categories have an optional reserve of existing questions;
+          // the default mixed mode needs no requests or large question banks.
+          const extra=config.category==='naturaleza'?[]:await loadBank(config.category).catch(()=>[])
+          const seen=new Set(bank.map(q=>q.q))
+          bank.push(...extra.filter(q=>!seen.has(q.q)).map(q=>({...q,category:config.category})))
+        }
         if(disposed||!form.isConnected)return
         series=[0,0]
         start()
       }catch{
-        alert.textContent='No se pudo cargar esta categoría. Prueba con cálculo, series o colores.'
+        alert.textContent='No se pudo preparar esta partida. Vuelve a intentarlo.'
         submit.disabled=false
       }
     }

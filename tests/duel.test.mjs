@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {deckFor,goals,duelBanks,newDuel,readyUp,freeze,resume,advanceDuel,choose,questionOf,signature,shortQuestions} from '../arcade/duel-engine.mjs'
+import {curatedDuelBank} from '../arcade/duel-questions.mjs'
 import {createMatch,addPlayer,begin,answer,nextRound,tick,snapshot} from '../arcade/engine.mjs'
 import {practiceRoom,missed} from '../arcade/practice.mjs'
 
@@ -12,26 +13,53 @@ function ready(s){
   readyUp(s,1,100)
   advanceDuel(s,2500)
 }
-test('duelo · nueve bancos con preguntas cortas, opciones únicas y soluciones',()=>{
-  assert.equal(Object.keys(duelBanks).length,9)
+test('duelo · 26 categorías con preguntas cortas, opciones únicas y soluciones',()=>{
+  assert.equal(Object.keys(duelBanks).length,26)
+  assert.ok(curatedDuelBank().length>=200)
   for(const cat in duelBanks){
-    const source=bank(cat)
-    assert.ok(shortQuestions(source).length>=20)
+    const source=curatedDuelBank(cat)
+    assert.ok(shortQuestions(source).length>=2,cat)
     const deck=deckFor('trivia',source,173)
     for(const q of deck){
       const original=source.find(o=>o.q===q.prompt)
       assert.equal(original.o[original.c],q.options[q.answer])
       assert.ok(q.prompt.length<=63&&q.options.every(o=>o.length<=17))
+      assert.equal(q.category,cat)
     }
   }
 })
-test('duelo · surtido alterna cuatro tipos y la revancha prioriza retos nuevos',()=>{
-  const source=bank('trivia')
-  const deck=deckFor('mix',source,1337)
-  const first=deck.slice(0,8)
-  assert.equal(new Set(first.slice(0,4).map(q=>q.kind)).size,4)
-  const replay=deckFor('mix',source,1337,first)
-  assert.ok(replay.slice(0,8).every(q=>!first.map(signature).includes(signature(q))))
+test('duelo · surtido prioriza 8 preguntas normales de categorías variadas en cada 12',()=>{
+  for(let seed=0;seed<128;seed++){
+    const deck=deckFor('mix',[],seed)
+    const first=deck.slice(0,12)
+    assert.equal(first[0].kind,'trivia')
+    assert.equal(first.filter(q=>q.kind==='trivia').length,8)
+    assert.equal(first.filter(q=>q.kind==='numbers').length,2)
+    assert.equal(first.filter(q=>q.kind==='sequence').length,1)
+    assert.equal(first.filter(q=>q.kind==='stroop').length,1)
+    assert.equal(new Set(first.filter(q=>q.kind==='trivia').map(q=>q.category)).size,8)
+    assert.equal(new Set(first.map(signature)).size,12)
+    const replay=deckFor('mix',[],seed,first)
+    assert.ok(replay.slice(0,12).every(q=>!first.map(signature).includes(signature(q))))
+  }
+})
+test('duelo · cálculo básico sin multiplicaciones grandes ni resultados negativos',()=>{
+  for(let seed=0;seed<24;seed++){
+    const d=deckFor('numbers',[],seed)
+    for(const q of d){
+      const [,x,op,y]=q.prompt.match(/^(\d+) ([+−×]) (\d+)$/)
+      const a=+x,b=+y,result=op==='+'?a+b:op==='−'?a-b:a*b
+      assert.ok(a<=10&&b<=10&&result>=0)
+      if(op==='×')assert.ok(a<=5&&b<=5);else assert.ok(result<=20)
+      assert.equal(+q.options[q.answer],result)
+      assert.equal(new Set(q.options).size,4)
+    }
+    for(const q of deckFor('sequence',[],seed)){
+      const values=q.prompt.match(/\d+/g).map(Number),step=values[1]-values[0]
+      assert.ok([1,2,5].includes(step))
+      assert.equal(+q.options[q.answer],values.at(-1)+step)
+    }
+  }
 })
 test('duelo · una persona sola no puede iniciar ni adelantarse',()=>{
   const s=game();readyUp(s,0,2);readyUp(s,0,4);advanceDuel(s,9000)
