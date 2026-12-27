@@ -1,12 +1,21 @@
+// GitHub Pages only serves files. Use the published room service for this
+// specific deployment, leaving local Node and other deployments independent.
+export const gameSite='https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site'
+export function onPages(location=globalThis.location){
+ return location?.origin==='https://geocam25.github.io'&&/^\/GameQuiz(?:\/|$)/i.test(location.pathname)
+}
+export function roomEndpoint(path,location=globalThis.location){
+ return (onPages(location)?gameSite+'/':'')+'api/'+path
+}
 // A room request is its own availability check. Avoid a separate health
 // gate and use AbortController instead of Safari-version-dependent timeout().
-export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeoutMs=12000}={}){
+export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeoutMs=12000,location=globalThis.location}={}){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
   let response;
   try{
-   response=await fetcher('api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined,signal:controller.signal,cache:'no-store'});
+   response=await fetcher(roomEndpoint(path,location),{credentials:'omit',redirect:'error',method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined,signal:controller.signal,cache:'no-store'});
   }catch(e){
    throw new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'No pudimos conectar con la sala. Revisa tu conexión e inténtalo de nuevo.');
   }

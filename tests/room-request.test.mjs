@@ -38,3 +38,18 @@ test('errores de servidor, tiempo de espera y resultados incompletos se muestran
  await assert.rejects(roomRequest('create',{},null,{timeoutMs:5,fetcher:(_,init)=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new Error('aborted'))))}),/demoró/)
  await assert.rejects(roomRequest('create',{},null,{fetcher:async()=>Response.json({ok:true})}),/no se confirmó/)
 })
+
+test('GitHub Pages usa el servicio de salas para todo el ciclo y conserva el código y la sesión',async()=>{
+ const location=new URL('https://geocam25.github.io/GameQuiz/?juego=ludo')
+ for(const path of ['create','join','state?since=2','action','race']){
+   const token=['create','join'].includes(path)?null:'test-session'
+   const data=path.startsWith('state')?null:{code:'ABCDE'}
+   await roomRequest(path,data,token,{location,fetcher:async(url,init)=>{
+     assert.equal(url,'https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site/api/'+path)
+     assert.equal(init.credentials,'omit')
+     assert.equal(init.headers.Authorization,token?'Bearer '+token:undefined)
+     assert.equal(init.method,data?'POST':'GET')
+     return Response.json({token:'test-session',state:{code:'ABCDE'}})
+   }})
+ }
+})
