@@ -1,0 +1,22 @@
+// A room request is its own availability check. Avoid a separate health
+// gate and use AbortController instead of Safari-version-dependent timeout().
+export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeoutMs=12000}={}){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  let response;
+  try{
+   response=await fetcher('api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined,signal:controller.signal,cache:'no-store'});
+  }catch(e){
+   throw new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'No pudimos conectar con la sala. Revisa tu conexión e inténtalo de nuevo.');
+  }
+  let result;
+  try{result=await response.json();}catch{
+   throw Object.assign(new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'El servidor no respondió correctamente. Vuelve a intentarlo.'),{status:response.status});
+  }
+  if(!response.ok)throw Object.assign(new Error(result?.error||'No se pudo completar la acción.'),{status:response.status});
+  if(!result||typeof result!=='object')throw new Error('El servidor no respondió correctamente. Vuelve a intentarlo.');
+  if((path==='create'||path==='join')&&(!result.token||!result.state?.code))throw new Error('La sala no se confirmó. Vuelve a intentarlo.');
+  return result;
+ }finally{clearTimeout(timer);}
+}
