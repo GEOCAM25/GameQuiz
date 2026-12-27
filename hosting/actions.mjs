@@ -1,3 +1,4 @@
+import {reserveLook,characterFor} from '../arcade/characters.mjs'
 import {vehicles} from '../arcade/motor.mjs'
 import {begin,nextRound,answer,validSettings,gameAction} from '../arcade/engine.mjs';
 // Both transports run the same commands. Only the server can reveal answers or award points.
@@ -23,7 +24,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
  }
      const hostActions=['settings','start','next','replay','kick','lock','transfer','chatDelete','chatMute','bachExtend'];
      if(hostActions.includes(a.type)&&!host)throw Object.assign(new Error('Esta acción corresponde al anfitrión.'),{status:403});
-     if(a.type==='settings'){if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');if(a.settings?.mode==='ludo'&&room.players.length>4)throw Error('Para Ludo, crea una sala de hasta 4 personas.');room.settings={...room.settings,...validSettings(a.settings)};}
+     if(a.type==='settings'){if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');if(a.settings?.mode==='duel-online'&&room.players.length>2)throw Error('Para Duelo online, crea una sala de dos personas.');if(a.settings?.mode==='ludo'&&room.players.length>4)throw Error('Para Ludo, crea una sala de hasta 4 personas.');room.settings={...room.settings,...validSettings(a.settings)};}
      else if(a.type==='start'){
       if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
       const qs=['trivia','party'].includes(room.settings.mode)?await bank(room.settings.category):[];
@@ -31,16 +32,21 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
       if(room.phase==='lobby'&&room.players.some(x=>x.id!==p.id&&x.connected&&!x.ready))throw new Error('Espera a que todos marquen «Estoy listo».');
       begin(room,clock(),qs);room.rounds.forEach(q=>q.id=id());
      }
+     else if(a.type==='look'){
+       if(room.phase!=='lobby')throw Error('El personaje se cambia en la sala de espera.')
+       p.look=reserveLook(room.players.filter(x=>x.id!==p.id),a.look)
+       p.avatar=characterFor(p.look).emoji
+     }
      else if(a.type==='vehicle'){
        if(room.phase!=='lobby'||room.settings.mode!=='motor'||!vehicles.some(v=>v.id===a.vehicle))throw Error('Selecciona un vehículo en la sala antes de salir.')
        p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
      else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};
-      room.ludo=room.impostor=room.bach=room.bingo=room.golf=null;
+      room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=null;
       room.players.forEach(x=>{x.ready=false;x.score=0;x.correct=0;x.streak=0;x.bestStreak=0;});}
      else if(a.type==='leave'){remove(room,p.id);return 'left';}
      else if(a.type==='kick'){if(a.player===p.id)throw new Error('Usa Salir para abandonar la sala.');if(!room.players.some(x=>x.id===a.player))throw new Error('Jugador no encontrado.');remove(room,a.player);}

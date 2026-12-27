@@ -24,7 +24,7 @@ export function duelProgress(){
     </div>`).join('')}</section>`
 }
 
-export function createDuel(root,{loadBank,exit,reduced}) {
+export function createDuel(root,{loadBank,exit,reduced,onOnline}) {
   let config={names:[...sides],theme:'mix',category:'trivia',goal:5}
   let game=null,bank=[],series=[0,0],frame=0,disposed=false,aligned=false,previousCount=0
   const listen=new AbortController()
@@ -50,6 +50,7 @@ export function createDuel(root,{loadBank,exit,reduced}) {
         <fieldset><legend>Puntos para ganar</legend><div>${goals.map(n=>`<label><input type="radio" name="goal" value="${n}" ${n===config.goal?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset>
         <p role="alert" class="error-text"></p>
         <button class="btn btn-primary full" type="submit">${icon('play')} Preparar partida</button>
+        <button class="btn btn-outline full" type="button" data-duel="online">Jugar online con un amigo</button>
       </form>
     </div>`
     const form=$('form'), fields=form.elements
@@ -227,6 +228,7 @@ export function createDuel(root,{loadBank,exit,reduced}) {
     Audio.unlock();if(b.dataset.duel!=='choose')Audio.sfx('tap')
     const {duel,seat,choice}=b.dataset
     switch(duel){
+      case 'online':onOnline?.();break;
       case 'ready': case 'choose':if(!window.PointerEvent||e.detail===0)play(+seat,+choice);break
       case 'flip':aligned=!aligned;$('.duel-board').classList.toggle('aligned',aligned);b.setAttribute('aria-pressed',String(aligned));break
       case 'leave':exit();break

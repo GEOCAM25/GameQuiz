@@ -1,6 +1,17 @@
-import { makeRounds, seeded, shuffle } from './engine.mjs'
 import { curatedDuelBank, duelCategories } from './duel-questions.mjs'
 
+// Local deterministic generators shared by both offline and online duels.
+function seeded(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function shuffle(arr,rng){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function colorRounds(rng){
+ const colors=[['Verde','#218759'],['Azul','#3864c0'],['Rojo','#c7364b'],['Morado','#8750a9']]
+ let lastRule,streak=0
+ return Array.from({length:30},()=>{
+  const ink=Math.floor(rng()*4),word=(ink+1+Math.floor(rng()*3))%4,readWord=streak>=2?!lastRule:rng()<.5
+  streak=readWord===lastRule?streak+1:1;lastRule=readWord
+  return {kind:'stroop',readWord,prompt:readWord?'¿Qué palabra está escrita?':'¿De qué color es la tinta?',word:colors[word][0],ink:colors[ink][1],options:colors.map(c=>c[0]),answer:readWord?word:ink}
+ })
+}
 export const duelThemes = {
   mix:'Surtido', numbers:'Cálculo', sequence:'Series', stroop:'Colores', trivia:'Trivia'
 }
@@ -74,7 +85,7 @@ function diverseTrivia(bank,rng,used){
 export function deckFor(theme,bank,seed,previous=[]) {
   const rng=seeded(seed), used=new Set(previous.map(signature))
   const numbers=priority(basicMath(rng),used),sequence=priority(basicSequences(rng),used)
-  const stroop=priority([...new Map(makeRounds({mode:'stroop',seed:Math.floor(rng()*1e9),count:30,mixEasy:false}).map(q=>[signature(q),q])).values()],used)
+  const stroop=priority([...new Map(colorRounds(seeded(Math.floor(rng()*1e9))).map(q=>[signature(q),q])).values()],used)
   const trivia=()=>diverseTrivia(bank?.length?bank:curatedDuelBank(),rng,used)
   if(theme==='numbers')return numbers
   if(theme==='sequence')return sequence

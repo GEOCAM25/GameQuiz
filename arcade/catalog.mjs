@@ -17,7 +17,8 @@ export const MODES = [
   {id:'words',name:'Word Lab',icon:'letters',tag:'APRENDE INGLÉS',color:'yellow',desc:'Construye frases en inglés, una palabra a la vez.',skill:'Inglés · A1–A2',minutes:'4–6 min',glyph:'Aa'},
   {id:'sequence',name:'Código lógico',icon:'puzzle',tag:'NUEVO',color:'pink',desc:'Detecta el patrón y encuentra la pieza que falta.',skill:'Razonamiento',minutes:'3–5 min',glyph:'⌘'},
   {id:'reaction',name:'Reflejo flash',icon:'zap',tag:'CONCENTRACIÓN TOTAL',color:'lime',desc:'Espera la señal. El secreto está en no adelantarse.',skill:'Atención e inhibición',minutes:'2–4 min',glyph:'ϟ'},
-  {id:'karaoke',name:'Karaoke Studio',icon:'mic',tag:'EL ESCENARIO ES TUYO',color:'purple',desc:'Tu canción, tu turno y todo el grupo acompañándote.',skill:'Expresión y ritmo',minutes:'Sin prisa',glyph:'♫'}
+  {id:'karaoke',name:'Karaoke Studio',icon:'mic',tag:'EL ESCENARIO ES TUYO',color:'purple',desc:'Tu canción, tu turno y todo el grupo acompañándote.',skill:'Expresión y ritmo',minutes:'Sin prisa',glyph:'♫'},
+ {id:'duel-online',name:'Duelo en mesa online',icon:'zap',tag:'2 JUGADORES · ONLINE',color:'purple',desc:'Reta a un amigo desde móviles distintos. Responde primero, suma puntos y empata sin punto si tocan casi a la vez.',skill:'Rapidez y cultura general',minutes:'1–5 min',glyph:'VS'},
 ];
 export const CATEGORIES = [
   ["chile", "Chile de norte a sur"],["onepiece", "One Piece"],["rapidos", "Rápido y Furioso"],["simpsons", "Los Simpsons"],["harrypotter", "Harry Potter"],["gastronomia", "Gastronomía"],["letras", "Completa la letra y la canción"],["stranger", "Stranger Things · temporadas 1–4"],["cuerpo", "Cuerpo humano"],["tronos", "Juego de Tronos / Casa del Dragón"],["memes", "Memes de internet y Chile"],["comerciales", "Comerciales y marcas en Chile"],["telenovelas", "Telenovelas en Chile"],["prehistoria", "Dinosaurios y prehistoria"],
