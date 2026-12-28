@@ -44,3 +44,43 @@ export function advanceSnake(s,rng=Math.random){
    s.gold=s.eaten%5===4&&!s.won
  }
 }
+
+export function snakeDuel(mode='classic'){
+ const a=freshSnake(mode),b=freshSnake(mode)
+ a.body=[149,148,147,146]
+ b.body=[234,235,236,237];b.dir=3
+ return {snakes:[a,b],fruits:[155,228],eaten:0,over:false,winner:null,reason:''}
+}
+// Resolve both moves against the same board. A tail moves away unless its owner eats.
+export function advanceDuel(game,rng=Math.random){
+ if(game.over)return
+ const {snakes,fruits}=game
+ const next=snakes.map(s=>{
+   s.dir=s.queue.shift()??s.dir
+   const [dx,dy]=vectors[s.dir]
+   let x=s.body[0]%cols+dx,y=Math.floor(s.body[0]/cols)+dy
+   if(s.mode==='wrap'){x=(x+cols)%cols;y=(y+rows)%rows}
+   if(x<0||x>=cols||y<0||y>=rows)return -1
+   return x+y*cols
+ })
+ const eating=next.map(k=>fruits.includes(k))
+ const occupied=new Set([...snakes[0].walls,...snakes.flatMap((s,i)=>eating[i]?s.body:s.body.slice(0,-1))])
+ const crashed=next.map(k=>k<0||occupied.has(k)||next[0]===next[1])
+ if(crashed.some(Boolean)){
+   game.winner=crashed[0]===crashed[1]?null:crashed[0]?1:0
+   game.over=true;game.reason='Choque'
+   return
+ }
+ snakes.forEach((s,i)=>{
+   s.body.unshift(next[i])
+   if(!eating[i])s.body.pop()
+   else {s.eaten++;game.eaten++;fruits.splice(fruits.indexOf(next[i]),1)}
+ })
+ const winners=snakes.map(s=>s.eaten>=5)
+ if(winners.some(Boolean)){
+   game.winner=winners[0]===winners[1]?null:winners[0]?0:1
+   game.over=true;game.reason='Cinco manzanas'
+   return
+ }
+ while(fruits.length<2)fruits.push(spawn({body:snakes.flatMap(s=>s.body).concat(fruits),walls:snakes[0].walls},rng))
+}

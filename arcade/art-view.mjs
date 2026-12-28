@@ -72,6 +72,43 @@ function editor(root,initial=[],save=()=>{}){
  showGrid();sync()
  return ()=>history.lines.slice()
 }
+// Animate the real stroke sequence, keeping each eraser on its own layer.
+function replayPaper(canvas,layers,duration,onFinish){
+ const context=canvas.getContext('2d'),buffer=document.createElement('canvas')
+ buffer.width=buffer.height=640
+ const total=layers.flat().reduce((sum,line)=>sum+(line.length-2)/4,0)
+ let frame,start,layer=0,consumed=0
+ context.clearRect(0,0,640,640)
+ const previous=document.createElement('canvas')
+ previous.width=previous.height=640
+ function render(now){
+   if(!canvas.isConnected)return
+   start??=now
+   const target=duration?Math.min(total,Math.ceil((now-start)*total/duration)):total
+   while(layer<layers.length){
+     const part=[]
+     let remaining=target-consumed,finished=true
+     for(const line of layers[layer]){
+       const size=(line.length-2)/4
+       if(remaining<size){
+         if(remaining>0)part.push(line.slice(0,2+remaining*4))
+         finished=false;break
+       }
+       part.push(line);remaining-=size
+     }
+     paint(buffer,part)
+     context.clearRect(0,0,640,640)
+     context.drawImage(previous,0,0);context.drawImage(buffer,0,0)
+     if(!finished)break
+     consumed=target-remaining
+     previous.getContext('2d').drawImage(canvas,0,0);layer++
+   }
+   if(layer<layers.length)frame=requestAnimationFrame(render)
+   else onFinish()
+ }
+ render(performance.now())
+ return ()=>cancelAnimationFrame(frame)
+}
 function downloadPaper(canvas){
  const out=document.createElement('canvas');out.width=out.height=640
  const ctx=out.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,640);ctx.drawImage(canvas,0,0)
@@ -86,53 +123,57 @@ const lessons=[
  ['Monstruo','👾',['Tres ojos|Alinea tres ojos grandes a media altura.','Una sonrisa|Un arco ancho en la mitad inferior.','Colmillos|Dientes puntiagudos bajo el centro.','Silueta|Un cuerpo peludo que ocupe casi todo el papel.','Cuernos|Dos espirales en la parte superior.','Patitas|Cuatro patas cortas en el borde inferior.','Manchas|Reparte manchas de colores por el cuerpo.']]
 ]
 export function partsView(root,{exit,record,reduced}){
- let n=0,steps=[],index=0,read,anim
+ let n=0,steps=[],index=0,read,stop
+ const draftKey=i=>'gq-steps-v1-'+i
+ function draft(i){
+   const d=storage.get(draftKey(i),null)
+   return Number.isInteger(d?.index)&&d.index>=0&&d.index<7&&Array.isArray(d.steps)&&d.steps.length===7&&d.steps.every(layer=>Array.isArray(layer)&&(!layer.length||validArt(layer)))&&d.steps.slice(0,d.index).every(validArt)?d:null
+ }
  const $=s=>root.querySelector(s)
  function page(html){
-   clearInterval(anim)
+   stop?.()
    root.innerHTML=`<section class="art-screen parts"><div class="atelier"><header><button data-out aria-label="Salir del dibujo">×</button><b>Dibujo sorpresa</b><span>${steps.length?lessons[n][1]:'✎'}</span></header>${html}</div></section>`
    $('[data-out]').onclick=exit
  }
  function menu(){
    steps=[];index=0
-   page(`<div class="art-welcome"><h1>¿Qué dibujamos?</h1><p>Cada paso se oculta al avanzar. Al final juntamos las siete partes de tu dibujo.</p></div><div class="lesson-grid">${lessons.map(([name,icon],i)=>`<button data-lesson="${i}"><span>${icon}</span>${name}</button>`).join('')}</div>`)
-   root.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{n=+b.dataset.lesson;steps=Array.from({length:7},()=>[]);step()})
+   page(`<div class="art-welcome"><h1>¿Qué dibujamos?</h1><p>Cada paso se oculta al avanzar. Juntamos las siete partes al final. Puedes salir y continuar en este dispositivo.</p></div><div class="lesson-grid">${lessons.map(([name,icon],i)=>`<button data-lesson="${i}"><span>${icon}</span>${name}${draft(i)?`<small>Seguir · paso ${draft(i).index+1}</small>`:''}</button>`).join('')}</div>`)
+   root.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{n=+b.dataset.lesson;const saved=draft(n);index=saved?.index||0;steps=saved?.steps||Array.from({length:7},()=>[]);step()})
  }
  function step(){
    const [title,help]=lessons[n][2][index].split('|')
    page(`<div class="step-meter">Paso ${index+1} de 7 <span>${steps.map((_,i)=>`<i class="${i<=index?'on':''}"></i>`).join('')}</span></div><h1>${title}</h1><p>${help}</p>${padHTML()}<div class="art-actions"><button id="back">Atrás</button><button class="art-go" id="more">${index===6?'Revelar dibujo':'Siguiente'}</button></div>`)
-   read=editor($('.atelier'),steps[index],lines=>{steps[index]=lines;$('#more').disabled=!validArt(lines)})
+   read=editor($('.atelier'),steps[index],lines=>{steps[index]=lines;$('#more').disabled=!validArt(lines)
+     if(steps.some(validArt)){
+       const copy=steps.map(x=>validArt(x)?x:[])
+       storage.set(draftKey(n),{index,steps:copy})
+     }else storage.remove(draftKey(n))
+   })
    $('#back').onclick=()=>{if(index===0)menu();else{index--;step()}}
    $('#more').onclick=()=>{steps[index]=read();if(++index<7)step();else finish()}
  }
  function finish(){
+   storage.remove(draftKey(n))
    record(700,7,lessons[n][0]+' · 7 partes')
    page(`<h1>¡Tu obra completa!</h1><p>${lessons[n][0]} · Siete partes en un lienzo</p>${board}<div class="art-actions"><button id="again">Repetir montaje</button><button id="save">Guardar PNG</button><button data-dare="partes">Compartir juego</button></div><button class="art-go" id="another">Otro dibujo</button>`)
-   const cv=$('.paper'),ctx=cv.getContext('2d')
+   const cv=$('.paper')
    function reveal(){
-     clearInterval(anim);ctx.clearRect(0,0,640,640)
-     let i=0
-     const next=()=>{
-       const layer=document.createElement('canvas');layer.width=layer.height=640
-       paint(layer,steps[i++]);ctx.drawImage(layer,0,0)
-       if(i===7){clearInterval(anim);$('#save').disabled=false;Audio.sfx('win')}
-     }
-     $('#save').disabled=true
-     if(reduced)while(i<7)next();else{next();anim=setInterval(next,260)}
+     stop?.();$('#save').disabled=true
+     stop=replayPaper(cv,steps,reduced?0:3600,()=>{$('#save').disabled=false;Audio.sfx('win')})
    }
    $('#save').onclick=()=>downloadPaper(cv);$('#again').onclick=reveal;$('#another').onclick=menu;reveal()
  }
  menu()
- return {destroy(){clearInterval(anim)}}
+ return {destroy(){stop?.()}}
 }
 
 // The reference never contains player input. A common square composition is
 // used for the selection cards, enlarged preview, drawing and judging.
 function reference(i){
- return `<span class="model-art" style="--x:${i%3*50}%;--y:${Math.floor(i/3)*50}%" role="img" aria-label="${models[i]}"></span>`
+ return `<span class="model-art${i>=9?' trip':''}" style="--x:${i%3*50}%;--y:${Math.floor(i%9/3)*50}%" role="img" aria-label="${models[i]}"></span>`
 }
 export function galleryView(root,initial,{send,onExit,now}){
- let s=initial,signature='',timer,read,draftKey,auto=false,busy=false,notes=[]
+ let s=initial,signature='',timer,read,draftKey,auto=false,busy=false,notes=[],stopReplay
  const $=q=>root.querySelector(q)
  const local=s.code==='SOLO'
  function page(html){
@@ -161,11 +202,22 @@ export function galleryView(root,initial,{send,onExit,now}){
    if(!g)return
    const key=[g.roundId,s.phase,s.me,s.phase==='art-pick'||s.phase==='results'?s.hostId:'',g.submitted,g.voted].join('/')
    if(key!==signature){
-     signature=key;read=null;auto=false
+     signature=key;read=null;auto=false;stopReplay?.()
      const host=s.hostId===s.me
      if(s.phase==='art-pick'){
-       page(host?`<h1>Elige el modelo</h1><p>Todos dibujan la misma imagen, tú también. Después votan sin ver los nombres.</p><div class="models">${models.map((name,i)=>`<button data-model="${i}" aria-label="${name}">${reference(i)}${name}</button>`).join('')}</div>`:'<h1>Preparando los pinceles</h1><p>El anfitrión está eligiendo un dibujo.</p>')
-       root.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>submit('pick',{model:+b.dataset.model}))
+       page(host?`<h1>Elige el modelo</h1><p>Dibujen la misma imagen y voten sin ver los nombres.</p>
+         ${local?'':`<label class="art-limit">Tiempo para dibujar<select id="art-seconds"><option value="90">90 segundos</option><option selected value="180">3 minutos</option><option value="300">5 minutos</option></select></label>`}
+         <div class="art-pack"><button data-pack="0" aria-pressed="true">Fantasía</button><button data-pack="1" aria-pressed="false">De paseo</button></div>
+         <div class="models"></div>`:'<h1>Preparando los pinceles</h1><p>El anfitrión está eligiendo un dibujo.</p>')
+       if(host){
+         function choosePack(pack){
+           root.querySelectorAll('[data-pack]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.pack===pack)))
+           $('.models').innerHTML=models.map((name,i)=>Math.floor(i/9)===pack?`<button data-model="${i}" aria-label="${name}">${reference(i)}${name}</button>`:'').join('')
+           root.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>submit('pick',{model:+b.dataset.model,seconds:local?0:+$('#art-seconds').value}))
+         }
+         root.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>choosePack(+b.dataset.pack))
+         choosePack(0)
+       }
      }else if(s.phase==='art-draw'&&!g.submitted){
        page(`<button class="model-strip">${reference(g.model)}<span>${models[g.model]}<small>Toca para ampliar el modelo</small></span></button><dialog class="model-pop">${reference(g.model)}<button class="art-go">Volver al lienzo</button></dialog>${padHTML()}<button class="art-go" id="deliver">Entregar dibujo</button>${local?'':'<small>Envío automático a falta de 5 segundos.</small>'}`)
        $('.model-strip').onclick=()=>$('.model-pop').showModal()
@@ -186,21 +238,35 @@ export function galleryView(root,initial,{send,onExit,now}){
        const ranks=final?g.rank:g.art.map((_,index)=>({index}))
        notes=g.art.map(()=>0)
        page(`<h1>${final?winners.length?(winners.length===1?'🏆 Ganó ':'🏆 Empate · ')+winners.join(' y '):'Sin votos':g.voted?'¡Voto registrado!':'Galería de obras'}</h1>
-          <p>${final?'Promedio de notas · '+models[g.model]:g.voted?'Las notas se revelarán al final.':'Mira todas las obras y pon una nota de 1 a 5 a cada dibujo ajeno.'}</p>
+          <p>${final?'Toca una obra para ver sus trazos · '+models[g.model]:g.voted?'Las notas se revelarán al final.':'Mira todas las obras y pon una nota de 1 a 5 a cada dibujo ajeno.'}</p>
           <div class="art-grid">${ranks.map(({index:i,name,mean,count},j)=>`<article><b>${final?(mean===high&&high?'★ ':'')+esc(name):i===g.own?'Tu obra':'Obra '+(i+1)}</b>
           <button class="inspect" data-big="${i}" aria-label="Ampliar obra ${i+1}">${board}</button>
           ${final?`<strong>${count?mean.toFixed(2).replace('.',',')+' / 5':'Sin notas'}</strong>`:i===g.own?'<small>Sin voto propio</small>':g.voted?'':`<div class="marks" role="group" aria-label="Nota de obra ${i+1}">${[1,2,3,4,5].map(m=>`<button data-rate="${i}" data-val="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`}</article>`).join('')}</div>
-          <dialog class="model-pop">${board}<button class="art-go">Cerrar</button></dialog>
+          <dialog class="model-pop">${board}${final?'<div class="art-actions"><button id="timelapse">Ver trazos</button><button id="art-png">Guardar PNG</button></div>':''}<button class="art-go" id="close-art">Cerrar</button></dialog>
           ${final?'<button class="art-go" data-dare="galeria">Compartir juego</button>':''}${final?host?'<button class="art-go" id="rematch">Otra partida</button>':'<p>Esperando al anfitrión</p>':g.voted?'<p id="art-count"></p>':'<button class="art-go" id="ballot" disabled>Enviar notas</button>'}`)
        root.querySelectorAll('[data-big]').forEach(b=>{
          paint(b.querySelector('canvas'),g.art[+b.dataset.big])
-         b.onclick=()=>{paint($('.model-pop canvas'),g.art[+b.dataset.big]);$('.model-pop').showModal()}
+         b.onclick=()=>{
+           const cv=$('.model-pop canvas'),lines=g.art[+b.dataset.big]
+           paint(cv,lines);$('.model-pop').showModal()
+           if(final){
+             $('#art-png').disabled=false
+             $('#art-png').onclick=()=>downloadPaper(cv)
+             $('#timelapse').onclick=()=>{
+               stopReplay?.();$('#art-png').disabled=true
+               stopReplay=replayPaper(cv,[lines],2800,()=>{$('#art-png').disabled=false})
+             }
+           }
+         }
        })
-       $('.model-pop button').onclick=()=>$('.model-pop').close()
+       $('#close-art').onclick=()=>$('.model-pop').close()
+       $('.model-pop').onclose=()=>stopReplay?.()
        root.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{
          const i=+b.dataset.rate;notes[i]=+b.dataset.val
          b.parentElement.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',String(k===b)))
-         $('#ballot').disabled=!notes.every((v,i)=>i===g.own||v>0)
+         const missing=notes.filter((v,i)=>i!==g.own&&!v).length
+         $('#ballot').disabled=missing>0
+         $('#ballot').textContent=missing?'Faltan '+missing+' de '+(notes.length-Number(g.own>=0))+' notas':'Enviar notas'
        })
        if($('#ballot'))$('#ballot').onclick=()=>submit('vote',{notes})
        if($('#rematch'))$('#rematch').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))
@@ -215,7 +281,7 @@ export function galleryView(root,initial,{send,onExit,now}){
    clock()
  }
  update(initial);timer=setInterval(clock,350)
- return {update,destroy(){clearInterval(timer);if(draftKey&&s.gallery?.submitted)storage.set(draftKey,null)}}
+ return {update,destroy(){clearInterval(timer);stopReplay?.();if(draftKey&&s.gallery?.submitted)storage.set(draftKey,null)}}
 }
 
 export function passGallery(root,{exit,record}){

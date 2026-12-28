@@ -1,7 +1,15 @@
 import {cols,rows,freshSnake,turnSnake,advanceSnake,snakeModes,snakeSpeeds,snakeDelay} from './snake.mjs'
 import {Audio} from './audio.mjs'
 import {storage} from './ui.mjs'
-export function snakeView(root,{record,exit}){
+import {duelSnakeView} from './snake-duel.mjs'
+export function snakeView(root,options){
+ let panel
+ function solo(){panel?.destroy();panel=soloView(root,{...options,duel})}
+ function duel(mode,difficulty){panel?.destroy();panel=duelSnakeView(root,{...options,mode,difficulty,back:solo})}
+ solo()
+ return {destroy(){panel.destroy()}}
+}
+function soloView(root,{record,exit,duel}){
  root.innerHTML=`<section class="retro-screen"><div class="handset">
  <header><button id="sn-exit" aria-label="Salir de Serpiente">×</button><strong>PIXEL <i>24</i></strong><span aria-hidden="true">•••••</span></header>
  <div class="sn-modebar"><label>Modo<select id="sn-mode">${Object.entries(snakeModes).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label>Velocidad<select id="sn-speed"><option value="easy">Tranquila</option><option value="normal">Normal</option><option value="turbo">Turbo</option></select></label></div><div class="sn-frame"><div class="sn-lcd"><div class="sn-data"><span>PUNTOS <b>0</b></span><span>RÉCORD <b></b></span></div>
@@ -10,7 +18,7 @@ export function snakeView(root,{record,exit}){
  <div class="sn-brand">S E R P I E N T E</div>
  <div class="sn-keys"><div><button id="sn-play">Jugar</button><button id="sn-light" aria-label="Cambiar luz de pantalla">☀ / ☾</button></div>
  <div class="sn-dpad">${['▲','▶','▼','◀'].map((x,i)=>`<button data-dir="${i}" aria-label="${['Arriba','Derecha','Abajo','Izquierda'][i]}">${x}</button>`).join('')}</div></div>
- <div class="sn-extra"><button id="sn-new">Nueva partida</button><button data-dare="snake">Compartir</button></div><p>Desliza en la pantalla, usa la cruceta o las flechas.</p></div></section>`
+ <div class="sn-extra"><button id="sn-two">Duelo 1 vs 1</button><button id="sn-new">Nueva partida</button><button data-dare="snake">Compartir</button></div><p>Desliza en la pantalla, usa la cruceta o las flechas.</p></div></section>`
  const $=q=>root.querySelector(q),cv=$('canvas'),ctx=cv.getContext('2d'),toggle=$('#sn-play')
  const events=new AbortController(),on=(el,key,f)=>el.addEventListener(key,f,{signal:events.signal})
  let mode=storage.get('sn-mode','classic'),difficulty=storage.get('sn-speed','normal');if(!Object.hasOwn(snakeModes,mode))mode='classic';if(!Object.hasOwn(snakeSpeeds,difficulty))difficulty='normal';
@@ -37,7 +45,7 @@ export function snakeView(root,{record,exit}){
    $('#sn-level').textContent='NIVEL '+Math.min(12,1+Math.floor(s.eaten/4))
    $('#sn-msg').hidden=running&&performance.now()>bonusUntil
    $('#sn-msg').textContent=s.over?(s.won?'¡Tablero lleno!':'Fin · '+s.points+' puntos'):running?'+'+s.lastGain+' pts':started?'En pausa':s.mode==='wrap'?'Cruza los bordes':s.mode==='maze'?'Esquiva los muros':'Come la manzana'
-   toggle.textContent=s.over?'Reintentar':running?'Pausa':started?'Seguir':'Jugar';$('#sn-mode').disabled=started&&!s.over;$('#sn-speed').disabled=started&&!s.over;$('#sn-new').disabled=running
+   toggle.textContent=s.over?'Reintentar':running?'Pausa':started?'Seguir':'Jugar';$('#sn-mode').disabled=started&&!s.over;$('#sn-speed').disabled=started&&!s.over;$('#sn-new').disabled=running;$('#sn-two').disabled=running
  }
  function tick(){
    const old=state.points;advanceSnake(state)
@@ -60,6 +68,7 @@ export function snakeView(root,{record,exit}){
  }
  function newGame(){pause();state=freshSnake(mode);started=false;bonusUntil=0;best=Number(storage.get(bestKey(),0))||0;paint()}
  $('#sn-mode').onchange=e=>{mode=e.target.value;storage.set('sn-mode',mode);newGame()};$('#sn-speed').onchange=e=>{difficulty=e.target.value;storage.set('sn-speed',difficulty);newGame()};$('#sn-new').onclick=newGame;
+ $('#sn-two').onclick=()=>duel(mode,difficulty)
  $('#sn-exit').onclick=()=>{pause();exit()}
  toggle.onclick=play
  $('#sn-light').onclick=()=>{light=!light;storage.set('sn-light',light);paint()}
@@ -75,7 +84,7 @@ export function snakeView(root,{record,exit}){
  }
  cv.onpointerup=cv.onpointercancel=()=>gesture=null
  on(document,'keydown',e=>{
-   if(document.querySelector('dialog[open]')||e.repeat||e.metaKey||e.ctrlKey)return
+   if(e.target.tagName==='SELECT'||document.querySelector('dialog[open]')||e.repeat||e.metaKey||e.ctrlKey)return
    const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key)
    if(d>=0){e.preventDefault();direct(d)}
    else if(e.code==='Space'){e.preventDefault();play()}

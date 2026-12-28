@@ -4,7 +4,10 @@ export const LIMIT=13200
 export const models=[
  'Gato astronauta','Faro en la costa','Zorro del bosque',
  'Un helado gigante','Robot de fiesta','Castillo en la nube',
- 'Rana bajo la lluvia','Pingüino surfista','Búho de noche'
+ 'Rana bajo la lluvia','Pingüino surfista','Búho de noche',
+ 'Llama con bufanda','Volcán nevado','Ascensor del puerto',
+ 'Lobo marino','Cactus con lentes','Carpa de circo',
+ 'Cangrejo feliz','Volantín','Pulpo pirata'
 ]
 export function validArt(lines){
  return Array.isArray(lines)&&lines.length>0&&lines.length<=220&&JSON.stringify(lines).length<=LIMIT&&
@@ -56,7 +59,8 @@ export function galleryAction(room,p,a,now){
  if(!g||room.settings.mode!=='galeria'||a.roundId!==room.rounds[0]?.id||!room.phase.startsWith('art-'))throw Error('La ronda ya cambió.')
  if(room.deadline&&now>=room.deadline)throw Error('Se acabó el tiempo.')
  if(room.phase==='art-pick'&&a.kind==='pick'&&p.id===room.hostId&&Number.isInteger(a.model)&&models[a.model]){
-   g.model=a.model;room.phase='art-draw';room.deadline=room.code==='SOLO'?0:now+180000
+   const seconds=[90,180,300].includes(a.seconds)?a.seconds:180
+   g.model=a.model;room.phase='art-draw';room.deadline=room.code==='SOLO'?0:now+seconds*1000
  }else if(room.phase==='art-draw'&&a.kind==='draw'&&!g.drawings[p.id]&&validArt(a.lines)){
    g.drawings[p.id]=a.lines.slice()
  }else if(room.phase==='art-vote'&&a.kind==='vote'&&!g.votes[p.id]){

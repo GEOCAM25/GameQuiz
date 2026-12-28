@@ -89,3 +89,35 @@ export function drive(track,g,input,dt){
    if(g.laps.length===3){g.finish=true;g.time=line;g.d=track.length*3}
  }
 }
+
+// Car IDs stay with their paint and driver throughout the championship.
+export const gpDrivers=['Menta','Sol','Índigo','Nieve','Fucsia','Tú']
+export const gpPoints=[25,18,15,12,10,8]
+export function cupGrid(track,difficulty,stage){
+ const g=grid(track,difficulty)
+ // Different drivers have an advantage on different circuits.
+ const form=[[2,3,1,4,0],[0,4,2,1,3],[4,0,3,2,1],[1,2,4,0,3]][stage]
+ const skills=g.rivals.map(r=>r.skill)
+ for(const r of g.rivals)r.skill=skills[form[r.id]]
+ return g
+}
+export function raceOrder(g){
+ return [...g.rivals,{id:5,d:g.d}].sort((a,b)=>b.d-a.d||b.id-a.id).map(x=>x.id)
+}
+export function validStages(stages){
+ return Array.isArray(stages)&&stages.length<=tracks.length&&stages.every(row=>
+    Array.isArray(row)&&row.length===6&&new Set(row).size===6&&row.every(n=>Number.isInteger(n)&&n>=0&&n<6))
+}
+export function cupStanding(stages){
+ const drivers=gpDrivers.map((name,id)=>{
+   const places=stages.map(order=>order.indexOf(id))
+   const points=places.reduce((total,p)=>total+gpPoints[p],0)
+   const finishes=gpDrivers.map((_,i)=>places.filter(p=>p===i).length)
+   return {id,name,points,finishes,last:places.at(-1)}
+ })
+ return drivers.sort((a,b)=>{
+   if(a.points!==b.points)return b.points-a.points
+   for(let i=0;i<6;i++)if(a.finishes[i]!==b.finishes[i])return b.finishes[i]-a.finishes[i]
+   return (a.last??0)-(b.last??0)
+ })
+}

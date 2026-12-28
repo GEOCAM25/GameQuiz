@@ -9,7 +9,7 @@ const filters = {
   all:['Todos',order],
   online:['En línea',order.filter(id=>id!=='duel'&&!MODES.find(m=>m.id===id)?.soloOnly)],
   sports:['Deportes',['formula','football','motor','race','golf','bowling','pool']],
-  party:['Para la fiesta',['galeria','partes','football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
+  party:['Para la fiesta',['galeria','partes','snake','blind','football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
   mind:['Ingenio',['partes','blind','ludo','trivia','cruci','numbers','words','balance','sequence']],
   quick:['Agilidad',['blind','snake','formula','football','motor','race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
@@ -60,7 +60,7 @@ function cards(list,recent=[]) {
   return `<div class="shelf">${list.map(id=>{
     const m=id==='duel'?{name:'Duelo en mesa',minutes:'1–3 min'}:MODES.find(x=>x.id===id)
     const name=names[id]||m.name
-    const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':id==='pool'?'1–2':m.soloOnly?'1':id==='galeria'?'2–30':id==='impostor'?'3–30':'1–30'
+    const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':['pool','snake'].includes(id)?'1–2':m.soloOnly?'1':id==='galeria'?'2–30':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
         <span class="cover"><img src="${coverPath(id)}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">LOCAL</span>':id==='duel-online'?'<span class="duel-tag">ONLINE</span>':''}</span>

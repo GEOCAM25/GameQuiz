@@ -112,30 +112,38 @@ export function grandPrixScene(canvas,track){
    }
    const cars=g.rivals.map(r=>({...r,dist:mod(r.d-g.d,track.length)})).filter(r=>r.dist<176&&r.dist>1)
    function strip(a,b,x1,x2,color,h=0){
-     poly(color,a.x+x1*a.k,a.y-a.k*h,b.x+x1*b.k,b.y-b.k*h,b.x+x2*b.k,b.y-b.k*h+.7,a.x+x2*a.k,a.y-a.k*h+.7)
+     const left=a.x+x1*a.k,right=a.x+x2*a.k,nearLeft=b.x+x1*b.k,nearRight=b.x+x2*b.k
+     if(Math.max(left,right,nearLeft,nearRight)<0||Math.min(left,right,nearLeft,nearRight)>W)return
+     const y=a.y-a.k*h,near=b.y-b.k*h+1
+     poly(color,left,y,nearLeft,near,nearRight,near,right,y)
    }
    const first=Math.floor(g.d)
    const slices=[]
    for(let i=1;i<180;i++){
      const p=track.at(first+i),q=project(p)
      if(i>6&&(q.depth<1||p.dx*dx+p.dz*dz<.12))break
+     // Preserve the exact positions of cars and landmarks. On the horizon
+     // several metres of road project to a single pixel.
+     const m=mod(first+i,track.length)
+     if(i>30&&i%2&&m>2&&m%11&&m<track.length-1&&!cars.some(r=>Math.floor(g.d+r.dist)===first+i))continue
+     q.meter=m;q.offset=i
      slices.push(q)
    }
    for(let i=slices.length-1;i>=1;i--){
-     const b=slices[i-1],a=slices[i],meter=mod(first+i,track.length),stripe=meter%8<4
+     const b=slices[i-1],a=slices[i],meter=a.meter,stripe=meter%8<4
      if(i>2&&a.y< H)strip(a,b,-55,55,meter%16<8?track.turf[0]:track.turf[1])
      strip(a,b,-7.9,7.9,'#acb0b2')
      strip(a,b,-6.45,6.45,meter%16<8?'#424656':'#454955')
-     if(guide&&meter%6<3){const limit=track.at(first+i).brake;const tone=g.v>limit+5?'#ff526b':g.v>limit-5?'#fbcf59':'#65f5b1';strip(a,b,-.35,.35,tone)}
+     if(guide&&meter%6<3){const limit=track.at(meter).brake;const tone=g.v>limit+5?'#ff526b':g.v>limit-5?'#fbcf59':'#65f5b1';strip(a,b,-.35,.35,tone)}
      for(const s of [-1,1]){
        strip(a,b,s*5.85,s*6.04,'#fcfff4')
        strip(a,b,s*6.04,s*7.03,stripe?'#ff3945':'#fff7df')
-       if(meter%14<5)strip(a,b,s*4.66,s*4.79,'#e4e7e9')
-       if(meter%11<9)strip(a,b,s*1.2,s*1.42,'#25263844')
+       if(a.offset<60&&meter%14<5)strip(a,b,s*4.66,s*4.79,'#e4e7e9')
+       if(a.offset<60&&meter%11<9)strip(a,b,s*1.2,s*1.42,'#25263844')
        const ax=a.x+s*9*a.k,bx=b.x+s*9*b.k
        poly(meter%24<12?'#154383':'#159eaa',ax,a.y,bx,b.y,bx,b.y-b.k*1.15,ax,a.y-a.k*1.15)
        strip(a,b,s*9,s*9.25,'#f5faf5',1.16)
-       if(meter%11===0)scenery(ax+s*2*a.k,a.y,a.k,Math.floor(meter/11)+(s===1?3:0),s)
+       if(meter%11===0&&ax>-W&&ax<2*W)scenery(ax+s*2*a.k,a.y,a.k,Math.floor(meter/11)+(s===1?3:0),s)
      }
      if(meter<2)for(let k=-6;k<6;k++)strip(a,b,k,k+1,(k+meter)%2?'white':'#11152a')
      if(meter===0||meter===track.length-1){
@@ -145,7 +153,7 @@ export function grandPrixScene(canvas,track){
        rect('#fe4659',a.x-a.k*8,a.y-a.k*7.3,a.k*16,a.k*.18)
        c.fillStyle='white';c.font='900 '+Math.max(1,a.k*1.13)+'px sans-serif';c.textAlign='center';c.fillText('G A M E Q U I Z',a.x,a.y-a.k*5.95)
      }
-     for(const rival of cars)if(Math.floor(g.d+rival.dist)===first+i){
+     for(const rival of cars)if(Math.floor(g.d+rival.dist)===first+a.offset){
        const p=project(track.sample(g.d+rival.dist),rival.x)
        if(p.depth>1)car(p.x,p.y,p.k*2.25,rival.id)
      }
