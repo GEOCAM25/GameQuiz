@@ -1,12 +1,14 @@
 import { MODES } from './catalog.mjs'
 import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
-import {progressStatsHTML} from './progress.mjs'
+import {progressStatsHTML,readProgress} from './progress.mjs'
 
 const order = ['football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
+  online:['En línea',order.filter(id=>!['duel','cruci'].includes(id))],
+  sports:['Deportes',['football','motor','race','golf','bowling','pool']],
   party:['Para la fiesta',['football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
   mind:['Ingenio',['ludo','trivia','cruci','numbers','words','balance','sequence']],
   quick:['Agilidad',['football','motor','race','memory','reaction','stroop']],
@@ -22,6 +24,36 @@ export function favorite(id) {
   return on
 }
 
+export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id)+'.webp'
+const aliases={football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
+const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function title(id){return names[id]||(id==='duel'?'Duelo en mesa':MODES.find(m=>m.id===id).name)}
+export function filteredGames(filter,term=''){
+  const words=normalize(term).split(/\s+/)
+  const ids=filter==='fav'?favorites():filters[filter][1]
+  return ids.filter(id=>{
+    const text=normalize(title(id)+' '+(aliases[id]||''))
+    return words.every(word=>text.includes(word))
+  })
+}
+export function bindSearch(root,filter,initial=''){
+  const input=root.querySelector('#find-game')
+  const reset=root.querySelector('#clear-search')
+  input.value=initial
+  const refresh=()=>{
+    const matches=filteredGames(filter,input.value)
+    const active=!!input.value.trim()
+    root.querySelectorAll('.tile').forEach(tile=>{tile.hidden=!matches.includes(tile.querySelector('[data-game]').dataset.game)})
+    reset.hidden=!input.value
+    root.querySelector('#game-count').textContent=matches.length+(matches.length===1?' juego':' juegos')
+    root.querySelector('#no-games').hidden=!!matches.length||!active||!root.querySelector('.tile')
+    root.querySelector('.classic-strip').hidden=active||filter!=='all'
+  }
+  input.oninput=refresh
+  reset.onclick=()=>{input.value='';refresh();input.focus()}
+  refresh()
+}
+
 function cards(list) {
   const liked=favorites()
   if(!list.length)return `<div class="panel empty-state"><h2>Aún no tienes favoritos</h2><p>Toca el corazón en cualquier juego para guardarlo aquí.</p><button class="btn btn-primary" data-filter="all">Explorar todos</button></div>`
@@ -31,7 +63,7 @@ function cards(list) {
     const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':id==='pool'?'1–2':id==='cruci'?'1':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
-        <span class="cover"><img src="arcade/media/${id==='duel-online'?'duel':id==='football'?'football':id}.${id==='football'?'svg':'webp'}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${['football','motor','ludo','duel-online','pool','bowling'].includes(id)?'<span class="duel-tag">NUEVO</span>':''}</span>
+        <span class="cover"><img src="${coverPath(id)}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">LOCAL</span>':id==='duel-online'?'<span class="duel-tag">ONLINE</span>':''}</span>
         <span class="tile-info">
           <strong>${name}</strong>
           <span class="tile-meta">${icon('users')} ${players} <i></i> ${icon('clock')} ${m.minutes}</span>
@@ -43,13 +75,27 @@ function cards(list) {
     </article>`
   }).join('')}</div>`
 }
+export function recentGames(rows){
+  const games=new Set()
+  for(const row of rows){
+    if(!row.cup&&order.includes(row.mode))games.add(row.mode)
+    if(games.size===4)break
+  }
+  return [...games]
+}
 export function homeHTML(all,filter) {
   if(all) return `<div class="welcome-row"><h1>Todos los juegos</h1><button class="chip" data-action="surprise">⚄ Al azar</button></div>
+  <div class="catalog-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input id="find-game" type="search" placeholder="Buscar un juego" aria-label="Buscar un juego" autocomplete="off">
+    <button id="clear-search" aria-label="Borrar búsqueda" hidden>×</button><small id="game-count" role="status"></small>
+  </div>
   <div class="tabs filters">${Object.entries(filters).map(([id,[label]])=>`<button class="chip ${filter===id?'active':''}" data-filter="${id}" aria-pressed="${filter===id}">${id==='fav'?icon('heart'):''}${label}</button>`).join('')}</div>
-    ${cards(filter==='fav'?favorites():filters[filter][1])}${classic()}`
+    <div class="panel empty-state" id="no-games" hidden><h2>Sin coincidencias</h2><p>Prueba con otro nombre o cambia el filtro.</p><button class="btn btn-primary" data-filter="all" data-reset="true">Ver todos los juegos</button></div>
+    ${cards(filteredGames(filter))}${classic()}`
   const record=storage.get('gq-cup',null)
   const today=record?.day===cupDay()?record:null
-  const top=favorites()
+  const top=favorites(),recent=recentGames(readProgress())
   return `<section class="cup-hero">
     <div class="twinkles" aria-hidden="true">${[1,2,3,4,5].map(()=>'<i></i>').join('')}</div>
     <div class="cup-copy">
@@ -64,8 +110,8 @@ export function homeHTML(all,filter) {
   </section>
   <div class="shelf-title"><h2>${icon('chart')} Tu progreso</h2><button data-nav="progress">Ver detalle ${icon('arrow')}</button></div>
   ${progressStatsHTML(undefined,true)}
-  <div class="shelf-title"><h2>${icon('gamepad')} Juegos destacados</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
-  ${cards(order.slice(0,4))}
+  <div class="shelf-title"><h2>${icon('gamepad')} ${recent.length?'Volver a jugar':'Juegos destacados'}</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
+  ${cards(recent.length?recent:order.slice(0,4))}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
   ${cards(['football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}

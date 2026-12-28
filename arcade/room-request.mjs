@@ -17,11 +17,11 @@ export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeo
   try{
    response=await fetcher(roomEndpoint(path,location),{credentials:'omit',redirect:'error',method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined,signal:controller.signal,cache:'no-store'});
   }catch(e){
-   throw new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'No pudimos conectar con la sala. Revisa tu conexión e inténtalo de nuevo.');
+   throw Object.assign(new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'No pudimos conectar con la sala. Revisa tu conexión e inténtalo de nuevo.'),{transport:true});
   }
   let result;
   try{result=await response.json();}catch{
-   throw Object.assign(new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'El servidor no respondió correctamente. Vuelve a intentarlo.'),{status:response.status});
+   throw Object.assign(new Error(controller.signal.aborted?'La conexión demoró demasiado. Vuelve a intentarlo.':'El servidor no respondió correctamente. Vuelve a intentarlo.'),{status:response.status,transport:true});
   }
   if(!response.ok)throw Object.assign(new Error(result?.error||'No se pudo completar la acción.'),{status:response.status,code:result?.code,data:result});
   if(!result||typeof result!=='object')throw new Error('El servidor no respondió correctamente. Vuelve a intentarlo.');
