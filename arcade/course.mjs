@@ -296,6 +296,7 @@ export function course(canvas,level,players,me){
    return {...a,shade};
  }
  const actors=new Map(players.map(p=>[p.id,robot(p,p.id===me)]))
+ let raised=false,lift=0
  function draw(run,others,reduce,starting=false,spectator=false){
    for(const move of anim)move(run.f)
    for(const [id,a] of actors){
@@ -314,10 +315,11 @@ export function course(canvas,level,players,me){
      a.shade.visible=p.y>=0
      a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79);a.arms.forEach((arm,i)=>{arm.rotation.x=(i?-1:1)*swing*.56;arm.rotation.z=air*(i?1:-1)*1.06})
    }
+   lift=reduce?Number(raised):lift+(Number(raised)-lift)*.18
    const x=starting?0:run.x*.83
-   camera.position.set(x,starting?8.6:6.05+(reduce?0:Math.max(0,run.y*.26)),(starting?12:8.4)-run.z)
+   camera.position.set(x,starting?8.6:6.05+lift*3.8+(reduce?0:Math.max(0,run.y*.26)),(starting?12:8.4+lift*2.3)-run.z)
    camera.lookAt(x,.92,-run.z-(starting?3:6))
    w.draw()
  }
- return {draw,destroy(){avatarFactory.dispose();w.destroy()},webgl:w.webgl}
+ return {draw,setElevated(value){raised=value},destroy(){avatarFactory.dispose();w.destroy()},webgl:w.webgl}
 }

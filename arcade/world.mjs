@@ -33,9 +33,18 @@ export function stage(canvas,sky,ortho=false){
  }
  const box=(...args)=>shape('box',...args),orb=(...args)=>shape('orb',...args),disc=(...args)=>shape('disc',...args)
  const batches=[]
+ // The 2D fallback reuses projection and lighting storage across meshes.
+ const scratch=software?{
+   model:new T.Matrix4(),view:new T.Matrix4(),normal:new T.Matrix3(),
+   point:new T.Vector3(),axis:new T.Vector3(),eye:new T.Vector3(),sun:new T.Vector3(-.5,.86,.32).normalize(),
+   bounds:new T.Frustum(),vertices:[],colors:new WeakMap()
+ }:null
  function batch(){
-   if(!gl)return
    fixed.updateMatrixWorld(true)
+   if(!gl){
+     fixed.traverse(mesh=>{mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false})
+     return
+   }
    const sets=new Map()
    fixed.traverse(m=>{
      if(!m.isMesh)return
@@ -50,20 +59,28 @@ export function stage(canvas,sky,ortho=false){
    }
    fixed.clear()
  }
- let width,height
+ let width,height,quality=1,slow=0,fast=0,lastCost=0
+ function adapt(cost){
+   lastCost=lastCost ? .86*lastCost+.14*cost : cost
+   slow=lastCost>31?slow+1:0
+   fast=lastCost<14?fast+1:0
+   const next=slow>=12?Math.max(.65,quality-.15):fast>=70?Math.min(1,quality+.10):quality
+   if(next!==quality){width=undefined;quality=next;slow=fast=0}
+ }
  function draw(resize,active=camera){
    if(canvas.clientWidth!==width||canvas.clientHeight!==height){
      width=canvas.clientWidth;height=canvas.clientHeight
      if(!width||!height)return
-     const ratio=Math.min(devicePixelRatio||1,gl?1.8:Math.min(1.4,940/Math.max(width,height)))
+     const maxPixels=ortho?1320000:790000
+     const ratio=gl?Math.min(devicePixelRatio||1,1.9):Math.min(devicePixelRatio||1,2,Math.sqrt(maxPixels/(width*height)))*quality
      if(gl){gl.setPixelRatio(ratio);gl.setSize(width,height,false)}
-     else{canvas.width=width*ratio;canvas.height=height*ratio}
+     else{canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio))}
      camera.aspect=width/height
      if(!ortho)camera.fov=Math.max(52,Math.min(74,48/camera.aspect))
      resize?.(camera.aspect);camera.updateProjectionMatrix()
    }
    if(gl)gl.render(scene,active)
-   else paint(software,scene,active,T,active.isOrthographicCamera)
+   else{const start=performance.now();paint(software,scene,active,scratch);adapt(performance.now()-start)}
  }
  function destroy(){
    for(const g of Object.values(forms))g.dispose()
@@ -73,66 +90,87 @@ export function stage(canvas,sky,ortho=false){
  return {scene,T,camera,group,box,disc,shape,orb,fixed,draw,batch,destroy,webgl:!!gl}
 }
 
-// Project the same 3D vertices and depth-sort triangles on devices without WebGL.
-function paint(ctx,scene,camera,T,ortho){
- const w=ctx.canvas.width/2,h=ctx.canvas.height/2
- if(!ctx.frame||ctx.frame.width!==w*2||ctx.frame.height!==h*2){
-   ctx.frame=ctx.createImageData(w*2,h*2)
+// Draw the same geometry with interpolated vertex lighting and a depth buffer
+// when the browser does not expose WebGL.
+function paint(ctx,scene,camera,scratch){
+ const W=ctx.canvas.width,H=ctx.canvas.height,w=W/2,h=H/2
+ if(!ctx.frame||ctx.frame.width!==W||ctx.frame.height!==H){
+   ctx.frame=ctx.createImageData(W,H)
    ctx.pixels=new Uint32Array(ctx.frame.data.buffer)
-   ctx.depth=new Float32Array(w*h*4)
+   ctx.depth=new Float32Array(W*H)
  }
  const {pixels,depth}=ctx
  pixels.fill(0);depth.fill(Infinity)
  camera.updateMatrixWorld();scene.updateMatrixWorld()
- const M=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
- const v=new T.Vector3(),normal=new T.Vector3(),eye=camera.getWorldDirection(new T.Vector3()).negate(),L=new T.Vector3(-.5,.86,.32).normalize()
- const keyEye=L.dot(eye)
- scene.traverseVisible(m=>{
-   if(!m.isMesh)return
-   const mat=new T.Matrix4().multiplyMatrices(M,m.matrixWorld),G=m.geometry
-   const pts=[],pos=G.attributes.position,idx=G.index?.array
-   const center=v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
-   if(camera.far<200&&!ortho&&(center.z>10||center.z< -camera.far*.7))return
+ const {view,model,normal,point,axis,eye,sun,bounds,vertices,colors}=scratch
+ view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+ bounds.setFromProjectionMatrix(view)
+ camera.getWorldDirection(eye).negate()
+ const keyEye=sun.dot(eye)
+ scene.traverseVisible(mesh=>{
+   if(!mesh.isMesh||!bounds.intersectsObject(mesh))return
+   const geometry=mesh.geometry,pos=geometry.attributes.position,norm=geometry.attributes.normal,idx=geometry.index?.array
+   const mat=mesh.material
+   let color=colors.get(mat)
+   if(!color){color=mat.color.clone().convertLinearToSRGB();colors.set(mat,color)}
+   const gloss=1-(mat.roughness??.75)
+   normal.getNormalMatrix(mesh.matrixWorld)
+   model.multiplyMatrices(view,mesh.matrixWorld)
    for(let i=0;i<pos.count;i++){
-     v.fromBufferAttribute(pos,i).applyMatrix4(mat)
-     pts.push([(1+v.x)*w,(1-v.y)*h,v.z])
+     const v=vertices[i]??(vertices[i]=[0,0,0,0,0,0])
+     point.fromBufferAttribute(pos,i).applyMatrix4(model)
+     v[0]=(1+point.x)*w;v[1]=(1-point.y)*h;v[2]=point.z
+     axis.fromBufferAttribute(norm,i).applyNormalMatrix(normal)
+     const ndl=axis.dot(sun),face=Math.max(0,axis.dot(eye))
+     const light=183+62*Math.max(0,ndl)+27*axis.y
+     const edge=1-face
+     let shine=Math.min(1,Math.max(0,2*ndl*face-keyEye))
+     shine*=shine;shine*=shine;shine*=shine;shine*=shine
+     const spec=gloss*(58*edge*edge*edge+122*shine)
+     v[3]=Math.min(255,color.r*light+spec)
+     v[4]=Math.min(255,color.g*light+spec)
+     v[5]=Math.min(255,color.b*light+spec+10)
    }
-   const color=m.material.color.clone().convertLinearToSRGB()
-   const normalMatrix=new T.Matrix3().getNormalMatrix(m.matrixWorld)
-   const gloss=1-(m.material.roughness??.75)
-   for(let i=0;i<(idx?.length||pts.length);i+=3){
-     const j=idx?idx[i]:i,a=pts[j],b=pts[idx?idx[i+1]:i+1],c=pts[idx?idx[i+2]:i+2]
-     if(Math.max(a[2],b[2],c[2])>1||Math.max(a[1],b[1],c[1])<0||Math.min(a[1],b[1],c[1])>2*h||Math.max(a[0],b[0],c[0])<0||Math.min(a[0],b[0],c[0])>2*w)continue
+   for(let i=0;i<(idx?.length??pos.count);i+=3){
+     const a=vertices[idx?idx[i]:i],b=vertices[idx?idx[i+1]:i+1],c=vertices[idx?idx[i+2]:i+2]
+     if(Math.max(a[2],b[2],c[2])>1||Math.max(a[1],b[1],c[1])<0||Math.min(a[1],b[1],c[1])>H||Math.max(a[0],b[0],c[0])<0||Math.min(a[0],b[0],c[0])>W)continue
      if((b[0]-a[0])*(c[1]-a[1])>=(c[0]-a[0])*(b[1]-a[1]))continue
-     normal.fromBufferAttribute(G.attributes.normal,j).applyNormalMatrix(normalMatrix)
-     const ndl=normal.dot(L),face=Math.max(0,normal.dot(eye))
-     const s=198+58*Math.max(0,ndl)+26*normal.y
-     const shine=gloss*(44*(1-face)**3+90*Math.max(0,2*ndl*face-keyEye)**14)
-     const rgb=0xff000000|(Math.min(255,color.b*s+shine+8)<<16)|(Math.min(255,color.g*s+shine)<<8)|Math.min(255,color.r*s+shine)
-     triangle(a,b,c,rgb,pixels,depth,2*w,2*h)
+     triangle(a,b,c,pixels,depth,W,H)
    }
  })
  ctx.putImageData(ctx.frame,0,0)
 }
 
-// Scanline depth buffer. Interpolate NDC depth in screen space. Large surfaces
-// must not obscure the player or the obstacles even on CPU-only browsers.
-function triangle(a,b,c,col,out,depth,W,H){
- const dx1=b[0]-a[0],dx2=c[0]-a[0],dy1=b[1]-a[1],dy2=c[1]-a[1]
- const det=dx1*dy2-dx2*dy1
- if(det>=-1e-7)return
- const dzdx=((b[2]-a[2])*dy2-(c[2]-a[2])*dy1)/det
- const dzdy=(dx1*(c[2]-a[2])-dx2*(b[2]-a[2]))/det
+function triangle(a,b,c,out,depth,W,H){
  if(a[1]>b[1]){const t=a;a=b;b=t}
  if(b[1]>c[1]){const t=b;b=c;c=t}
  if(a[1]>b[1]){const t=a;a=b;b=t}
  const top=Math.max(0,Math.ceil(a[1])),bottom=Math.min(H,Math.ceil(c[1]))
+ if(bottom<=top)return
+ const dx1=b[0]-a[0],dx2=c[0]-a[0],dy1=b[1]-a[1],dy2=c[1]-a[1]
+ const det=dx1*dy2-dx2*dy1
+ if(Math.abs(det)<1e-7)return
+ const dzdx=((b[2]-a[2])*dy2-(c[2]-a[2])*dy1)/det
+ const dzdy=(dx1*(c[2]-a[2])-dx2*(b[2]-a[2]))/det
+ const flat=a[3]===b[3]&&b[3]===c[3]&&a[4]===b[4]&&b[4]===c[4]&&a[5]===b[5]&&b[5]===c[5]
+ const col=0xff000000|(a[5]<<16)|(a[4]<<8)|a[3]
+ const dr1=b[3]-a[3],dr2=c[3]-a[3],dg1=b[4]-a[4],dg2=c[4]-a[4],db1=b[5]-a[5],db2=c[5]-a[5]
+ const dr=(dr1*dy2-dr2*dy1)/det,dg=(dg1*dy2-dg2*dy1)/det,db=(db1*dy2-db2*dy1)/det
  for(let y=top;y<bottom;y++){
    const l=y<b[1]?a:b,r=y<b[1]?b:c
-   const x1=a[0]+(c[0]-a[0])*(y-a[1])/(c[1]-a[1])
+   const x1=a[0]+dx2*(y-a[1])/dy2
    const x2=l[0]+(r[0]-l[0])*(y-l[1])/(r[1]-l[1])
    const start=Math.max(0,Math.ceil(Math.min(x1,x2))),end=Math.min(W,Math.ceil(Math.max(x1,x2)))
    let z=a[2]+(y-a[1])*dzdy+(start-a[0])*dzdx
-   for(let i=y*W+start,last=y*W+end;i<last;i++,z+=dzdx)if(z<depth[i]){depth[i]=z;out[i]=col}
+   const last=y*W+end
+   if(flat){
+     for(let i=y*W+start;i<last;i++,z+=dzdx)if(z<depth[i]){depth[i]=z;out[i]=col}
+   }else{
+     const u=((start-a[0])*dy2-(y-a[1])*dx2)/det,v=(dx1*(y-a[1])-dy1*(start-a[0]))/det
+     let red=a[3]+u*dr1+v*dr2,green=a[4]+u*dg1+v*dg2,blue=a[5]+u*db1+v*db2
+     for(let i=y*W+start;i<last;i++,z+=dzdx,red+=dr,green+=dg,blue+=db){
+       if(z<depth[i]){depth[i]=z;out[i]=0xff000000|(blue<<16)|(green<<8)|red}
+     }
+   }
  }
 }

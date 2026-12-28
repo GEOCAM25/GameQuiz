@@ -402,7 +402,7 @@ export function coast(canvas,c,people,me){
    orb('#ff5426',side*.53,.5,2.83,.3,.28,1.26,vapor)
    orb('#ffdf39',side*.53,.5,3.57,.22,.21,.99,vapor)
  }
- let bank=0
+ let bank=0,raised=false,lift=0
  function draw(p,others,reduced){
    const t=reduced?0:p.f
    for(const actor of sceneryMotion){
@@ -460,9 +460,10 @@ export function coast(canvas,c,people,me){
        if(f.visible)f.scale.z=.58+.17*Math.cos(r.f)
      }
    }
-   const zoom=(p.boost||vapor.visible)&&!reduced ? .79 : 0,back=(canvas.clientWidth<canvas.clientHeight?8.95:9.45)+zoom
+   lift=reduced?Number(raised):lift+(Number(raised)-lift)*.18
+   const zoom=(p.boost||vapor.visible)&&!reduced ? .79 : 0,back=(canvas.clientWidth<canvas.clientHeight?8.95:9.45)+zoom+lift*2.25
    const from=pose(c,p.z-back,p.x*.76),aim=pose(c,p.z+11,p.x*.52)
-   camera.position.set(from.x,4.67+zoom+p.y*.47,from.z)
+   camera.position.set(from.x,4.67+zoom+p.y*.47+lift*3.35,from.z)
    camera.lookAt(aim.x,.87+p.y*.34,aim.z)
    // A gentle bank follows steering without changing the lane simulation.
    if(!reduced){
@@ -479,5 +480,5 @@ export function coast(canvas,c,people,me){
    }
    w.draw()
  }
- return {draw,webgl:w.webgl,destroy:w.destroy}
+ return {draw,setElevated(value){raised=value},webgl:w.webgl,destroy:w.destroy}
 }

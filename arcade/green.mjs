@@ -110,8 +110,13 @@ export function green(canvas,s){
    const me=p.id===s.me,g=group(),r=me?9:7
    disc('#26844f',1,1,3,r*1.1,1,r,g)
    const ball=orb(me?'white':p.look.color,0,r,0,r,r,r,g);ball.geometry=ballGeometry
-   if(me)orb('#edfaff',-3,15,3,3,2,3,g)
-   return {g,p,me}
+   const spin=group(0,r,0,g)
+   if(me){
+     // An inset alignment stripe makes rolling readable from either camera.
+     disc('#305dd7',0,0,0,r+.07,1.48,r+.07,spin)
+     orb('#e9f6ff',-2,6.5,4.5,1.65,1.1,1.55,spin)
+   }
+   return {g,p,me,spin}
  })
  const dots=Array.from({length:48},(_,i)=>orb(i%4===0?'#ffe338':'#fffefa',0,4,0,3.3,3.3,3.3,scene))
  const endpoint=disc('#ffda66',0,1,0,10,1,10,scene);endpoint.visible=false
@@ -121,11 +126,11 @@ export function green(canvas,s){
  disc('#ff564b',-30,52,0,3,19,3,putter).rotation.z=.36
  w.batch()
  const view=golfView(c)
- let last='',active=low,aspect=1
+ let last='',active=low,aspect=1,contact=null
  function aim(e,b){return pickGolfAngle(T,active,canvas.getBoundingClientRect(),e.clientX,e.clientY,b)}
  function draw(s,t,angle,power,ready,reduced){
    let bx=0,bz=0
-   for(const {p,g,me} of balls){
+   for(const {p,g,me,spin} of balls){
      const b=s.golf[p.id];if(!b){g.visible=false;continue}
      let {x,y}=b
      if(b.path.length&&t<b.readyAt){
@@ -134,6 +139,12 @@ export function green(canvas,s){
        x=A[0]+u*(B[0]-A[0]);y=A[1]+u*(B[1]-A[1])
      }
      g.visible=(!b.sunk||t<b.readyAt)&&(me||b.strokes>0)
+     if(!reduced&&me&&b.path.length&&g.userData.at===b.at){
+       const dx=X(y)-g.position.x,dz=Z(x)-g.position.z
+       const distance=Math.hypot(dx,dz)
+       if(distance>.00001)spin.rotateOnWorldAxis(new T.Vector3(dz/distance,0,-dx/distance),distance/9)
+     }
+     g.userData.at=b.at
      g.position.set(X(y),0,Z(x))
      if(me){bx=X(y);bz=Z(x)}
    }
@@ -151,8 +162,15 @@ export function green(canvas,s){
      last=key
    }
    guideLight(dots,t,3.3,reduced)
-   putter.visible=ready;putter.rotation.y=-angle
-   putter.position.set(bx-Math.sin(angle)*(20+21*power),0,bz+Math.cos(angle)*(20+21*power))
+   if(ready)contact={bx,bz,angle,power}
+   const finish=contact&&!ready&&!reduced&&b.strokes>0&&t>=b.at&&t-b.at<180
+   putter.visible=!!(ready||finish)
+   if(putter.visible){
+     const a=contact.angle,k=finish?(t-b.at)/180:0
+     const reach=finish?12-(18+22*contact.power)*k:20+21*contact.power
+     putter.rotation.y=-a
+     putter.position.set(contact.bx-Math.sin(a)*reach,k*k*12,contact.bz+Math.cos(a)*reach)
+   }
    if(!reduced){wind.rotation.z=t*.0007;flag.rotation.y=Math.sin(t*.003)*.42}
    // Update projection before render, including the first frame after orientation change.
    const setup=a=>{aspect=a;active=configureGolfCamera(T,view,low,camera,aspect,{x:bx,z:bz})}

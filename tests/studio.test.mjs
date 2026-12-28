@@ -36,7 +36,7 @@ test('sin WebGL se conserva el color y se distinguen caras con luz y sombra',()=
   w.orb('#eb3318',0,0,0,1.3,1.3,1.3)
   w.draw()
   const colors=new Set(context.pixels)
-  assert.ok(colors.size>12)
+  assert.ok(colors.size>140, `Solo se distinguieron ${colors.size} tonos`)
   assert.ok(context.pixels.some(c=>(c&255)>((c>>8)&255)))
   w.destroy()
  }finally{globalThis.window=original;globalThis.devicePixelRatio=ratio}

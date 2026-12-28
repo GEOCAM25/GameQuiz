@@ -13,7 +13,7 @@ import {practiceRoom,missed} from './practice.mjs';
 import {createDuel,duelProgress} from './duel.mjs';
 import {homeHTML,bindSearch,coverPath,favorite,cupStats} from './home.mjs';
 import {cupDay,cupSettings,finishCup,medal} from './cup.mjs';
-import {header,roundHTML} from './round.mjs';
+import {header,roundHTML,answerShortcut} from './round.mjs';
 import {AVATARS,MODES,CATEGORIES} from './catalog.mjs';
 import {createMatch,addPlayer,begin,nextRound,answer,tick,snapshot,validSettings,gameAction,triviaKey,mergeTriviaRecent} from './engine.mjs';
 import {$,esc,icon,icons,toast,modal,storage,download} from './ui.mjs';
@@ -462,7 +462,13 @@ $('#audio-button').onclick=()=>{modal('Tus efectos de sonido',`<p class="muted">
 function emoteButtons(){return [['dance','🕺 Bailar'],['wave','👋 Saludar'],['jump','✨ Saltar'],['spin','🌀 Girar']].map(([k,n])=>`<button class="chip" data-emote="${k}">${n}</button>`).join('');}
 
 window.addEventListener('online',()=>{cloud.sync();if(token)connectStream();else connection('');if(view==='progress')refreshRanking?.();});window.addEventListener('offline',()=>{if(!localRoom)connection('Sin conexión · sigue jugando en solitario; tus puntos se cargarán al volver la señal.');cloud.sync();if(view==='progress')refreshRanking?.();});
-document.addEventListener('keydown',e=>{if(e.repeat||room?.pause||$('#dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!room||room.phase!=='playing'||room.myAnswer)return;if(/^[1-4]$/.test(e.key)&&room.question.options&&!room.question.study){e.preventDefault();submit(+e.key-1);}if(e.code==='Space'&&room.question.kind==='reaction'){e.preventDefault();submit('go');}});
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.isContentEditable||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||room?.pause||$('#dialog').open||room?.phase!=='playing'||room.myAnswer)return;
+ const index=answerShortcut(e);
+ const choice=index>=0?$('.quiz.asking [data-answer="'+index+'"]:enabled'):null;
+ if(choice){e.preventDefault();choice.click();}
+ if(e.code==='Space'&&room.question?.kind==='reaction'){e.preventDefault();submit('go');}
+});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden){cloud.refresh();if(token&&polling)connectStream();}
  if(document.hidden&&localRoom&&!$('#dialog').open)pauseGame();
