@@ -178,7 +178,7 @@ export function table(canvas,layer,reduced){
    if(t-last<30){raf=requestAnimationFrame(draw);return}
    last=t
    let moving=false
-   if(!canvas.clientWidth||!canvas.clientHeight)return
+   if(!canvas.clientWidth||!canvas.clientHeight){raf=requestAnimationFrame(draw);return}
    if(angle!==toAngle){
      const u=reduced?1:Math.min(1,Math.max(0,(t-turnedAt)/420))
      angle=u===1?toAngle:fromAngle+(toAngle-fromAngle)*u*u*(3-2*u)
@@ -248,11 +248,18 @@ export function table(canvas,layer,reduced){
      p.scale=n>1?1.08/cols:d<0?1.38:1
      p.steps=[];p.wait=0;p.duration=1
      if(old&&old.d!==d){
-       p.steps.push(old.at)
+       const model=models.get(id);const partial=model?.g.visible?[model.g.position.x,model.g.position.y,model.g.position.z]:old.at;
+       const interrupted=Math.max(0,Math.min(1,(performance.now()-start-old.wait)/old.duration))<1;
+       p.steps.push(interrupted?partial:old.at);
+       if(interrupted&&Math.hypot(partial[0]-old.at[0],partial[2]-old.at[2])>.1)p.steps.push(old.at);
        p.long=d<0||old.d<0
        if(!p.long)for(let q=old.d+1;q<d;q++){const [u,v]=point(color,q,i);p.steps.push([u,.32,v])}
        p.wait=(rolled?235:0)+(d<0?200:0)
        p.duration=p.long?355:Math.max(200,p.steps.length*98)
+     }
+     if(old&&old.d===d&&performance.now()-start<old.wait+old.duration){
+       const model=models.get(id),partial=model?.g.visible?[model.g.position.x,model.g.position.y,model.g.position.z]:old.at;
+       if(Math.hypot(partial[0]-p.at[0],partial[2]-p.at[2])>.06){p.steps.push(partial);p.duration=Math.max(105,old.wait+old.duration-(performance.now()-start));}
      }
      p.steps.push(p.at)
      next.set(id,p)

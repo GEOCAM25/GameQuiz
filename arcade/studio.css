@@ -348,3 +348,46 @@ body.duel-open{background:linear-gradient(#0b0637aa,#26065c70),var(--arena) cent
  .bowl-sport #pin-map{width:61px;height:51px}
  .bowl-sport #pin-map i{width:7px;height:7px}
 }
+
+/* Precision sports: tactile controls and result notices, no change to physics. */
+.table-sport .precision-field{min-width:0;display:grid;gap:1px}
+.table-sport .precision-field label{font-size:13px;font-weight:900;display:block;line-height:1.15}
+.table-sport .precision-field output{float:right;font-variant-numeric:tabular-nums;font-weight:1000;color:var(--precision-accent,#1c7055)}
+.bowl-sport .precision-field{--precision-accent:#6745b2}
+.precision-range{display:flex;gap:5px;align-items:center;min-width:0}
+.precision-range button{width:34px;height:34px;flex:0 0 34px;padding:0;display:grid;place-items:center;background:#fff;border:1px solid #ceddcf;border-radius:10px;color:var(--precision-accent,#1c7055);font:900 22px/1 system-ui;box-shadow:0 2px 0 #b8ccc6;touch-action:none;user-select:none;-webkit-user-select:none}
+.precision-range button:active:not(:disabled){transform:translateY(2px);background:var(--precision-accent,#1c7055);color:#fff;box-shadow:none}
+.precision-range button:disabled{opacity:.38}
+.table-sport .precision-range input{min-width:0;flex:1;width:100%;height:35px;margin:0;accent-color:var(--precision-accent,#1c7055);touch-action:none}
+.bowl-sport .precision-range button{border-color:#daceef;box-shadow:0 2px #cdc2e3}
+.sports-shot-notice{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:4;pointer-events:none;white-space:nowrap;max-width:95%;padding:12px 18px;border-radius:18px;background:#123c2de8;color:#fff8cc;border:2px solid #ffdc72;font-size:clamp(17px,4vw,30px);font-weight:1000;box-shadow:0 7px 20px #0006;text-align:center;animation:shot-pop .28s cubic-bezier(.18,.68,.24,1.3) both}
+.sports-shot-notice[data-tone="bad"]{background:#5c2032ed;border-color:#f5ac9e;color:#fff3e6}
+.bowl-sport .sports-shot-notice{background:#381b74ed}
+.sports-shot-notice[hidden]{display:none!important}
+@keyframes shot-pop{0%{opacity:0;transform:translateX(-50%) scale(.75)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+body.reduced .sports-shot-notice{animation:none}
+#view8-turn{min-width:40px;font-size:24px;line-height:1;background:#f7edff;color:#483494;border-radius:12px}
+@media(max-width:365px){.precision-range{gap:3px}.precision-range button{width:29px;flex-basis:29px;height:30px}.table-sport .precision-field label{font-size:12px}}
+@media(max-height:535px) and (orientation:landscape){.precision-range button{width:29px;flex-basis:29px;height:28px}.table-sport .precision-range input{height:28px}.precision-range{gap:3px}.table-sport .precision-field label{font-size:11px}}
+.football-buttons #fb-shoot.has-ball,.football-buttons #fb-pass.has-ball{outline:2px solid #fbf7c4;outline-offset:2px;box-shadow:0 0 18px #fff6ac83,0 4px 0 #0c2040}
+
+/* The avatar dresser is a real miniature display, not a tiny lobby grid. */
+.avatar-showcase{position:relative;isolation:isolate;overflow:hidden;border-radius:23px;border:1px solid #d7caff;background:radial-gradient(ellipse at 50% 20%,#fff6cb,#d8c6ff 65%,#b9b1f4);box-shadow:0 5px 12px #392c751d}
+.cloud-profile-form .avatar-showcase .profile-stage{width:100%;height:clamp(205px,31dvh,310px);min-height:205px;max-height:none;border-radius:22px;background:radial-gradient(ellipse at 50% 25%,#fff5d989,#b899f322 63%,#392b8460)}
+.avatar-live-tag{position:absolute;z-index:2;top:10px;left:11px;border-radius:999px;background:#fffdf2e8;color:#634597;font-size:10px;font-weight:900;letter-spacing:.07em;padding:6px 10px;pointer-events:none;box-shadow:0 2px 5px #40387921}
+.cloud-profile-form .profile-stage .character-labels span{max-width:90%;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:14px;padding-inline:12px}
+.avatar-emotes{padding:8px 0 2px;min-width:0}
+.avatar-emote-title{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#33265f;margin:3px 0 7px}
+.avatar-emote-title b{font-size:14px}
+.avatar-emote-title span{font-size:12px;color:#7057bd;text-align:right}
+.avatar-emote-list{display:flex;gap:7px;overflow-x:auto;padding:3px 2px 7px;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.avatar-emote{flex:0 0 65px;min-height:56px;border:1px solid #ded5fb;border-radius:13px;padding:5px;background:#f4f0ff;color:#48368a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;scroll-snap-align:start;box-shadow:0 2px 0 #d9cef2;touch-action:manipulation}
+.avatar-emote span{font-size:24px;line-height:1}.avatar-emote small{font-size:11px;line-height:1.1;color:inherit;font-weight:800;white-space:nowrap}
+.avatar-emote[aria-pressed=true]{background:linear-gradient(#a28aff,#7956eb);color:white;border-color:#6247c7;box-shadow:0 3px #5136bd}
+.cloud-profile-form .profile-portraits{gap:8px;padding:7px 3px 12px}
+.cloud-profile-form .profile-portraits button{background:linear-gradient(#fff,#f0ebff);min-height:105px;box-shadow:0 2px 0 #e0d7f7;border:2px solid transparent}
+.cloud-profile-form .profile-portraits button .avatar-portrait{width:76px;height:76px;border-radius:15px;object-fit:cover;box-shadow:inset 0 0 0 1px #fff}
+.cloud-profile-form .profile-portraits button.selected{border-color:#7650ef;background:#f0eaff;box-shadow:0 3px #7354d7}
+.emote-bar{flex-wrap:wrap;gap:6px}
+.emote-bar .room-emote{font-size:13px;padding:6px 9px;min-height:40px;white-space:nowrap}
+@media(max-width:420px){.cloud-profile-form .profile-portraits button .avatar-portrait{width:68px;height:68px}.cloud-profile-form .profile-portraits button{min-height:94px}.avatar-emote{flex-basis:60px}.cloud-profile-form .avatar-showcase .profile-stage{height:clamp(195px,29dvh,255px);min-height:195px}}

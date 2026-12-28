@@ -1,6 +1,7 @@
 export const COLORS=['#72dbb5','#a69afa','#ffac82','#76c7f2','#f0cf62','#f594bc','#e0e6e8','#779bdf'];
 export const OUTFITS=['Sudadera','Explorador','Astronauta','Deportista','Gala','Impermeable'];
-export const EMOTES=['dance','wave','jump','spin'];
+export const EMOTE_CHOICES=[['dance','🕺','Baile'],['wave','👋','Saludo'],['jump','✨','Salto'],['spin','🌀','Giro'],['cheer','🎉','Celebrar'],['heart','💗','Corazón'],['salute','🫡','Firme'],['shrug','🤷','¿Qué?'],['shuffle','🎶','Shuffle'],['moonwalk','🌙','Moonwalk']];
+export const EMOTES=EMOTE_CHOICES.map(x=>x[0]);
 const names=['Zorro Cometa','Panda Pixel','Tigre Solar','Rana Menta','Koala Nube','León Groove','Pulpo Disco','Búho Lunar','Unicornio Nova','Robot Bit','Conejo Flash','Pingüino Polo','Tortuga Turbo','Mariposa Brisa','Delfín Neón','Dino Lima','Abeja Beat','Lobo Órbita','Gato Jazz','Oso Miel','Ajolote Coral','Capibara Mate','Quokka Chispa','Mapache Loop','Dragón Lila','Yeti Copito','Monstruo Kiwi','Fantasma Pop','Golem Cobre','Cactus Coco','Seta Momo','Alien Zeta','Nutria Río','Flamenco Rosa','Erizo Púas','Camaleón Prisma','Pudú Bosque','Huemul Sur','Cóndor Viento','Pingüino Humboldt'];
 const icons=['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🦎','🦫','🐹','🦝','🐲','⛄','👾','👻','🗿','🌵','🍄','👽','🦦','🦩','🦔','🦎','🦌','🦌','🦅','🐧'];
 // Species palettes are deliberately distinct. The user's selected colour belongs
@@ -101,5 +102,9 @@ export function avatarPortrait(look){
  return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
 
+// The selector and game badges use offline images rendered from the very
+// same 3D models. Accessories/outfit/color can be previewed live in the vestidor;
+// the compact badge focuses on species recognition.
+export function avatarThumbnail(look){return 'arcade/media/avatars/'+characterFor(sanitizeLook(look)).id+'.webp'}
 // Inline portrait is generated exclusively from the sanitized built-in avatar catalog.
-export function avatarBadge(look){return '<img class="game-avatar" src="'+avatarPortrait(look)+'" alt="" aria-hidden="true" width="30" height="30">'}
+export function avatarBadge(look){return '<img class="game-avatar" src="'+avatarThumbnail(look)+'" alt="" aria-hidden="true" width="30" height="30">'}

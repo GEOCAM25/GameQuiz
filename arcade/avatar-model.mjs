@@ -9,10 +9,11 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
  const geo=(name,detail)=>{
    const key=name+detail
    if(!forms.has(key)){
-     const hi=detail==='high',steps=hi?20:9
-     forms.set(key,name==='orb'?new T.SphereGeometry(1,steps,hi?11:5):
+     const hi=detail==='high',micro=detail==='micro',steps=hi?20:micro?12:9
+     forms.set(key,name==='orb'?new T.SphereGeometry(1,steps,hi?11:micro?7:5):
        name==='box'?new T.BoxGeometry(1,1,1):name==='cone'?new T.ConeGeometry(1,1,steps):
        name==='disc'?new T.CylinderGeometry(1,1,1,steps):name==='rock'?new T.DodecahedronGeometry(1,0):
+       name==='smile'?new T.TorusGeometry(1,.125,hi?6:4,hi?14:8,Math.PI*.75):
        new T.TorusGeometry(1,.2,hi?8:5,steps))
    }
    return forms.get(key)
@@ -50,12 +51,13 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
  function build(input,options={}){
    const look=sanitizeLook(input),c=characterFor(look),t=c.species
    const hi=(options.lod||lod)==='high',detail=hi?'high':'low'
-   const b=c.base,a=c.cream,m=c.mark,cloth=look.color,dark='#293149',white='#fffaf0',gold='#f8cc63'
+   const b=c.base,a=c.cream,m=c.mark,cloth=look.color,dark='#25283e',white='#fffaf5',gold='#f8cc63'
+   const iris=['#8a513b','#486e80','#bd7e37','#4f823b','#547fa2','#a87337','#9d527c','#8760b4'][Number(c.id.slice(1))%8]
    const root=new T.Group(),body=new T.Group(),arms=[],legs=[],extra=[]
    root.add(body)
    const group=(x,y,z,parent=body)=>{const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g}
    const mesh=(kind,color,x,y,z,sx,sy,sz,parent=body,rx=0,ry=0,rz=0)=>{
-     const o=new T.Mesh(geo(kind,detail),mat(color));o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);parent.add(o);return o
+     const o=new T.Mesh(geo(kind,hi&&kind==='orb'&&Math.max(sx,sy,sz)<.19?'micro':detail),mat(color));o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);parent.add(o);return o
    }
    const orb=(color,x,y,z,sx,sy,sz,parent=body,rx=0,ry=0,rz=0)=>mesh('orb',color,x,y,z,sx,sy,sz,parent,rx,ry,rz)
    const box=(color,x,y,z,sx,sy,sz,parent=body,rx=0,ry=0,rz=0)=>mesh('box',color,x,y,z,sx,sy,sz,parent,rx,ry,rz)
@@ -109,26 +111,37 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    }else{
      orb(colorCloth,0,bodyY,0,bodyW,t==='otter'?.53:t==='turtle'?.34:t==='bear'?.47:larger?.50:.45,t==='capybara'?.39:t==='turtle'?.38:.31)
      orb(a,0,.72,.27,bodyW*.61,.26,.08)
-     if(outfit==='Sudadera'||outfit==='Impermeable'){
+     // A shaped collar frames the head and garment instead of a bare cylinder.
+     if(hi)orb(colorCloth,0,1.03,.04,bodyW*.73,.13,.25)
+     if(outfit==='Sudadera'){
        orb(colorCloth,0,1.09,-.08,.33,.16,.3)
        if(hi){
          for(const side of [-1,1])link(white,[side*.065,1.04,.26],[side*.11,.82,.32],.014)
-         box(colorCloth,0,.51,.31,.34,.14,.06)
+         orb(colorCloth,0,.54,.30,.19,.11,.07)
+         for(const side of [-1,1])orb(white,side*.11,.81,.33,.021,.027,.022)
+         orb(colorCloth,0,.39,.10,bodyW*.83,.068,.245)
        }
+     }else if(outfit==='Impermeable'){
+       orb(colorCloth,0,1.04,-.055,.36,.22,.29)
+       // Waterproof shell has contrasting piping, a centre zipper and pockets.
+       orb(gold,0,1.075,.257,.24,.043,.07)
+       link(white,[0,1.04,.304],[0,.43,.309],.015)
+       if(hi){orb(gold,0,.88,.335,.021,.046,.019);for(const side of [-1,1]){orb(colorCloth,side*.15,.58,.31,.095,.075,.041);link(white,[side*.1,.625,.344],[side*.20,.625,.344],.012)}}
      }else if(outfit==='Explorador'){
        box('#81614e',0,.62,.29,bodyW*1.6,.085,.09)
        box(gold,0,.62,.35,.105,.105,.025)
-       if(hi){box(colorCloth,-.16,.84,.30,.19,.19,.05);box(colorCloth,.16,.84,.30,.19,.19,.05)}
+       if(hi){for(const side of [-1,1]){orb('#c7aa75',side*.16,.84,.30,.105,.10,.048);orb(gold,side*.16,.87,.349,.024,.021,.012)}}
      }else if(outfit==='Deportista'){
        for(const side of [-1,1])box(white,side*.19,.88,.26,.07,.29,.037,body,0,0,side*.5)
-       if(hi)box(gold,0,.60,.345,.11,.08,.025)
+       if(hi){orb(gold,0,.79,.34,.075,.083,.021);orb(white,0,.79,.359,.033,.044,.01)}
      }else if(outfit==='Astronauta'){
        box('#6d839f',0,.83,-.33,.42,.54,.18)
        box(dark,0,.85,.33,.27,.22,.06)
        box(cloth,0,.85,.375,.14,.07,.014)
      }else if(outfit==='Gala'){
        box(white,0,.86,.31,.23,.32,.05)
-       for(const side of [-1,1])box(cloth,side*.075,.93,.36,.14,.07,.045,body,0,0,side*.3)
+       for(const side of [-1,1])orb(cloth,side*.075,.93,.36,.09,.047,.031,body,0,0,side*.3)
+       if(hi){orb(gold,0,.93,.39,.033,.036,.024);orb(gold,0,.76,.357,.018,.018,.012)}
      }
    }
    // Poseable limbs. Species-specific flippers and tentacles retain different
@@ -157,7 +170,10 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
        }else{
          orb(['penguin','humboldt'].includes(t)?'#f8ad4b':b,0,-.11,0,.115,.19,.125,leg)
          orb(['penguin','humboldt'].includes(t)?'#f8ad4b':m,0,-.33,.08,larger?.2:.16,.12,.24,leg)
-         if(hi&&!['penguin','humboldt','turtle','dino','dragon'].includes(t))orb(white,0,-.38,.1,.16,.047,.20,leg)
+         if(!['penguin','humboldt','turtle','dino','dragon'].includes(t)){
+           orb(white,0,-.377,.10,larger?.19:.156,.045,.215,leg)
+           if(hi){orb(colorCloth,0,-.32,.18,.126,.065,.139,leg);for(const z of [.15,.205])orb(white,0,-.266,z,.075,.012,.022,leg)}
+         }
        }
        legs.push(leg)
        if(t==='cactus')continue
@@ -170,7 +186,8 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
          box(t==='robot'?cloth:b,side*.16,-.33,.01,.25,.19,.27,arm)
        }else{
          orb(special?b:colorCloth,side*.09,-.13,0,.13,.25,.14,arm,0,0,side*.32)
-         orb(b,side*.15,-.31,.015,.13,.14,.13,arm)
+         orb(b,side*.15,-.31,.015,.125,.135,.13,arm)
+         if(hi&&!special){orb(colorCloth,side*.135,-.235,.012,.136,.057,.132,arm);orb(b,side*.09,-.30,.088,.058,.073,.065,arm)}
        }
        arms.push(arm)
      }
@@ -187,6 +204,8 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    if(t==='cactus'){hx=.35;hy=1.42;hh=.40}
    if(t==='mushroom'){hx=.29;hy=1.22;hh=.37}
    const head=group(0,t==='turtle'?1.25:t==='otter'?1.51:t==='quokka'?1.33:hy,t==='flamingo'?.22:0)
+   // Softer chibi proportions without scaling limbs or altering animation pivots.
+   if(!['flamingo','rabbit','huemul','unicorn','butterfly','mushroom','monster','robot'].includes(t))head.scale.set(1.055,1.035,1.045)
    const e=(color,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>orb(color,x,y,z,w,h,d,head,rx,ry,rz)
    const cp=(color,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>cone(color,x,y,z,w,h,d,head,rx,ry,rz)
    const bx=(color,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>box(color,x,y,z,w,h,d,head,rx,ry,rz)
@@ -207,9 +226,22 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
        if(hi)cp(a,side*hx*.73,hh*.73+height*.17,.075,.085,height*.57,.038,0,0,-side*.23)
      }
    }
+   const smile=(x=0,y=-.16,z=.365,w=.105,h=.045,colour=m)=>{
+     mesh('smile',colour,x,y,z,w,h,.048,head,0,0,Math.PI*1.125)
+   }
+   const eye=(x,y,z,w=.09,h=.111,rotation=0,colour=iris)=>{
+     e(white,x,y,z,w,h,.046,0,0,rotation)
+     e(colour,x,y+.002,z+.036,w*.71,h*.73,.028,0,0,rotation)
+     e(dark,x+.002,y+.004,z+.057,w*.49,h*.55,.021,0,0,rotation)
+     e(white,x-w*.25,y+h*.31,z+.074,w*.24,h*.20,.009)
+     if(hi)e('#dce5ff',x+w*.23,y-h*.19,z+.074,w*.115,h*.12,.007)
+   }
    const muzzle=(w=.22,h=.12,dep=.12,sz=.29)=>{
      e(a,0,-.14,sz,w,h,dep)
-     e(m,0,-.08,sz+dep*.81,.055,.043,.033)
+     if(hi)for(const side of [-1,1])e(a,side*w*.45,-.13,sz+dep*.5,w*.58,h*.76,dep*.59)
+     e(m,0,-.075,sz+dep*.91,.061,.046,.033)
+     if(hi)e('#fff7e9',-.018,-.063,sz+dep*.91+.028,.018,.009,.006)
+     smile(0,-.158,sz+dep*.97,w*.45,.038,m)
    }
    const blunt=(size=.22)=>{
      e(b,0,-.11,.31,size,.14,.18)
@@ -248,11 +280,10 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
     case 'frog':
      for(const side of [-1,1]){
        e(b,side*.25,.25,.02,.18,.19,.16)
-       e(a,side*.25,.27,.15,.09,.11,.065)
-       e(dark,side*.25,.28,.2,.041,.065,.025)
+       eye(side*.25,.27,.158,.106,.123,0,'#5e9b42')
      }
      e(a,0,-.18,.25,.28,.13,.135)
-     link(m,[-.15,-.11,.351],[.15,-.11,.351],.014,head)
+     smile(0,-.12,.382,.16,.064)
      normalEyes=false;break
     case 'koala':
      roundEars(b,.22)
@@ -280,7 +311,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      orb(m,.03,.52,-.52,.14,.15,.35,body,-.35);break
     case 'robot':
      bx(m,0,.025,.342,.66,.33,.045)
-     for(const side of [-1,1])bx('#fff3ae',side*.14,.025,.373,.11,.15,.023)
+     for(const side of [-1,1]){e('#fff5ad',side*.14,.025,.378,.072,.103,.019);if(hi)e(white,side*.14-.019,.062,.394,.020,.028,.008)}
      for(const side of [-1,1])e(a,side*.45,0,0,.115,.16,.13)
      link(m,[0,.32,0],[0,.52,0],.035,head);e(gold,0,.56,0,.075,.075,.075)
      bx(cloth,0,-.22,.346,.18,.06,.03)
@@ -391,9 +422,9 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      e(m,0,-.16,.34,.14,.083,.075);break
     case 'monster':
      for(const side of [-1,1])cp(m,side*.31,.39,-.07,.15,.44,.14,.22,0,-side*.4)
-     e(white,0,.01,.34,.19,.20,.075);e(dark,0,.01,.405,.083,.105,.032)
-     e(white,-.023,.07,.436,.027,.027,.01)
-     e(m,0,-.23,.29,.18,.07,.08)
+     eye(0,.02,.38,.178,.181,0,'#83a34e')
+     e(m,0,-.23,.35,.18,.07,.065)
+     if(hi)orb('#ef9abd',0,-.25,.408,.08,.035,.012,head)
      if(hi)for(const side of [-1,1])cp(white,side*.085,-.22,.36,.035,.095,.035,Math.PI)
      normalEyes=false;break
     case 'ghost':
@@ -421,8 +452,8 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      if(hi)e(a,0,.49,0,.11,.035,.10)
      break
     case 'alien':
-     for(const side of [-1,1]){e(m,side*.18,.01,.30,.145,.105,.072,0,0,-side*.36);if(hi)e(a,side*.16,.05,.36,.035,.025,.014)}
-     e(m,0,-.24,.27,.065,.025,.025);normalEyes=false;break
+     for(const side of [-1,1])eye(side*.19,.027,.325,.12,.105,-side*.25,'#6464b0')
+     smile(0,-.21,.315,.088,.035);normalEyes=false;break
     case 'otter':
      roundEars(b,.11)
      e(a,0,-.13,.30,.25,.13,.12);e(m,0,-.077,.40,.065,.04,.032);whiskers()
@@ -443,10 +474,10 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      }
      e(a,0,-.10,.27,.31,.20,.15);muzzle(.145,.105,.105,.34);break
     case 'chameleon':
-     for(const side of [-1,1]){e(m,side*.26,.03,.24,.17,.16,.13);e(a,side*.28,.045,.30,.12,.115,.09);e(dark,side*.28,.045,.38,.054,.052,.023)}
+     for(const side of [-1,1]){e(m,side*.26,.03,.24,.17,.16,.13);eye(side*.28,.045,.34,.105,.11,0,'#83a743')}
      for(let i=0;i<3;i++)cp(m,0,.31+i*.045,-.08-i*.09,.10,.17,.09)
      for(let j=0;j<6;j++){const rad=j*.8;orb(j%2?m:b,.22+Math.cos(rad)*.23,.55+Math.sin(rad)*.22,-.37-j*.022,.10-j*.007,.1-j*.008,.092)}
-     normalEyes=false;break
+     smile(0,-.145,.35,.11,.04);normalEyes=false;break
     case 'pudu':case 'huemul':
      for(const side of [-1,1]){
        e(b,side*.35,.25,-.04,.18,.09,.105,0,0,side*.45)
@@ -468,13 +499,17 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      break
    }
    if(normalEyes){
-     const ey=t==='flamingo'?.07:t==='panda'? .015: .035,ex=t==='flamingo'?.10:t==='owl'?.18:t==='ghost'?.13:.16
-     const z=t==='yeti'?.375:t==='condor'?.37:t==='hedgehog'?.37:t==='mushroom'?.28:t==='cactus'?.30:t==='flamingo'?.23:.333
+     const ey=t==='flamingo'?.07:t==='panda'? .045: .07,ex=t==='flamingo'?.10:t==='owl'?.18:t==='ghost'?.13:.175
+     const z=t==='yeti'?.385:t==='condor'?.39:t==='hedgehog'?.39:t==='mushroom'?.265:t==='cactus'?.35:t==='flamingo'?.235:
+       ['panda','owl','raccoon','penguin','humboldt'].includes(t)?.383:.349
      for(const side of [-1,1]){
-       e(t==='panda'?'#fff3df':white,side*ex,ey,z,.067,.086,.040)
-       e(dark,side*ex,ey+.003,z+.034,.032,.049,.022)
-       if(hi)e(white,side*ex-.013,ey+.025,z+.052,.014,.017,.010)
+       const small=t==='flamingo'||t==='mushroom'||t==='cactus'
+       eye(side*ex,ey,z,small?.072:.092,small?.089:.115,side*.045)
+       // The small warm cheeks read as vinyl blush rather than flat dots.
+       if(hi&&!['capybara','dino','dragon','dolphin','koala','flamingo','condor','golem','penguin','humboldt','owl','raccoon','panda','hedgehog','yeti','wolf','tiger','unicorn'].includes(t))
+         e('#edb0a1',side*(ex+.055),ey-.145,z-.029,.075,.038,.02,0,side*.16,0)
      }
+     if(['octopus','butterfly','bee','cactus','mushroom'].includes(t))smile(0,-.145,t==='mushroom'?.282:t==='cactus'?.38:.357,.097,.04)
    }
    if(look.accessory==='glasses'){
      for(const side of [-1,1])mesh('ring',dark,side*.16,.025,.42,.10,.115,.07,head)

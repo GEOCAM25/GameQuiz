@@ -39,6 +39,7 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
  view(storage.get('gq-ludo-overhead',false)===true)
  $('#spin-board').onclick=()=>stage.rotate()
  $('#view8-top').onclick=()=>view(true)
+ if($('#view8-turn'))$('#view8-turn').onclick=()=>{Audio.sfx('tap');stage.turn()}
  $('#view8-3d').onclick=()=>view(false)
  function feedback(event,s){
    if(!event||lastEvent!==null&&event.id<=lastEvent)return

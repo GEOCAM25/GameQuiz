@@ -1,5 +1,5 @@
 import {MODES} from './catalog.mjs';
-import {avatarPortrait,sanitizeLook} from './characters.mjs';
+import {avatarThumbnail,sanitizeLook} from './characters.mjs';
 import {esc,icon} from './ui.mjs';
 const modes=[...MODES,{id:'duel',name:'Duelo en mesa'}].sort((a,b)=>a.name.localeCompare(b.name,'es'));
 const format=n=>Math.max(0,Math.floor(Number(n)||0)).toLocaleString('es-CL');
@@ -12,7 +12,7 @@ export function rankingRowsHTML(data,ownName=''){
  if(!list.length)return '<div class="ranking-empty"><span aria-hidden="true">🏆</span><b>Aún no hay jugadores en este ranking</b><p>¡Juega, sincroniza tu progreso y sé de los primeros!</p></div>';
  return `<ol class="ranking-list" aria-label="Los 20 mejores jugadores">${list.map((p,i)=>{
   const self=String(p.name)===ownName,rank=i+1,medal=['🥇','🥈','🥉'][i];
-  return `<li class="ranking-row ${rank<=3?'ranking-podium':''} ${self?'ranking-self':''}"><span class="rank-no" aria-label="Puesto ${rank}">${medal||rank}</span><img src="${esc(avatarPortrait(sanitizeLook(p.look)))}" alt="" width="46" height="46" loading="lazy"><div class="ranking-player"><b>${esc(p.name)}${self?' <span class="rank-you">Tú</span>':''}</b><small>${format(p.wins)} victorias · ${format(p.completed)} partidas terminadas</small></div><div class="ranking-points"><b>${format(p.score)}</b><small>pts</small></div></li>`;
+  return `<li class="ranking-row ${rank<=3?'ranking-podium':''} ${self?'ranking-self':''}"><span class="rank-no" aria-label="Puesto ${rank}">${medal||rank}</span><img src="${esc(avatarThumbnail(sanitizeLook(p.look)))}" alt="" width="46" height="46" loading="lazy"><div class="ranking-player"><b>${esc(p.name)}${self?' <span class="rank-you">Tú</span>':''}</b><small>${format(p.wins)} victorias · ${format(p.completed)} partidas terminadas</small></div><div class="ranking-points"><b>${format(p.score)}</b><small>pts</small></div></li>`;
  }).join('')}</ol><p class="ranking-count">${list.length} de 20 puestos ocupados</p>`;
 }
 export function wireRanking({root,request,mode='trivia',ownName='',onMode=()=>{},online=()=>globalThis.navigator?.onLine!==false}){

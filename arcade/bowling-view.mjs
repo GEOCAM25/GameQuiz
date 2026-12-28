@@ -1,3 +1,4 @@
+import {precisionField,bindPrecision} from './precision.mjs'
 import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
@@ -161,14 +162,15 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
  <div class="table-status" id="bowl-status" role="status"></div>
  <div class="bowl-controls">
    <div class="table-cameras"><button data-bowl-view="lane" aria-pressed="true">Pista</button><button data-bowl-view="top" aria-pressed="false">Cenital</button><button data-bowl-view="pins" aria-pressed="false">Pinos</button></div>
-   <label>Posición <output id="pos-value">0</output><input type="range" id="bowl-pos" min="-42" max="42" value="0"></label>
-   <label>Dirección <output id="aim-value">0°</output><input type="range" id="bowl-aim" min="-8.5" max="8.5" step=".1" value="0"></label>
-   <label>Fuerza <output id="speed-value">68%</output><input type="range" id="bowl-power" min="20" max="100" value="68"></label>
-   <label>Efecto <output id="spin-value">0</output><input type="range" id="bowl-spin" min="-100" max="100" value="0"></label>
+   ${precisionField({name:"Posición",id:"bowl-pos",output:"pos-value",min:-42,max:42,step:1,value:0,text:"0"})}
+   ${precisionField({name:"Dirección",id:"bowl-aim",output:"aim-value",min:-8.5,max:8.5,step:0.1,value:0,text:"0°"})}
+   ${precisionField({name:"Fuerza",id:"bowl-power",output:"speed-value",min:20,max:100,step:1,value:68,text:"68%"})}
+   ${precisionField({name:"Efecto",id:"bowl-spin",output:"spin-value",min:-100,max:100,step:1,value:0,text:"0"})}
    <button id="bowl-roll" class="btn btn-primary">Lanzar bola</button>
  </div></section>`
  const $=q=>root.querySelector(q),cv=$('canvas');game=bowlScene(cv)
  const lane=()=>s.bowling.lane,ready=()=>s.phase==='bowling'&&!lane().shot&&!lane().done&&!busy&&replayAt===null;
+ const fine=bindPrecision(root,ready),keys=new AbortController();
  $('#bowl-exit').onclick=onExit;
  $('#bowl-pos').oninput=e=>{controls.x=+e.target.value;$('#pos-value').textContent=controls.x};
  function aim(a){controls.angle=a;const v=Math.round(a*180/Math.PI*10)/10;$('#bowl-aim').value=v;$('#aim-value').textContent=v+'°'}
@@ -214,7 +216,7 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
          lastShot=bowlingReplay(l);noticeUntil=0
        }else if(lastLaneSeq>=0&&lastShot&&!l.last.startsWith('Tiempo agotado')){
          const special=l.last.includes('STRIKE')||l.last.includes('SPARE')
-         if(special)Audio.sfx('hole')
+         const count=lastShot.lane.shot.knocked||0;Audio.sfx(special||count>=8?'hole':count?'correct':'wrong')
          call.textContent=l.last
          call.classList.toggle('special',special)
          noticeUntil=performance.now()+1450
@@ -253,12 +255,14 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
    review.hidden=!reviewing&&(!lastShot||!!l.shot||s.phase==='results')
    call.hidden=reviewing||ms>=noticeUntil||s.phase==='results'
    $('#bowl-roll').disabled=!ok;
-   for(const id of ['#bowl-pos','#bowl-aim','#bowl-power','#bowl-spin'])$(id).disabled=!ok;
+   for(const id of ['#bowl-pos','#bowl-aim','#bowl-power','#bowl-spin'])$(id).disabled=!ok;fine.update(ok);
    const board=s.bowling.board.slice().sort((a,b)=>b.score-a.score),leader=board[0];
    const message=reviewing?'Repetición · 0,5×'+(l.done?'':' · Quedan '+Math.max(0,Math.ceil((l.deadline-t)/1000))+' s'):l.done?'Terminaste · '+(s.phase==='results'?'partida completa':(board.filter(p=>p.done).length+'/'+board.length+' jugadores listos')):l.shot?'Bola en movimiento…':('Ronda '+(l.index+1)+' · '+l.last+' · '+Math.max(0,Math.ceil((l.deadline-t)/1000))+' s'+(board.length>1?' · Líder '+leader.name+' '+leader.score:''));
    if($('#bowl-status').textContent!==message)$('#bowl-status').textContent=message
    game.draw(frameLane,time,controls,ok,reduced,mask);
  }
+ window.addEventListener('keydown',e=>{if(!ready()||/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;
+   if(e.code==='Space'&&!e.repeat)$('#bowl-roll').click();else{const key={ArrowLeft:['bowl-aim',-.1],ArrowRight:['bowl-aim',.1],ArrowUp:['bowl-power',1],ArrowDown:['bowl-power',-1]}[e.key];if(!key)return;const el=$('#'+key[0]);el.value=Math.max(+el.min,Math.min(+el.max,+el.value+key[1]));el.dispatchEvent(new Event('input',{bubbles:true}));}e.preventDefault();},{signal:keys.signal});
  update(s);raf=requestAnimationFrame(frame);
- return {update,destroy(){disposed=true;cancelAnimationFrame(raf);game.destroy()}}
+ return {update,destroy(){disposed=true;cancelAnimationFrame(raf);fine.destroy();keys.abort();game.destroy()}}
 }

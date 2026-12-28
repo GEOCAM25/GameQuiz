@@ -1,3 +1,4 @@
+import {footballRenderTarget} from './football-motion.mjs'
 import {stage} from './world.mjs'
 import {createAvatarFactory} from './avatar-model.mjs'
 import {avatarBadge} from './characters.mjs'
@@ -76,7 +77,7 @@ function fieldScene(canvas,labels,reduced){
   const label=document.createElement('div');label.className='football-label';label.textContent=s.name;label.style.setProperty('--team',palette[s.team]);labels.append(label);
   const m={root,avatar,label,x:s.x,z:s.z,angle:Math.atan2(s.fx,s.fz)};models.set(s.id,m);return m;
  }
- function draw(g,me,predict,dt,time){
+ function draw(g,me,predict,dt,time,age,serverNow){
   if(!reduced)for(const [i,flag] of pennants.entries()){
    flag.rotation.x=Math.sin(time*(g.phase==='goal'?.014:.004)+i*1.65)*.34
    flag.rotation.y=Math.cos(time*.006+i)*.24
@@ -84,7 +85,7 @@ function fieldScene(canvas,labels,reduced){
   const ids=new Set(g.seats.map(s=>s.id));for(const id of models.keys())if(!ids.has(id))remove(id);
   for(const s of g.seats){
    const m=ensure(s),local=s.id===me&&predict&&g.phase==='playing',blend=clamp(dt*(local?16:12),0,1);
-   const px=local?clamp(s.x+predict.dx*.6,-halfW+.6,halfW-.6):s.x, pz=local?clamp(s.z+predict.dz*.6,-halfL+.6,halfL-.6):s.z;
+   const target=footballRenderTarget(s,{phase:g.phase,own:local,input:local?{...predict,hasBall:g.ball.owner===s.id}:null,age}),px=target.x,pz=target.z;
    m.x+=(px-m.x)*blend;m.z+=(pz-m.z)*blend;
    const face=local&&Math.hypot(predict.dx,predict.dz)>.15?Math.atan2(predict.dx,predict.dz):Math.atan2(s.fx,s.fz);
    const delta=Math.atan2(Math.sin(face-m.angle),Math.cos(face-m.angle));m.angle+=delta*blend;
@@ -96,7 +97,8 @@ function fieldScene(canvas,labels,reduced){
    m.avatar.body.rotation.x=moving&&!reduced?.09+pace*.13:0
    m.avatar.body.rotation.z=stride*.062
    m.avatar.head.rotation.y=reduced?0:clamp(Math.sin(Math.atan2(g.ball.x-m.x,g.ball.z-m.z)-m.angle)*.46,-.46,.46)
-   m.avatar.legs?.forEach((o,i)=>o.rotation.x=stride*(i?1:-1));m.avatar.arms?.forEach((o,i)=>o.rotation.x=-stride*(i?1:-1)*.75);m.avatar.root.position.y=moving?Math.abs(stride)*.12:0;
+   const strike=['shoot','pass','tackle'].includes(g.event?.kind)&&g.event.player===s.name&&g.event.team===s.team?Math.max(0,1-(serverNow-g.event.at)/380):0;
+   m.avatar.legs?.forEach((o,i)=>o.rotation.x=stride*(i?1:-1)+(i===0&&!reduced?strike*.8:0));m.avatar.arms?.forEach((o,i)=>o.rotation.x=-stride*(i?1:-1)*.75+(!reduced?strike*(i?.27:-.31):0));m.avatar.root.position.y=moving?Math.abs(stride)*.12:0;
    m.label.classList.toggle('football-me',s.id===me);m.label.classList.toggle('football-owner',g.ball.owner===s.id);
   }
   const owned=models.get(g.ball.owner);
@@ -113,18 +115,18 @@ function fieldScene(canvas,labels,reduced){
  return {draw,destroy(){for(const id of [...models.keys()])remove(id);factory.dispose();w.destroy();},webgl:w.webgl}
 }
 export function footballView(root,state,{send,onExit,now=Date.now,reduced=false}={}){
- let current=state,g=state.football,seq=Math.max(g.inputSeq+1,1),kick=null,sprint=false,dx=0,dz=0,busy=false,dead=false,lastSent=0,lastControl='',lastFrame=0,frameId,eventSeen=0,keys=new Set(),pointer=null,rosterKey='';
+ let current=state,g=state.football,seq=Math.max(g.inputSeq+1,1),kick=null,sprint=false,dx=0,dz=0,busy=false,dead=false,lastSent=0,lastControl='',lastFrame=0,frameId,eventSeen=0,keys=new Set(),pointer=null,rosterKey='',receivedAt=performance.now();
  root.innerHTML=`<section class="football-screen"><header class="football-hud"><button type="button" class="football-exit" aria-label="Salir de la partida">×</button><div class="football-score"><span class="football-blue">AZUL <b id="fb-blue">0</b></span><strong id="fb-clock">3:00</strong><span class="football-coral"><b id="fb-coral">0</b> CORAL</span></div><span class="football-half" id="fb-half">1T</span></header><div class="football-title"><span id="fb-format"></span><span id="fb-role"></span></div><div class="football-pitch"><canvas id="football-canvas" aria-label="Cancha de fútbol 3D"></canvas><div class="football-labels"></div><div class="football-event" id="fb-event" role="status"></div></div><div id="fb-controls" class="football-controls"><div class="football-steer"><div id="fb-joystick" class="football-joystick" role="group" aria-label="Palanca de movimiento"><div id="fb-stick"></div><span>✦</span></div><small>Mover · WASD / flechas</small></div><div class="football-buttons"><button class="football-sprint" id="fb-sprint">⚡ Correr <small>Shift</small></button><button id="fb-pass">Pase <small>E</small></button><button id="fb-shoot">Disparar <small>Espacio</small></button><button id="fb-tackle">Quitar <small>Q</small></button></div></div><div class="football-energy" id="fb-energy"><span>ENERGÍA</span><div><i></i></div></div><div class="football-spectator" id="fb-spectator" hidden></div><div class="football-summary" id="fb-summary" hidden></div><section class="football-rosters" id="fb-rosters"></section><p class="football-tip">Acércate al balón para controlarlo. Mantén pulsado Correr para acelerar; apunta con la palanca y dispara. Las bandas tienen rebote arcade.</p></section>`;
  const find=id=>root.querySelector('#'+id),canvas=find('football-canvas'),labels=root.querySelector('.football-labels'),scene=fieldScene(canvas,labels,reduced);
  const mySeat=()=>g.seats.find(s=>s.id===current.me);
- const worldDirection=()=>canvas.clientWidth/Math.max(1,canvas.clientHeight)>1.28?{dx:dz,dz:-dx}:{dx,dz};
+ const worldDirection=()=>canvas.clientWidth/Math.max(1,canvas.clientHeight)>1.28?{dx:dz,dz:-dx,sprint}:{dx,dz,sprint};
  function pad(){const stick=find('fb-stick');stick.style.transform=`translate(${dx*32}px,${dz*32}px)`;}
  function keyMove(){const h=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0),v=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),n=Math.hypot(h,v)||1;if(pointer===null){dx=h/n;dz=v/n;pad()}sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')||find('fb-sprint').classList.contains('held');}
  function command(k){if(g.role!=='player'||g.phase!=='playing')return;kick=k;Audio.unlock?.();Audio.sfx('tap');transmit(true);}
  const keydown=e=>{if(document.querySelector('dialog[open]')||g.role!=='player'||current.phase!=='football')return;if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space','KeyE','KeyQ'].includes(e.code)){e.preventDefault();keys.add(e.code);keyMove();if(!e.repeat){if(e.code==='Space')command('shoot');if(e.code==='KeyE')command('pass');if(e.code==='KeyQ')command('tackle');}transmit(false);}};
  const keyup=e=>{keys.delete(e.code);keyMove();};
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
- const reset=()=>{keys.clear();dx=dz=0;sprint=false;pointer=null;find('fb-sprint').classList.remove('held');pad();};window.addEventListener('blur',reset);
+ const reset=()=>{keys.clear();dx=dz=0;sprint=false;pointer=null;find('fb-sprint').classList.remove('held');pad();};window.addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
  const joy=find('fb-joystick');
  const track=e=>{const r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.37),z=(e.clientY-r.top-r.height/2)/(r.height*.37),n=Math.max(1,Math.hypot(x,z));dx=x/n;dz=z/n;pad();};
  joy.onpointerdown=e=>{e.preventDefault();Audio.unlock?.();pointer=e.pointerId;joy.setPointerCapture(e.pointerId);track(e);transmit(false);};joy.onpointermove=e=>{if(pointer===e.pointerId)track(e);};joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=e=>{if(pointer===e.pointerId){pointer=null;dx=dz=0;keyMove();pad()}};
@@ -144,7 +146,7 @@ export function footballView(root,state,{send,onExit,now=Date.now,reduced=false}
   find('fb-blue').textContent=g.score[0];find('fb-coral').textContent=g.score[1];find('fb-clock').textContent=formatClock();find('fb-half').textContent=g.half+'T';find('fb-format').textContent=g.size+' vs '+g.size+' · Estadio Copa';
   const seat=mySeat(),role=g.role==='player'?'Equipo '+teamNames[g.team]:g.role==='reserve'?'Suplente · '+teamNames[g.team]:'Observador';find('fb-role').textContent=role;
   find('fb-role').style.setProperty('--team',g.team===null?'#475a7c':palette[g.team]);
-  const playable=g.role==='player'&&g.phase!=='finished';find('fb-controls').hidden=!playable;find('fb-energy').hidden=!playable;find('fb-energy').querySelector('i').style.width=Math.round((seat?.stamina||0)*100)+'%';
+  const playable=g.role==='player'&&g.phase!=='finished';find('fb-shoot').classList.toggle('has-ball',g.ball.owner===current.me);find('fb-pass').classList.toggle('has-ball',g.ball.owner===current.me);find('fb-controls').hidden=!playable;find('fb-energy').hidden=!playable;find('fb-energy').querySelector('i').style.width=Math.round((seat?.stamina||0)*100)+'%';
   find('fb-spectator').hidden=playable||g.phase==='finished';find('fb-spectator').textContent=g.role==='reserve'?'¡Estás en la banca! Puedes entrar por un compañero que salga o en el entretiempo.':'Estás observando el partido en directo.';
   const summary=find('fb-summary');summary.hidden=g.phase!=='finished';if(!summary.hidden&&summary.dataset.seq!==String(g.seq)){summary.dataset.seq=g.seq;const title=g.winner===null?'¡Empate!':g.winner===g.team&&g.stats?'¡Ganaste!':'Ganó el equipo '+teamNames[g.winner];summary.innerHTML=`<h2>${title} · ${g.score.join('–')}</h2><p>${g.stats?g.stats.goals+' goles · '+g.stats.assists+' asistencias · '+(g.stats.goals*200+g.stats.assists*100+(g.winner===null?100:g.winner===g.stats.team?300:0))+' puntos':'Gracias por acompañar al equipo.'}</p><button class="btn btn-primary" id="fb-again">${current.code==='SOLO'?'Jugar de nuevo':current.hostId===current.me?'Volver a la sala':'Salir'}</button>`;find('fb-again').onclick=()=>{if(current.code==='SOLO'||current.hostId===current.me)send({type:'replay'}).catch(e=>toast(e.message));else onExit()}}
   const sig=JSON.stringify([g.seats.map(s=>[s.id,s.team]),g.reserves,g.observers]);
@@ -155,8 +157,8 @@ export function footballView(root,state,{send,onExit,now=Date.now,reduced=false}
   if(dead)return;frameId=requestAnimationFrame(animate);const gap=t-lastFrame;if(gap<(scene.webgl?30:75))return;lastFrame=t;
   const label=find('fb-event');let msg='';if(g.phase==='kickoff')msg=Math.max(1,Math.ceil((g.until-now())/1000));else if(g.phase==='goal')msg='¡GOOOL! '+teamNames[g.event.team??0];else if(g.phase==='halftime')msg='ENTRETIEMPO';else if(g.phase==='finished')msg='FINAL';else if(g.event?.kind==='sub'&&now()-g.event.at<2000)msg='Cambio · '+g.event.in;
   label.textContent=msg;label.hidden=!msg;
-  scene.draw(g,current.me,worldDirection(),Math.min(.1,gap/1000),t);
+  scene.draw(g,current.me,worldDirection(),Math.min(.1,gap/1000),t,(t-receivedAt)/1000,now());
  }
  render();frameId=requestAnimationFrame(animate);
- return {update(next){if(next.football.seq<g.seq&&next.football.matchId===g.matchId)return;current=next;g=next.football;seq=Math.max(seq,g.inputSeq+1);render()},destroy(){dead=true;clearInterval(inputTimer);cancelAnimationFrame(frameId);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',reset);scene.destroy();}};
+ return {update(next){if(next.football.seq<g.seq&&next.football.matchId===g.matchId)return;current=next;g=next.football;receivedAt=performance.now();seq=Math.max(seq,g.inputSeq+1);render()},destroy(){dead=true;clearInterval(inputTimer);cancelAnimationFrame(frameId);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',reset);document.removeEventListener('visibilitychange',reset);scene.destroy();}};
 }

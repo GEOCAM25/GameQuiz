@@ -8,7 +8,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const direction=t=>t===0?-1:1;
 const botNames=['Zorro','Panda','Rana','Robot','Pudú','Tigre','Gato','Cóndor','Huemul','Dragón'];
 const botLooks=['c0','c1','c3','c9','c36','c2','c18','c38','c37','c24'];
-const formations={1:[[0,6]],2:[[-5,10],[5,16]],3:[[0,18],[-7,8],[7,8]],4:[[0,19],[-8,13],[8,13],[0,6]],5:[[0,20],[-8,13],[8,13],[-5,6],[5,6]]};
+const formations={1:[[0,6]],2:[[-5,7],[5,16]],3:[[-7,7],[7,8],[0,18]],4:[[0,6],[-8,13],[8,13],[0,19]],5:[[-5,6],[5,6],[-8,13],[8,13],[0,20]]};
 function spawn(team,slot,size){const [x,z]=formations[size][slot];return {x:team===0?x:-x,z:-direction(team)*z}}
 export function footballTeams(players,requested=0){
  const eligible=players.filter(p=>p.connected!==false&&p.footballRole!=='watch');
@@ -27,13 +27,19 @@ export function startFootball(room,now){
  const stats={};teams.seats.forEach(s=>{if(!s.bot)stats[s.id]=stat(s.team)});
  room.players.forEach(p=>{p.score=0;p.correct=0;p.streak=0;p.bestStreak=0});
  room.pause=null;room.history=[];room.answers={};room.rounds=[{id:room.code+'-football-'+now,kind:'football',prompt:'Fútbol 3D'}];room.index=0;room.startedAt=now+3000;room.deadline=0;
- room.football={...teams,duration,stats,score:[0,0],ball:{x:0,z:0,vx:0,vz:0,owner:null,last:null,assist:null,freeUntil:0},inputs:{},seq:0,simAt:now,playMs:0,half:1,phase:'kickoff',until:now+3000,event:{kind:'kickoff',seq:1,at:now},winner:null};
+ room.football={...teams,duration,stats,score:[0,0],ball:{x:0,z:0,vx:0,vz:0,owner:null,last:null,assist:null,freeUntil:0},inputs:{},seq:0,simAt:now,playMs:0,half:1,kickoffTeam:0,phase:'kickoff',until:now+3000,event:{kind:'kickoff',seq:1,at:now},winner:null};
  room.phase='football';
 }
 function setEvent(g,kind,at,extra={}){g.event={kind,seq:(g.event?.seq||0)+1,at,...extra}}
 function seatBy(g,id){return g.seats.find(p=>p.id===id)}
 function person(room,id){return room.players.find(p=>p.id===id)}
 function resetBall(g,now){g.ball={x:0,z:0,vx:0,vz:0,owner:null,last:null,assist:null,freeUntil:now+200};for(const s of g.seats){Object.assign(s,spawn(s.team,s.slot,g.size),{vx:0,vz:0,fx:0,fz:direction(s.team)});}for(const i of Object.values(g.inputs)){i.dx=i.dz=0;i.sprint=false;i.kick=null;}}
+function giveKickoff(g,at){
+ const team=g.kickoffTeam??0, taker=g.seats.filter(s=>s.team===team).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)||Number(a.bot)-Number(b.bot))[0];
+ if(!taker)return;
+ taker.x=0;taker.z=-direction(team)*1.15;taker.fx=0;taker.fz=direction(team);taker.vx=taker.vz=0;
+ g.ball.owner=taker.id;g.ball.last=taker.id;g.ball.assist=null;g.ball.x=0;g.ball.z=-direction(team)*.17;g.ball.freeUntil=at+300;
+}
 function replaceRoomSeats(room,now,rotate=false){
  const g=room.football;if(!g)return;
  const startingReserves=new Set(g.reserves.map(r=>r.id)),rotated=new Set();
@@ -118,9 +124,9 @@ function frame(room,at){
  const g=room.football,dt=STEP/1000;
  if(g.phase!=='playing'){
   if(at<g.until)return;
-  if(g.phase==='halftime'){g.half=2;replaceRoomSeats(room,at,true);}
+  if(g.phase==='halftime'){g.half=2;g.kickoffTeam=1;replaceRoomSeats(room,at,true);}
   if(g.phase==='finished')return;
-  g.phase='playing';setEvent(g,'play',at);
+  giveKickoff(g,at);g.phase='playing';setEvent(g,'play',at,{team:g.kickoffTeam??0});
  }
  if(g.playMs>=g.duration*1000){finish(room,at);return}
  if(g.half===1&&g.playMs>=g.duration*500){g.phase='halftime';g.until=at+4000;resetBall(g,at);setEvent(g,'half',at);return}
@@ -128,7 +134,7 @@ function frame(room,at){
  const b=g.ball;
  for(const s of g.seats){
   let inp=s.bot?botInput(g,s,at):g.inputs[s.id];
-  if(!s.bot&&(!inp||at-inp.at>1100))inp={dx:0,dz:0};
+  if(!s.bot&&(!inp||at-inp.at>1700))inp={dx:0,dz:0};
   const [dx,dz]=vector(num(inp.dx),num(inp.dz)),mag=clamp(Math.hypot(num(inp.dx),num(inp.dz)),0,1);
   const sprint=!!inp.sprint&&s.stamina>.12&&mag>.1,speed=(b.owner===s.id?5.5:6.3)*(sprint?1.35:1);
   s.stamina=clamp(s.stamina+(sprint?-.23:.17)*dt,0,1);
@@ -156,7 +162,7 @@ function frame(room,at){
    if(last?.team===team&&g.stats[last.id])g.stats[last.id].goals++;
    if(assist?.team===team&&assist.id!==last?.id&&g.stats[assist.id])g.stats[assist.id].assists++;
    setEvent(g,'goal',at,{team,scorer:last?.team===team?last.name:null});
-   g.phase='goal';g.until=at+2600;resetBall(g,at);return;
+   g.kickoffTeam=1-team;g.phase='goal';g.until=at+2600;resetBall(g,at);return;
   }
   b.z=clamp(b.z,-HALF_L+.35,HALF_L-.35);b.vz*=-.72;b.owner=null;b.freeUntil=at+180;
  }
@@ -176,7 +182,7 @@ export function footballAction(room,p,a,now){
  const old=g.inputs[p.id];if(old&&a.inputSeq<=old.seq)return;
  if(!['pass','shoot','tackle',null,undefined].includes(a.kick))throw Error('Acción inválida.');
  const dx=clamp(num(a.dx),-1,1),dz=clamp(num(a.dz),-1,1);
- g.inputs[p.id]={dx,dz,sprint:!!a.sprint,kick:a.kick||(old&&now-old.at<=1100?old.kick:null)||null,seq:a.inputSeq,at:now};g.seq++;
+ g.inputs[p.id]={dx,dz,sprint:!!a.sprint,kick:a.kick||(old&&now-old.at<=1700?old.kick:null)||null,seq:a.inputSeq,at:now};g.seq++;
 }
 export function footballLeft(room,now){if(room.football&&room.phase==='football'){replaceRoomSeats(room,now);room.football.seq++}}
 export function footballPublic(room,id){

@@ -1,4 +1,5 @@
 import {poolGuide} from './shot-tools.mjs'
+import {precisionField,bindPrecision,cueStrike} from './precision.mjs'
 import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
@@ -209,32 +210,34 @@ function poolScene(canvas,labels,state){
      const px=target.x+outgoing.dx*l,py=target.y+outgoing.dy*l
      dot.visible=true;dot.position.set(px-500,1,py-250)
    }
-   cue.visible=canAim;cue.rotation.y=-angle;cue.position.set(x-dx*(POOL_R+9+power*24),0,z-dy*(POOL_R+9+power*24))
+   const strike=!reduced&&interpolate?cueStrike(shot.frames,t,shot.at):null;
+   cue.visible=canAim||!!strike;
+   if(strike){const [sx,sz]=map(strike.x,strike.z);cue.rotation.y=-strike.angle;const d=POOL_R+9-strike.travel;cue.position.set(sx-Math.cos(strike.angle)*d,0,sz-Math.sin(strike.angle)*d);}
+   else{cue.rotation.y=-angle;cue.position.set(x-dx*(POOL_R+9+power*24),0,z-dy*(POOL_R+9+power*24));}
    w.draw(null,camera)
  }
  return {draw,position,mode(m){mode=m;yaw=0},orbit(dx){yaw+=dx*.01},reset(){yaw=0},destroy(){ballGeo.dispose();stripeGeo.dispose();stripeCapA.dispose();stripeCapB.dispose();ringGeo.dispose();w.destroy()},webgl:w.webgl}
 }
 export function poolView(root,initial,{send,onExit,now,reduced}){
- let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1;
+ let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1,previousShot=null,noticeTimer=null;
  root.innerHTML=`<section class="sports table-sport pool-sport">
    <header class="table-head"><button id="table-exit" aria-label="Salir">×</button><div><small>POOL CLUB · ${s.pool.variant==='quick'?'RÁPIDO':'BOLA 8'}</small><b>Pool 3D</b></div><div id="pool-contact" hidden></div><div id="table-clock"></div></header>
    <div id="table-score" class="table-score"></div>
-   <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="table-result" hidden></div></div>
+   <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="pool-notice" class="sports-shot-notice" role="status" hidden></div><div id="table-result" hidden></div></div>
    <div class="table-status" id="table-status" role="status"></div>
    <div class="table-controls"><div class="table-cameras"><button data-view="top" aria-pressed="true">Cenital</button><button data-view="side" aria-pressed="false">3D</button><button id="turn-left" aria-label="Girar cámara">↺</button><button id="turn-right" aria-label="Girar cámara a la derecha">↻</button><button id="pool-reset" aria-label="Centrar cámara" title="Centrar cámara">◎</button><button id="pool-place" hidden>Colocar blanca</button><button id="pool-help" aria-label="Cómo jugar">?</button></div>
-   <div class="cue-aim"><label for="table-direction">Dirección <output id="table-angle">0°</output></label><div><button id="cue-less" aria-label="Girar menos 0,2 grados">−</button><input type="range" id="table-direction" min="-180" max="180" value="0" step="0.1"><button id="cue-more" aria-label="Girar más 0,2 grados">+</button></div></div>
-   <label>Potencia <output id="table-power-label">95%</output><input type="range" id="table-power" min="4" max="100" value="95"></label>
+   ${precisionField({name:"Dirección",id:"table-direction",output:"table-angle",min:-180,max:180,step:0.2,value:0,text:"0°",wrap:true})}
+   ${precisionField({name:"Potencia",id:"table-power",output:"table-power-label",min:4,max:100,step:1,value:95,text:"95%"})}
    <button id="table-shoot" class="btn btn-primary">Golpear</button></div>
  </section>`;
  const $=q=>root.querySelector(q),cv=$('canvas'),keys=new AbortController();
  game=poolScene(cv,$('.pool-numbers'),s);
  const turn=()=>s.pool.ids[s.pool.turn]===s.me&&s.phase==='pool'&&!s.pool.shot&&!busy;
+ const fine=bindPrecision(root,()=>turn()&&!placing);
  const name=id=>id==='pool-bot'?'Máquina':s.players.find(p=>p.id===id)?.name||'Rival';
  const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v));const degrees=Math.round(angle/rad*10)/10;$('#table-direction').value=degrees;$('#table-angle').textContent=degrees.toLocaleString('es-CL')+'°'};
  const submit=async a=>{if(!turn())return;busy=true;try{await send({type:'pool',seq:s.pool.seq,...a})}catch(e){toast(e.message)}finally{busy=false}};
  $('#table-exit').onclick=onExit;
- $('#cue-less').onclick=()=>aim(angle-.2*rad)
- $('#cue-more').onclick=()=>aim(angle+.2*rad)
  $('#table-direction').oninput=e=>aim(+e.target.value*rad);
  $('#table-power').oninput=e=>{power=+e.target.value/100;$('#table-power-label').textContent=e.target.value+'%'};
  $('#table-shoot').onclick=()=>{placing=false;Audio.sfx('stroke');submit({kind:'shoot',angle,power})};
@@ -252,7 +255,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    const b=s.pool.balls[0];if(Math.hypot(p.x-b.x,p.y-b.y)>5)aim(Math.atan2(p.y-b.y,p.x-b.x))
  };
  cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null};
- window.addEventListener('keydown',e=>{if(!turn()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')aim(angle-(e.shiftKey?2:.2)*rad);else if(e.key==='ArrowRight')aim(angle+(e.shiftKey?2:.2)*rad);else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
+ window.addEventListener('keydown',e=>{if(/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft'){if(turn())aim(angle-.2*rad);}else if(e.key==='ArrowRight'){if(turn())aim(angle+.2*rad);}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const el=$('#table-power');if(turn()){el.value=Math.max(4,Math.min(100,+el.value+(e.key==='ArrowUp'?1:-1)));el.dispatchEvent(new Event('input',{bubbles:true}));}}else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
  function update(state){
    s=state;const g=s.pool;
    if(lastSeq!==g.seq){
@@ -262,7 +265,9 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
        const tray=ids.length?ids.map(n=>'<i aria-label="Bola '+n+'" class="pool-score-ball '+(n>8?'stripe ':'')+(g.balls.find(b=>b.id===n)?.down?'potted':'')+'" style="--ball:'+colors[n]+'"></i>').join(''):'<i class="pool-score-ball neutral"></i>';
        return '<div class="'+(g.turn===i?'active':'')+'"><div class="pool-player-name"><b>'+avatarBadge(s.players.find(p=>p.id===id)?.look||{character:'c9'})+esc(name(id))+'</b><strong>'+g.points[i]+'<small>/'+(g.variant==='normal'?7:4)+'</small></strong></div><div class="pool-player-detail"><span>'+(g.variant==='normal'?(group==='solids'?'Lisas':group==='stripes'?'Rayadas':'Mesa abierta'):'Rápido')+'</span><div class="pool-score-tray">'+tray+'</div></div></div>';
      }).join('');
-
+     if(g.shot)previousShot=g.shot;
+     else if(previousShot){const potted=(previousShot.potted||[]).filter(n=>n!==0);const scratched=(previousShot.potted||[]).includes(0),el=$('#pool-notice');clearTimeout(noticeTimer);
+       if(potted.length||scratched){el.textContent=scratched?'Falta · bola blanca':potted.length===1?'¡Bola embocada!':'¡'+potted.length+' bolas embocadas!';el.dataset.tone=scratched?'bad':'good';el.hidden=false;Audio.sfx(scratched?'wrong':'hole');noticeTimer=setTimeout(()=>el.hidden=true,1700);}previousShot=null;}
      if(g.shots===1&&!g.shot&&power===.95){power=.55;$('#table-power').value=55;$('#table-power-label').textContent='55%'}
    }
    if(s.phase==='results'){
@@ -273,12 +278,10 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
  function frame(ms){
    if(stopped)return;raf=requestAnimationFrame(frame);if(document.hidden||ms-last<(game.webgl?16:50))return;last=ms;
    const g=s.pool,t=now(),mine=turn();$('#table-clock').textContent=s.phase==='results'?'✓':g.shot?'●':Math.max(0,Math.ceil((s.deadline-t)/1000))+' s';
-   const message=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
-   if($('#table-status').textContent!==message)$('#table-status').textContent=message
-   $('#cue-more').disabled=$('#cue-less').disabled=!mine||placing;
-   $('#table-shoot').disabled=!mine||placing;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;
+   $('#table-status').textContent=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
+   $('#table-shoot').disabled=!mine||placing;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;fine.update(mine&&!placing);
    game.draw(g,t,angle,power,mine&&!placing,reduced);
  }
  update(s);raf=requestAnimationFrame(frame);
- return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();game.destroy()}}
+ return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();fine.destroy();clearTimeout(noticeTimer);game.destroy()}}
 }
