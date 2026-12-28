@@ -12,6 +12,7 @@ html=html.replace(/(<script type="module" src="arcade\/app\.mjs)(?:\?v=[^"]+)?"/
 html=html.replace(/(<link rel="stylesheet" href="arcade\/[^"?]+\.css)(?:\?v=[^"]+)?"/g,'$1?v='+version+'"')
 html=html.replace(/(  <script type="module" src="arcade\/app\.mjs)/,'  <script type="importmap" id="gamequiz-import-map">'+JSON.stringify({imports})+'</script>\n$1')
 writeFileSync('index.html',html)
+let classic=readFileSync('classic.html','utf8');classic=classic.replace(/(arcade\/classic-share\.mjs)(?:\?v=[^"]+)?"/, '$1?v='+version+'"');writeFileSync('classic.html',classic)
 // Match the bundled first-party static files. In particular all trivia
 // reference photographs are now ready offline, even if never opened before.
 // Existing audio/music and remote media stay outside the service worker.

@@ -9,11 +9,11 @@ export function blindView(root,initial,{send,onExit,now}){
  const $=q=>root.querySelector(q)
  root.innerHTML=`<section class="blind-shell">
  <header class="blind-header"><button type="button" class="blind-close" aria-label="Salir del juego">×</button><div><small>GAMEQUIZ / MEMORIA Y VELOCIDAD</small><h1>Teclado Ciego</h1></div><span class="blind-clock" id="blind-clock">0:00</span></header>
- <div class="blind-top"><span id="blind-mode"></span><b id="blind-score">0 pts</b></div>
+ <div class="blind-top"><span id="blind-mode"></span><b id="blind-score">0 pts</b><span id="blind-streak" aria-label="Racha">🔥 0</span></div><div class="blind-timer-track"><i id="blind-timer-bar"></i></div>
  <div class="blind-steps" aria-label="Cinco desafíos">${Array.from({length:5},(_,i)=>`<i data-step="${i}"><span>${i+1}</span></i>`).join('')}</div>
  <div class="blind-game" id="blind-game">
  <div class="blind-target"><span id="blind-label">ESCRIBE SIN MIRAR</span><h2 id="blind-word"></h2><p id="blind-sub"></p></div>
- <div class="blind-entry" id="blind-entry" role="status" aria-label="Tu respuesta"></div>
+ <div class="blind-entry" id="blind-entry" role="status" aria-label="Tu respuesta"></div><div id="blind-length" class="blind-length" aria-hidden="true"></div>
  <div class="blind-feedback" id="blind-feedback" role="status" aria-live="polite"></div>
  <div class="blind-keyboard" aria-label="Teclado QWERTY sin letras">
  ${BLIND_ROWS.map((row,i)=>`<div class="blind-keyrow row-${i}">${[...row].map((key,j)=>`<button type="button" class="blind-key" data-key="${key}" aria-label="Fila ${i+1}, tecla ${j+1}"></button>`).join('')}${i===2?'<button type="button" class="blind-key blind-back" data-key="back" aria-label="Borrar último carácter">⌫</button>':''}</div>`).join('')}
@@ -29,7 +29,7 @@ export function blindView(root,initial,{send,onExit,now}){
  const shell=$('.blind-shell'),game=$('#blind-game'),wait=$('#blind-wait'),results=$('#blind-results');
  const keys=new AbortController();
  function isReady(){return !disposed&&!busy&&s.phase==='blind'&&!!g.question&&now()>=g.wordAt&&now()<g.deadline&&!g.done&&!g.wait}
- function entry(){const el=$('#blind-entry');el.textContent=value||'Escribe aquí…';el.classList.toggle('empty',!value);$('#blind-submit').disabled=!value.trim()||!isReady();}
+ function entry(){const el=$('#blind-entry');el.textContent=value||'Escribe aquí…';el.classList.toggle('empty',!value);$('#blind-length').textContent=g.question?value.length+' / '+g.question.prompt.length+' caracteres':'';$('#blind-submit').disabled=!value.trim()||!isReady();}
  function setNotice(text,kind=''){notice=text;const el=$('#blind-feedback');el.textContent=text;el.dataset.tone=kind;}
  function key(k){if(!isReady())return;Audio.sfx('tap');if(k==='back')value=value.slice(0,-1);else if(k==='clear')value='';else if(value.length<Math.max(30,(g.question?.prompt.length||0)+8))value+=k;setNotice('');entry();}
  async function submit(){
@@ -74,7 +74,7 @@ export function blindView(root,initial,{send,onExit,now}){
  function refresh(){
   if(disposed)return;const t=now(),mine=g.board.find(r=>r.id===s.me);
   $('#blind-mode').textContent=g.variant==='race'?'⚡ Contrarreloj':'◈ Por rondas';
-  $('#blind-score').textContent=pts(mine?.score)+' pts';
+  $('#blind-score').textContent=pts(mine?.score)+' pts';$('#blind-streak').textContent='🔥 '+(s.players.find(p=>p.id===s.me)?.streak||0);
   root.querySelectorAll('[data-step]').forEach(el=>{const i=+el.dataset.step;const row=g.rows.find(r=>r.step===i);el.className=row?(row.correct?'hit':'miss'):i===(g.variant==='race'?g.step:g.round)?'current':'';});
   board();
   if(s.phase==='results'){finish();return;}
@@ -99,7 +99,7 @@ export function blindView(root,initial,{send,onExit,now}){
  }
  function frame(){
   if(disposed)return;const t=now();const remain=s.phase==='results'?0:seconds(g.deadline-t);
-  $('#blind-clock').textContent=Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0');
+  $('#blind-clock').textContent=Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0');$('#blind-timer-bar').style.width=Math.max(0,Math.min(1,(g.deadline-t)/(g.variant==='race'?BLIND_RACE_MS:BLIND_ROUND_MS)))*100+'%';
   $('.blind-clock').classList.toggle('urgent',remain<=10&&s.phase!=='results');
   if(s.phase==='blind'&&t<g.wordAt){const count=seconds(g.wordAt-t);if(count!==lastCount){lastCount=count;Audio.sfx('count');refresh();}}
   else if(lastCount>=0){lastCount=-1;Audio.sfx('go');refresh();}

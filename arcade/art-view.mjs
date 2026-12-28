@@ -1,3 +1,4 @@
+import {artHistory,artPoint} from './art-history.mjs'
 import {models,LIMIT,validArt,startGallery,galleryAction,galleryPublic} from './art-game.mjs'
 import {esc,toast,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
@@ -5,7 +6,7 @@ import {Audio} from './audio.mjs'
 const colors=['#23223d','#eb4056','#ff9435','#ffd539','#2db674','#2298ec','#854cee','#ed65ad','#ffffff']
 const widths=[3,8,20]
 const board='<canvas class="paper" width="640" height="640" aria-label="Lienzo de dibujo"></canvas>'
-const padHTML=()=>board+`<div class="pigments">${colors.map((c,i)=>`<button aria-label="${['Negro','Rojo','Naranja','Amarillo','Verde','Azul','Violeta','Rosa','Goma'][i]}" style="--pig:${c}" data-pig="${i}" aria-pressed="${i===0}">${i===8?'⌫':''}</button>`).join('')}</div><div class="pens"><button data-undo>Deshacer</button><button data-empty>Limpiar</button>${[6,11,17].map((d,i)=>`<button data-pen="${i}" aria-label="Grosor ${i+1}" aria-pressed="${i===1}"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}</div>`
+const padHTML=()=>board+`<div class="pigments">${colors.map((c,i)=>`<button aria-label="${['Negro','Rojo','Naranja','Amarillo','Verde','Azul','Violeta','Rosa','Goma'][i]}" style="--pig:${c}" data-pig="${i}" aria-pressed="${i===0}">${i===8?'⌫':''}</button>`).join('')}</div><div class="pens"><button data-undo aria-label="Deshacer último trazo">↶</button><button data-redo aria-label="Rehacer último trazo">↷</button><button data-empty aria-label="Limpiar lienzo">Limpiar</button><button data-grid aria-pressed="false" aria-label="Mostrar cuadrícula">▦</button>${[6,11,17].map((d,i)=>`<button data-pen="${i}" aria-label="Grosor ${i+1}" aria-pressed="${i===1}"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}</div><div class="art-budget"><small>Capacidad del lienzo</small><i><b></b></i><span>0%</span></div>`
 function stroke(ctx,line){
  const c=+line[0],w=widths[+line[1]]
  ctx.globalCompositeOperation=c===8?'destination-out':'source-over'
@@ -21,41 +22,55 @@ function paint(canvas,lines){
  for(const line of lines)stroke(ctx,line)
 }
 function editor(root,initial=[],save=()=>{}){
- const cv=root.querySelector('.paper'),ctx=cv.getContext('2d')
- let lines=initial.slice(),pig=0,pen=1,pointer=null,prior=[],last='',remaining=0
- const undo=root.querySelector('[data-undo]'),empty=root.querySelector('[data-empty]')
+ const cv=root.querySelector('.paper'),ctx=cv.getContext('2d'),history=artHistory(initial)
+ let pig=0,pen=1,pointer=null,last='',remaining=0,grid=storage.get('gq-art-grid',false)
+ const undo=root.querySelector('[data-undo]'),redo=root.querySelector('[data-redo]'),empty=root.querySelector('[data-empty]'),gridBtn=root.querySelector('[data-grid]')
+ const meter=root.querySelector('.art-budget')
+ function budget(){
+   const pc=Math.min(100,Math.round(JSON.stringify(history.lines).length/LIMIT*100))
+   meter.querySelector('b').style.width=pc+'%';meter.querySelector('span').textContent=pc+'%';meter.classList.toggle('warning',pc>=90)
+ }
  function sync(){
-   paint(cv,lines)
-   undo.disabled=!lines.length&&!prior.length;empty.disabled=!lines.length
-   remaining=LIMIT-JSON.stringify(lines).length-7
-   save(lines)
+   paint(cv,history.lines)
+   undo.disabled=!history.canUndo;redo.disabled=!history.canRedo;empty.disabled=!history.lines.length
+   remaining=LIMIT-JSON.stringify(history.lines).length-7;budget()
+   save(history.lines.slice())
  }
  function select(attr,value){
    for(const b of root.querySelectorAll('[data-'+attr+']'))b.setAttribute('aria-pressed',String(+b.dataset[attr]===value))
  }
  root.querySelectorAll('[data-pig]').forEach(b=>b.onclick=()=>{pig=+b.dataset.pig;select('pig',pig)})
  root.querySelectorAll('[data-pen]').forEach(b=>b.onclick=()=>{pen=+b.dataset.pen;select('pen',pen)})
- undo.onclick=()=>{if(pointer!==null)return;if(lines.length)lines.pop();else{lines=prior;prior=[]}sync()}
- empty.onclick=()=>{if(pointer!==null)return;prior=lines;lines=[];sync()}
- const enc=n=>Math.max(0,Math.min(255,Math.round(n*255))).toString(16).padStart(2,'0')
+ undo.onclick=()=>{if(history.undo())sync()}
+ redo.onclick=()=>{if(history.redo())sync()}
+ empty.onclick=()=>{if(history.clear())sync()}
+ const showGrid=()=>{cv.classList.toggle('guide',grid);gridBtn.setAttribute('aria-pressed',String(grid))}
+ gridBtn.onclick=()=>{grid=!grid;showGrid();storage.set('gq-art-grid',grid)}
  function point(e){
    const r=cv.getBoundingClientRect()
-   return enc((e.clientX-r.left)/r.width)+enc((e.clientY-r.top)/r.height)
+   return artPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
  }
  cv.onpointerdown=e=>{
    if(pointer!==null||e.button!==0)return
-   if(lines.length>=220||remaining<7){toast('Lienzo lleno. Deshaz un trazo o termina tu dibujo.');return}
+   if(history.lines.length>=220||remaining<7){toast('Lienzo lleno. Deshaz un trazo o termina tu dibujo.');return}
    e.preventDefault();cv.setPointerCapture(e.pointerId);pointer=e.pointerId
-   last=point(e);lines.push(''+pig+pen+last);remaining-=6;stroke(ctx,lines.at(-1))
+   last=point(e);history.begin(''+pig+pen+last);remaining-=6;stroke(ctx,history.lines.at(-1));undo.disabled=redo.disabled=empty.disabled=true
  }
  cv.onpointermove=e=>{
    if(pointer!==e.pointerId||remaining<4)return
-   const p=point(e);if(p===last)return
-   stroke(ctx,''+pig+pen+last+p);last=p;lines[lines.length-1]+=p;remaining-=4
+   // Coalesced pointer samples fill in fast, continuous strokes on touch and pen.
+   const events=e.getCoalescedEvents?.()||[];const samples=events.length?events:[e]
+   let segment=''+pig+pen+last
+   for(const item of samples){
+     if(remaining<4)break
+     const p=point(item);if(p===last)continue
+     segment+=p;last=p;history.extend(p);remaining-=4
+   }
+   if(segment.length>6)stroke(ctx,segment);budget()
  }
- cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(pointer===e.pointerId){pointer=null;sync()}}
- sync()
- return ()=>lines.slice()
+ cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(pointer===e.pointerId){pointer=null;history.end();sync()}}
+ showGrid();sync()
+ return ()=>history.lines.slice()
 }
 function downloadPaper(canvas){
  const out=document.createElement('canvas');out.width=out.height=640
@@ -66,6 +81,8 @@ const lessons=[
  ['Gatito','🐱',['Dos ojos curiosos|Uno a cada lado, un poco más arriba del centro.','Una nariz pequeña|Un triángulo invertido en el centro.','Una boca feliz|Dos curvas justo debajo de la nariz.','La cabeza|Un óvalo grande que rodee todo el centro.','Las orejas|Dos triángulos arriba, uno a cada lado.','Los bigotes|Tres líneas a cada lado de la cara.','Un toque personal|Ponle rayas, un lazo o una corona.']],
  ['Robot','🤖',['Ojos luminosos|Dos cuadrados a media altura.','Boca de metal|Una rejilla ancha debajo del centro.','Cabeza|Un rectángulo grande con esquinas redondas.','Antena|Una línea arriba, rematada con una bolita.','Auriculares|Dos círculos en los extremos izquierdo y derecho.','Botones|Tres botones de colores en la frente.','Cuello|Un pequeño resorte en el borde de abajo.']],
  ['Paisaje','🌋',['Las montañas|Dibuja dos cumbres en el centro.','El sol|Un círculo en la esquina superior derecha.','Las nubes|Unas curvas en la parte alta.','El lago|Un óvalo que ocupe la parte de abajo.','Un velero|Un barquito pequeño en el tercio inferior.','El bosque|Tres pinos en la orilla izquierda.','El cielo|Añade aves o un arcoíris arriba.']],
+ ['Perrito','🐶',['Dos ojos|Dos círculos arriba del centro.','Nariz|Un óvalo bajo los ojos.','Hocico|Dos curvas cerca de la nariz.','Cabeza|Una forma redonda alrededor.','Orejas|Dos formas largas a ambos lados.','Cuerpo|Un óvalo debajo de la cara.','Detalle|Agrega collar, manchas o una pelota.']],
+ ['Cohete','🚀',['Ventana|Un círculo cerca del centro superior.','Cabina|Un cuerpo largo y puntiagudo.','Alas|Dos triángulos en la parte inferior.','Motor|Un rectángulo debajo del cohete.','Fuego|Llamas ondulantes que salen del motor.','Estrellas|Puntos y estrellas alrededor.','Planeta|Un planeta al fondo con anillos.']],
  ['Monstruo','👾',['Tres ojos|Alinea tres ojos grandes a media altura.','Una sonrisa|Un arco ancho en la mitad inferior.','Colmillos|Dientes puntiagudos bajo el centro.','Silueta|Un cuerpo peludo que ocupe casi todo el papel.','Cuernos|Dos espirales en la parte superior.','Patitas|Cuatro patas cortas en el borde inferior.','Manchas|Reparte manchas de colores por el cuerpo.']]
 ]
 export function partsView(root,{exit,record,reduced}){
@@ -90,7 +107,7 @@ export function partsView(root,{exit,record,reduced}){
  }
  function finish(){
    record(700,7,lessons[n][0]+' · 7 partes')
-   page(`<h1>¡Tu obra completa!</h1><p>${lessons[n][0]} · Siete partes en un lienzo</p>${board}<div class="art-actions"><button id="again">Repetir montaje</button><button id="save">Guardar PNG</button></div><button class="art-go" id="another">Otro dibujo</button>`)
+   page(`<h1>¡Tu obra completa!</h1><p>${lessons[n][0]} · Siete partes en un lienzo</p>${board}<div class="art-actions"><button id="again">Repetir montaje</button><button id="save">Guardar PNG</button><button data-dare="partes">Compartir juego</button></div><button class="art-go" id="another">Otro dibujo</button>`)
    const cv=$('.paper'),ctx=cv.getContext('2d')
    function reveal(){
      clearInterval(anim);ctx.clearRect(0,0,640,640)
@@ -126,7 +143,7 @@ export function galleryView(root,initial,{send,onExit,now}){
    if(busy)return
    busy=true
    const key=draftKey
-   try{await send({type:'art',kind,roundId:s.gallery.roundId,...data});if(kind==='draw')storage.set(key,null)}
+   try{await send({type:'art',kind,roundId:s.gallery.roundId,...data});if(kind==='draw'&&key)storage.set(key,null)}
    catch(e){toast(e.message)}finally{busy=false}
  }
  function clock(){
@@ -174,7 +191,7 @@ export function galleryView(root,initial,{send,onExit,now}){
           <button class="inspect" data-big="${i}" aria-label="Ampliar obra ${i+1}">${board}</button>
           ${final?`<strong>${count?mean.toFixed(2).replace('.',',')+' / 5':'Sin notas'}</strong>`:i===g.own?'<small>Sin voto propio</small>':g.voted?'':`<div class="marks" role="group" aria-label="Nota de obra ${i+1}">${[1,2,3,4,5].map(m=>`<button data-rate="${i}" data-val="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`}</article>`).join('')}</div>
           <dialog class="model-pop">${board}<button class="art-go">Cerrar</button></dialog>
-          ${final?host?'<button class="art-go" id="rematch">Otra partida</button>':'<p>Esperando al anfitrión</p>':g.voted?'<p id="art-count"></p>':'<button class="art-go" id="ballot" disabled>Enviar notas</button>'}`)
+          ${final?'<button class="art-go" data-dare="galeria">Compartir juego</button>':''}${final?host?'<button class="art-go" id="rematch">Otra partida</button>':'<p>Esperando al anfitrión</p>':g.voted?'<p id="art-count"></p>':'<button class="art-go" id="ballot" disabled>Enviar notas</button>'}`)
        root.querySelectorAll('[data-big]').forEach(b=>{
          paint(b.querySelector('canvas'),g.art[+b.dataset.big])
          b.onclick=()=>{paint($('.model-pop canvas'),g.art[+b.dataset.big]);$('.model-pop').showModal()}
@@ -198,7 +215,7 @@ export function galleryView(root,initial,{send,onExit,now}){
    clock()
  }
  update(initial);timer=setInterval(clock,350)
- return {update,destroy(){clearInterval(timer);if(draftKey)storage.set(draftKey,null)}}
+ return {update,destroy(){clearInterval(timer);if(draftKey&&s.gallery?.submitted)storage.set(draftKey,null)}}
 }
 
 export function passGallery(root,{exit,record}){

@@ -25,7 +25,7 @@ export function miniMap(cv,track){
 }
 export function grandPrixScene(canvas,track){
  const c=canvas.getContext('2d',{alpha:false})
- let W,H,sky,horizon,f
+ let W,H,sky,horizon,f,view
  const rect=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
  function poly(color,...p){
    c.beginPath();c.moveTo(p[0],p[1])
@@ -56,7 +56,7 @@ export function grandPrixScene(canvas,track){
  function scenery(x,y,k,i,s){
    if(k<.18||x< -k*22||x>W+k*22)return
    c.save();c.translate(x,y);c.scale(k*s,k)
-   if(i%17===0){
+   if(track.theme==='city'&&i%3===0){rect('#263247',0,-12,6,12);for(let r=0;r<5;r++)for(let q=0;q<3;q++)rect((i+r+q)%3?'#fdee9a':'#48c9ef',.5+q*1.7,-11+r*2,1.1,.8)}else if(track.theme==='desert'&&i%5!==0){rect('#326e45',0,-4,.6,4);rect('#326e45',-1,-3,1.2,.45);rect('#326e45',-1,-4,.45,1.4);rect('#326e45',.5,-2.6,1,.45);rect('#326e45',1,-3.4,.45,1.2)}else if(i%17===0){
      // Spectator tribunes, alternating shirt colours.
      poly('#2a385a',0,0,17,0,17,-8,1,-4)
      rect('#10203c',.6,-9,.38,9);rect('#f3f3f5',-.7,-9,18,.55)
@@ -76,15 +76,15 @@ export function grandPrixScene(canvas,track){
    }
    c.restore()
  }
- return (g,reduced)=>{
+ return (g,reduced,{guide=false,camera='cockpit'}={})=>{
    const width=canvas.clientWidth,height=canvas.clientHeight
    if(!width||!height)return
-   if(width!==W||height!==H){
+   if(width!==W||height!==H||view!==camera){view=camera;
      W=width;H=height
      const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(1700000/(W*H)))
      canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale)
      c.setTransform(scale,0,0,scale,0,0)
-     horizon=H*(W>H?.37:.41);f=Math.min(W*.83,H*.96)
+     horizon=H*(camera==='hood'?(W>H?.43:.47):(W>H?.37:.41));f=Math.min(W*.83,H*.96)
      sky=c.createLinearGradient(0,0,0,horizon)
      track.sky.forEach((col,i)=>sky.addColorStop(i/2,col))
    }
@@ -94,21 +94,21 @@ export function grandPrixScene(canvas,track){
    const X=cam.x-cam.dz*g.x,Z=cam.z+cam.dx*g.x
    rect(sky,0,0,W,horizon+3)
    const sun=mod(W*.6-a*W*.24,W*1.7)
-   dot('#ffefca55',sun,horizon*.59,H*.113);dot('#fff6ce',sun,horizon*.59,H*.07)
+   dot(track.theme==='city'?'#a6bdff33':'#ffefca55',sun,horizon*.59,H*.113);dot(track.theme==='city'?'#cfddff':'#fff6ce',sun,horizon*.59,H*.07)
    for(let row=0;row<2;row++){
      const step=Math.max(30,H*.092),shift=a*120*(row+1)
      for(let i=-2;i<W/step+2;i++){
        const n=i+Math.floor(shift/step),x=i*step-mod(shift,step)
        const peak=horizon-H*(.04+.1*(.52+.48*Math.sin(n*17)))/(row+1)
-       poly(row?'#406580':'#7489a7',x-step*1.4,horizon,x,peak,x+step*1.4,horizon)
-       if(!row)poly('#ffefef88',x-step*.37,peak+(horizon-peak)*.27,x,peak,x+step*.28,peak+(horizon-peak)*.2,x,peak+(horizon-peak)*.14)
+       if(track.theme==='city'){rect(row?'#292842':'#403a68',x,peak,step*.78,horizon-peak);for(let wy=peak+7;wy<horizon-5;wy+=12)for(let wx=x+5;wx<x+step*.7;wx+=10)if((n+Math.round(wy)+Math.round(wx))%3)rect('#ffdc9b99',wx,wy,3,5)}else poly(track.theme==='desert'?(row?'#a87557':'#cca48b'):(row?'#406580':'#7489a7'),x-step*1.4,horizon,x,peak,x+step*1.4,horizon)
+       if(!row&&track.theme!=='city'&&track.theme!=='desert')poly('#ffefef88',x-step*.37,peak+(horizon-peak)*.27,x,peak,x+step*.28,peak+(horizon-peak)*.2,x,peak+(horizon-peak)*.14)
      }
    }
    rect(track.turf[0],0,horizon,W,H)
    const project=(p,side=0)=>{
      const x=p.x-p.dz*side-X,z=p.z+p.dx*side-Z,depth=x*dx+z*dz
      const k=f/Math.max(.2,depth)
-     return {depth,x:W*.5+(-x*dz+z*dx)*k,y:horizon+k*1.32,k}
+     return {depth,x:W*.5+(-x*dz+z*dx)*k,y:horizon+k*(camera==='hood'?2.05:1.32),k}
    }
    const cars=g.rivals.map(r=>({...r,dist:mod(r.d-g.d,track.length)})).filter(r=>r.dist<176&&r.dist>1)
    function strip(a,b,x1,x2,color,h=0){
@@ -126,6 +126,7 @@ export function grandPrixScene(canvas,track){
      if(i>2&&a.y< H)strip(a,b,-55,55,meter%16<8?track.turf[0]:track.turf[1])
      strip(a,b,-7.9,7.9,'#acb0b2')
      strip(a,b,-6.45,6.45,meter%16<8?'#424656':'#454955')
+     if(guide&&meter%6<3){const limit=track.at(first+i).brake;const tone=g.v>limit+5?'#ff526b':g.v>limit-5?'#fbcf59':'#65f5b1';strip(a,b,-.35,.35,tone)}
      for(const s of [-1,1]){
        strip(a,b,s*5.85,s*6.04,'#fcfff4')
        strip(a,b,s*6.04,s*7.03,stripe?'#ff3945':'#fff7df')

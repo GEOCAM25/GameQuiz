@@ -1,7 +1,9 @@
 // Closed, arc-length sampled racing lines. The map and driver's view use the same points.
 export const tracks=[
  {name:'Bahía del Sol',place:'Costa · 3 vueltas',sky:['#368edc','#b7edff','#fff4c9'],turf:['#61af57','#71ba5e'],path:[[50,85],[20,85],[8,70],[10,34],[24,13],[51,12],[59,25],[46,48],[75,47],[89,29],[100,46],[90,79],[70,85]]},
- {name:'Cumbre Violeta',pace:1.08,place:'Montaña · 3 vueltas',sky:['#5639ac','#fa96ab','#ffcf89'],turf:['#597449','#658554'],path:[[48,90],[16,90],[4,70],[22,50],[6,25],[20,6],[46,7],[57,29],[75,30],[85,16],[101,26],[94,58],[66,61],[75,84]]}
+ {name:'Cumbre Violeta',pace:1.08,theme:'mountain',place:'Montaña · 3 vueltas',sky:['#5639ac','#fa96ab','#ffcf89'],turf:['#597449','#658554'],path:[[48,90],[16,90],[4,70],[22,50],[6,25],[20,6],[46,7],[57,29],[75,30],[85,16],[101,26],[94,58],[66,61],[75,84]]},
+ {name:'Ciudad Neón',theme:'city',place:'Urbano nocturno · 3 vueltas',sky:['#111234','#3e397e','#f193ad'],turf:['#3c465b','#4b536b'],path:[[46,88],[16,88],[8,73],[8,35],[22,15],[45,15],[45,44],[68,44],[74,13],[98,22],[99,64],[85,80],[65,80]]},
+ {name:'Desierto Ámbar',theme:'desert',place:'Desierto · 3 vueltas',sky:['#3c91d0','#f8d1a0','#ffedc0'],turf:['#c49761','#d3aa6f'],path:[[49,90],[19,90],[6,70],[16,46],[37,37],[23,15],[57,10],[80,18],[99,49],[89,71],[71,65],[63,86]]}
 ]
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export function circuit(spec){
@@ -45,9 +47,10 @@ export function circuit(spec){
  }
  return {...spec,points,at,length,sample}
 }
-export function grid(track){
- return {d:0,x:0,v:0,steer:0,time:0,laps:[],lapStart:0,hit:0,off:false,finish:false,
- rivals:[0,1,2,3,4].map(i=>({d:8+7*i,x:[-2.4,2.4,-2.1,2.1,-2.7][i],v:0,skill:(.85+i*.046)*(track.pace||1),id:i}))}
+export const GP_DIFFICULTIES={rookie:.88,normal:1,pro:1.12}
+export function grid(track,difficulty='normal'){
+ return {d:0,x:0,v:0,steer:0,time:0,laps:[],lapStart:0,hit:0,off:false,finish:false,energy:100,boosting:false,
+ rivals:[0,1,2,3,4].map(i=>({d:8+7*i,x:[-2.4,2.4,-2.1,2.1,-2.7][i],v:0,skill:(.85+i*.046)*(track.pace||1)*(GP_DIFFICULTIES[difficulty]||1),id:i}))}
 }
 export const position=g=>1+g.rivals.filter(r=>r.d>g.d).length
 export const clockText=t=>Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')
@@ -55,8 +58,13 @@ export function drive(track,g,input,dt){
  if(g.finish)return
  const road=track.at(g.d),v=g.v
  g.time+=dt;g.hit=Math.max(0,g.hit-dt)
- const gas=input.gas?16*(1-(v/91)**2):-(4+v*.04)
- g.v=clamp(v+(input.brake?-31:gas-(g.off&&v>20?69:0))*dt,0,90)
+ const energy=g.energy??100
+ if(!input.boost)g.boostLocked=false
+ if(energy<1)g.boostLocked=true
+ g.boosting=!!input.boost&&!g.boostLocked&&!!input.gas&&!input.brake&&!g.off&&v>12&&energy>=1
+ g.energy=clamp(energy+(g.boosting?-28:input.brake?25:Math.abs(road.curve)<.007?8:4)*dt,0,100)
+ const top=g.boosting?103:91,gas=input.gas?16*(1-(v/top)**2)+(g.boosting?9:0):-(4+v*.04)
+ g.v=clamp(v+(input.brake?-31:gas-(g.off&&v>20?69:0))*dt,0,g.boosting?102:Math.max(90,v-dt*12))
  g.steer+=(input.steer-g.steer)*Math.min(1,dt*9)
  const drift=road.curve*g.v*g.v
  const force=clamp(drift*.075,-10,10)
