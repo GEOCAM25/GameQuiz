@@ -43,9 +43,18 @@ export function resultTitle(s,player,sorted,personal){
  else if(s.players.length>1)title=sorted[0].score===sorted[1].score?'¡Empate en la cima!':'¡Ganó '+esc(sorted[0].name)+'!'
  else if(target!=null)title=player.score>target?'¡Superaste el reto!':player.score===target?'¡Empate!':'¡A por la revancha!'
  else if(player.correct===s.total)title=timed.includes(id)?'¡Circuito completo!':'¡Perfecto!'
- const badge=target!=null?'Marca a superar · '+target+' pts':personal?'★ Nuevo récord personal':label(id)
- const sub=id==='ludo'?esc(s.history[0]?.explanation):timed.includes(id)?'Completaste '+player.correct+' de '+s.total+(id==='golf'?' hoyos.':' pistas.'):'Acertaste '+player.correct+' de '+s.total+' retos.'
- return `<span class="badge7">${badge}</span><h1>${title}</h1><p>${sub}</p>`
+ const badge=target!=null?'Marca a superar · '+target+' pts':personal?'★ Nuevo récord personal':''
+ let sub=id==='ludo'?esc(s.history[0]?.explanation):timed.includes(id)?'Completaste '+player.correct+' de '+s.total+(id==='golf'?' hoyos.':' pistas.'):'Acertaste '+player.correct+' de '+s.total+' retos.'
+ if(id==='bachillerato'){
+   if(s.players.length===1)title='¡Bachillerato completado!'
+   sub=`Sumaste ${player.score} puntos en ${s.history.length} rondas.`
+ }else if(id==='impostor'){
+   sub=`Ganaste ${player.correct} de ${s.history.length} rondas.`
+ }else if(id==='bingo'&&s.bingo){
+   if(s.bingo.winner===s.me)title='¡Bingo! Completaste tu cartón'
+   sub=`Marcaste ${s.bingo.marks.length} números. Salieron ${s.bingo.called.length} bolitas.`
+ }
+ return `${badge?`<span class="badge7">${badge}</span>`:''}<h1>${title}</h1><p>${sub}</p>`
 }
 export function scoreStats(s,p){
  const id=s.settings.mode
@@ -53,6 +62,14 @@ export function scoreStats(s,p){
    if(s.settings.pass)p=s.players.find(x=>x.id===s.ludo.winner)
    const seat=s.ludo.seats.find(x=>x.id===p.id)
    return [[p.score,s.settings.pass?'Puntos del ganador':'Puntos'],[seat.captures,'Capturas'],[seat.pieces.filter(d=>d===56).length,'En meta'],[s.ludo.rolls,'Tiradas totales']]
+ }
+ if(id==='bingo'&&s.bingo){
+   const b=s.bingo
+   return [[p.score,'Puntos'],[b.called.length,'Bolitas'],[b.marks.length,'Marcados'],[b.lineWinner===p.id?'Sí':'No','Primera línea']]
+ }
+ if(id==='bachillerato'||id==='impostor'){
+   const points=s.history.map(h=>h.mine?.points||0)
+   return [[p.score,'Puntos'],[s.history.length,'Rondas'],[Math.max(0,...points),'Mejor ronda'],[id==='bachillerato'?points.filter(n=>n>0).length:p.correct,id==='bachillerato'?'Con puntos':'Ganadas']]
  }
  if(timed.includes(id)){
    const cleared=s.history.map(h=>h.mine).filter(a=>a?.correct)

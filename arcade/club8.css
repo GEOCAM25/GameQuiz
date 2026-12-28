@@ -392,3 +392,6 @@ body:is([data-game=reaction],[data-game=bingo],[data-game=bachillerato]){--match
  body:not(.reduced) .finish-game{animation:arrive .28s ease-out both}
  body:not(.reduced) .setup-art img{animation:arrive .21s ease-out both}
 }
+
+.finish-game+.badge7{display:block;width:fit-content;margin:0 auto 12px}
+.last-played{position:absolute;bottom:calc(100% + 8px);left:9px;background:#201549e6;color:white;border:1px solid #fff5;border-radius:18px;font-size:12px;line-height:1.25;font-weight:800;padding:4px 9px}

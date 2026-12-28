@@ -54,7 +54,7 @@ export function bindSearch(root,filter,initial=''){
   refresh()
 }
 
-function cards(list) {
+function cards(list,recent=[]) {
   const liked=favorites()
   if(!list.length)return `<div class="panel empty-state"><h2>Aún no tienes favoritos</h2><p>Toca el corazón en cualquier juego para guardarlo aquí.</p><button class="btn btn-primary" data-filter="all">Explorar todos</button></div>`
   return `<div class="shelf">${list.map(id=>{
@@ -65,6 +65,7 @@ function cards(list) {
       <button class="tile-body" data-game="${id}">
         <span class="cover"><img src="${coverPath(id)}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">LOCAL</span>':id==='duel-online'?'<span class="duel-tag">ONLINE</span>':''}</span>
         <span class="tile-info">
+          ${recent.includes(id)?'<span class="last-played">Volver a jugar</span>':''}
           <strong>${name}</strong>
           <span class="tile-meta">${icon('users')} ${players} <i></i> ${icon('clock')} ${m.minutes}</span>
           <span class="play-disc">${icon('play')}</span>
@@ -96,6 +97,7 @@ export function homeHTML(all,filter) {
   const record=storage.get('gq-cup',null)
   const today=record?.day===cupDay()?record:null
   const top=favorites(),recent=recentGames(readProgress())
+  const featured=[...new Set([...recent,...order])].slice(0,4)
   return `<section class="cup-hero">
     <div class="twinkles" aria-hidden="true">${[1,2,3,4,5].map(()=>'<i></i>').join('')}</div>
     <div class="cup-copy">
@@ -110,8 +112,8 @@ export function homeHTML(all,filter) {
   </section>
   <div class="shelf-title"><h2>${icon('chart')} Tu progreso</h2><button data-nav="progress">Ver detalle ${icon('arrow')}</button></div>
   ${progressStatsHTML(undefined,true)}
-  <div class="shelf-title"><h2>${icon('gamepad')} ${recent.length?'Volver a jugar':'Juegos destacados'}</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
-  ${cards(recent.length?recent:order.slice(0,4))}
+  <div class="shelf-title"><h2>${icon('gamepad')} ${recent.length?'Para ti':'Juegos destacados'}</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
+  ${cards(featured,recent)}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
   ${cards(['football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
