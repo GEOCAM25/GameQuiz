@@ -200,7 +200,7 @@ export function createDuel(root,{loadBank,exit,reduced,onOnline}) {
         ${avatar(j)}<strong>${esc(name)}</strong><b>${g.scores[j]}</b>
         <span>Mejor tiempo</span><strong>${timing(g.fastest[j])}</strong></div>`).join('')}</div>
       <div class="dialog-actions"><button class="btn btn-primary" data-duel="again">Revancha</button>
-        <button class="btn btn-outline" data-duel="setup">Cambiar duelo</button><button class="btn btn-text" data-duel="leave">Inicio</button></div>
+        <button type="button" class="btn btn-outline" data-dare="duel">Compartir juego</button><button class="btn btn-outline" data-duel="setup">Cambiar duelo</button><button class="btn btn-text" data-duel="leave">Inicio</button></div>
       <details class="panel"><summary>Revisar respuestas</summary><ol>${summary}</ol></details>
     </section>`
     Audio.sfx('win')

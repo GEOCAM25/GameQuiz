@@ -395,3 +395,15 @@ body:is([data-game=reaction],[data-game=bingo],[data-game=bachillerato]){--match
 
 .finish-game+.badge7{display:block;width:fit-content;margin:0 auto 12px}
 .last-played{position:absolute;bottom:calc(100% + 8px);left:9px;background:#201549e6;color:white;border:1px solid #fff5;border-radius:18px;font-size:12px;line-height:1.25;font-weight:800;padding:4px 9px}
+
+/* Shared social sheet for game cards, scores and room invites. */
+.gq-share-sheet{display:grid;gap:12px}
+.gq-share-preview{margin:0;padding:14px 15px;background:#f2f0ff;border-radius:14px;color:#352c62;white-space:pre-line;overflow-wrap:anywhere;font-weight:700}
+.gq-share-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gq-share-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:78px;background:#f5f4fa;color:#242343;text-decoration:none;border-radius:15px;padding:8px 3px;font-size:.76rem;text-align:center}
+.gq-share-choice:hover,.gq-share-choice:focus-visible{background:#ece8ff;outline:2px solid #7561f4;outline-offset:2px}
+.gq-share-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-size:1.4rem;font-weight:900;color:white;line-height:1;font-family:system-ui,sans-serif}
+.gq-social-whatsapp{background:#169b62}.gq-social-telegram{background:#168ab7}.gq-social-facebook{background:#1768ce}.gq-social-x{background:#20212a}
+.gq-share-sheet>.field{margin:0}.gq-share-sheet .input{font-size:16px;min-width:0;width:100%;overflow-wrap:anywhere}
+.gq-share-sheet .hint,.gq-share-status{font-size:.85rem;margin:0}.gq-share-status{min-height:1em;color:#315c4f;font-weight:700}
+@media(max-width:355px){.gq-share-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -272,7 +272,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    }
    if(s.phase==='results'){
      const el=$('#table-result');
-     if(el.hidden){el.hidden=false;el.innerHTML=`<section><h2>${g.winner===-1?'Empate':g.ids[g.winner]===s.me?'¡Ganaste!':'Ganó '+esc(name(g.ids[g.winner]))}</h2><p>${esc(g.reason)}</p><p>${g.shots} tiros</p>${s.code==='SOLO'||s.hostId===s.me?'<button id="table-replay" class="btn btn-primary">Revancha</button>':'<p>Esperando al anfitrión…</p>'}<button id="table-back" class="btn btn-outline">Salir</button></section>`;$('#table-back').onclick=onExit;if($('#table-replay'))$('#table-replay').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))}
+     if(el.hidden){el.hidden=false;el.innerHTML=`<section><h2>${g.winner===-1?'Empate':g.ids[g.winner]===s.me?'¡Ganaste!':'Ganó '+esc(name(g.ids[g.winner]))}</h2><p>${esc(g.reason)}</p><p>${g.shots} tiros</p>${s.code==='SOLO'||s.hostId===s.me?'<button id="table-replay" class="btn btn-primary">Revancha</button>':'<p>Esperando al anfitrión…</p>'}<button type="button" class="btn btn-outline" data-dare="pool">Compartir juego</button><button id="table-back" class="btn btn-outline">Salir</button></section>`;$('#table-back').onclick=onExit;if($('#table-replay'))$('#table-replay').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))}
    }
  }
  function frame(ms){

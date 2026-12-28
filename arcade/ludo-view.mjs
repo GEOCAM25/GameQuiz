@@ -84,7 +84,7 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
    const description=i=>choices.find(m=>m.piece===i).label
    if(g.winner){
      const winner=g.seats.find(p=>p.id===g.winner)
-     turn.innerHTML=`<div class="dice-line">${die(g.die||g.last||6)}<b>🏆 ¡Ganó ${esc(winner.name)}!</b></div>`
+     turn.innerHTML=`<div class="dice-line">${die(g.die||g.last||6)}<b>🏆 ¡Ganó ${esc(winner.name)}!</b></div><button type="button" class="btn btn-outline full" data-dare="ludo">Compartir juego</button>`
      if(rolled&&!reduced)$('.dice8>div').classList.add('roll8')
      return
    }

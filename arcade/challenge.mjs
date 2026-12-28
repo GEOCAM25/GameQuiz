@@ -1,17 +1,18 @@
 import {MODES} from './catalog.mjs'
 import {validSettings} from './engine.mjs'
-import {esc,toast,modal} from './ui.mjs'
+import {esc} from './ui.mjs'
+import {cleanShareURL,sharePayload} from './share.mjs'
 const timed=['motor','golf','race']
-const seeded=['trivia','numbers','words','memory','stroop','sequence','balance','reaction','party']
+const seeded=['blind','trivia','numbers','words','memory','stroop','sequence','balance','reaction','party']
 const label=id=>id==='duel'?'Duelo en mesa':MODES.find(g=>g.id===id)?.name
 export function challengeURL(url,id,match,points){
- const u=new URL(url)
- u.search='';u.hash=''
+ const u=cleanShareURL(url)
  u.searchParams.set('juego',id)
  if(match&&[...seeded,...timed].includes(id)){
    const p=u.searchParams
    p.set('marca',points)
    for(const k of ['count','time','difficulty','category'])p.set(k,match.settings[k])
+   if(id==='blind')p.set('blindVariant',match.settings.blindVariant||'rounds');
    if(match.code==='SOLO'&&seeded.includes(id))p.set('serie',match.seed)
  }
  return u.href
@@ -19,7 +20,7 @@ export function challengeURL(url,id,match,points){
 export function parseChallenge(url){
  const p=new URL(url).searchParams,id=p.get('juego')
  if(!label(id))return null
- const config=validSettings({mode:id,count:p.get('count'),time:p.get('time'),difficulty:p.get('difficulty'),category:p.get('category')})
+ const config=validSettings({mode:id,count:p.get('count'),time:p.get('time'),difficulty:p.get('difficulty'),category:p.get('category'),blindVariant:p.get('blindVariant')})
  const seed=p.get('serie')
  if(seeded.includes(id)&&/^\d{1,10}$/.test(seed)&&+seed<2147483648)config.challengeSeed=+seed
  const mark=p.get('marca')
@@ -27,14 +28,12 @@ export function parseChallenge(url){
  return {id,config}
 }
 export async function dare(id,match,points){
+ const name=label(id)
+ if(!name)return
  const url=challengeURL(location.href,id,match,points)
- const text=(match&&[...timed,...seeded].includes(id)?'Hice '+points.toLocaleString('es-CL')+' puntos en '+label(id)+'. ¿Te atreves a superarme?':'¿Jugamos '+label(id)+'?')+' 🎮'
- try{
-   if(navigator.share)await navigator.share({title:'GameQuiz',text,url})
-   else{await navigator.clipboard.writeText(text+' '+url);toast('¡Enlace copiado! Pégalo en el chat de tu grupo.')}
- }catch(err){
-   if(err.name!=='AbortError')modal('Comparte el reto',`<p>${esc(text)}</p><input aria-label="Enlace del juego" class="input" readonly value="${esc(url)}">`)
- }
+ const score=Number.isFinite(points)?points:null
+ const text=(match&&score!==null&&[...timed,...seeded].includes(id)?'Hice '+score.toLocaleString('es-CL')+' puntos en '+name+'. ¿Te atreves a superarme?':'¿Jugamos '+name+'?')+' 🎮'
+ return sharePayload({title:name+' · GameQuiz',text,url},'Comparte '+name)
 }
 export function resultTitle(s,player,sorted,personal){
  const id=s.settings.mode,target=s.settings.target

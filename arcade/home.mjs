@@ -3,15 +3,15 @@ import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 import {progressStatsHTML,readProgress} from './progress.mjs'
 
-const order = ['formula','snake','partes','galeria','football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
+const order = ['formula','snake','partes','galeria','blind','football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
   online:['En línea',order.filter(id=>id!=='duel'&&!MODES.find(m=>m.id===id)?.soloOnly)],
   sports:['Deportes',['formula','football','motor','race','golf','bowling','pool']],
   party:['Para la fiesta',['galeria','partes','football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
-  mind:['Ingenio',['partes','ludo','trivia','cruci','numbers','words','balance','sequence']],
-  quick:['Agilidad',['snake','formula','football','motor','race','memory','reaction','stroop']],
+  mind:['Ingenio',['partes','blind','ludo','trivia','cruci','numbers','words','balance','sequence']],
+  quick:['Agilidad',['blind','snake','formula','football','motor','race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
 }
 export function favorites() {
@@ -25,7 +25,7 @@ export function favorite(id) {
 }
 
 export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id)+'.webp'
-const aliases={formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
+const aliases={blind:'teclado ciego escribir mecanografia qwerty palabras frases rapidez',formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
 const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 function title(id){return names[id]||(id==='duel'?'Duelo en mesa':MODES.find(m=>m.id===id).name)}
 export function filteredGames(filter,term=''){
@@ -116,7 +116,7 @@ export function homeHTML(all,filter) {
   ${cards(featured,recent)}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
-  ${cards(['galeria','football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
+  ${cards(['galeria','blind','football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
   ${classic()}`
 }
 function classic() {

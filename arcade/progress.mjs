@@ -64,7 +64,11 @@ export function roomProgress(state,now=Date.now()){
  let completed=state.phase==='results'||state.phase==='reveal'&&history.length>=state.total&&state.settings.mode!=='bachillerato',total=history.length,detail='',win=null,acted=total>0;
  const kind=state.settings.pass||state.code==='COMPARTIDO'?'shared':state.code==='SOLO'?'solo':'online';
  let correct=n(p.correct),score=n(p.score),streak=n(p.bestStreak);
- if(mode==='football'){
+ if(mode==='blind'){
+  const g=state.blind,r=g?.board?.find(x=>x.id===state.me);if(!r)return null;
+  total=g.rows.length;correct=r.correct;score=r.score;completed=g.done||state.phase==='results';acted=total>0||completed;
+  detail=correct+'/5 desafíos';if(completed&&state.players.length>1){win=r.rank===1&&!r.timedOut;if(g.variant==='rounds'&&g.board.filter(x=>x.rank===1).length>1)win=null;}else if(completed&&kind==='solo')win=state.settings.target!=null?score===+state.settings.target?null:score>+state.settings.target:correct===5;
+ }else if(mode==='football'){
   const g=state.football;if(!g?.stats||!g.stats.played)return null;
   completed=g.phase==='finished';total=completed?1:0;acted=g.playMs>=1000||completed;
   const st=g.stats;score=st.goals*200+st.assists*100+(completed?(g.winner===null?100:g.winner===st.team?300:0):0);correct=st.goals;
@@ -101,8 +105,8 @@ export function roomProgress(state,now=Date.now()){
   else if(completed&&kind==='solo'&&state.total>0&&correct===state.total)win=true;
  }
  if(!acted&&!completed&&!state.myAnswer)return null;
- const key7=[mode,state.total,state.settings.difficulty,state.settings.category,state.settings.time,state.settings.variant,mode==='motor'?'v9-'+p.vehicle:''].join('|');
- return {id:roomIdentity(state),key7,date:now,startedAt:n(state.startedAt),mode,cup:!!state.settings.day,kind,score,correct,total,streak,completed,final:state.phase==='results',revision:mode==='football'?(state.football?.stats?.goals||0)+(state.football?.stats?.assists||0)+(completed?10000:0):state.version,win,detail,accuracy:quizModes.has(mode)};
+ const key7=[mode,state.total,state.settings.difficulty,state.settings.category,state.settings.time,state.settings.variant,mode==='motor'?'v9-'+p.vehicle:mode==='blind'?state.blind?.variant:''].join('|');
+ return {id:roomIdentity(state),key7,date:now,startedAt:n(state.startedAt),mode,cup:!!state.settings.day,kind,score,correct,total,streak,completed,final:state.phase==='results',revision:mode==='blind'?state.blind?.seq:mode==='football'?(state.football?.stats?.goals||0)+(state.football?.stats?.assists||0)+(completed?10000:0):state.version,win,detail,accuracy:quizModes.has(mode)};
 }
 export function recordRoomProgress(state,store=storage,now=Date.now()){return upsertProgress(roomProgress(state,now),store);}
 export function recordTableDuel(row,store=storage){return upsertProgress(duelRow(row,store.get('gq3-profile',{})),store);}

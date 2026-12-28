@@ -27,8 +27,8 @@ test('46 categorías y 4849 preguntas externas válidas',()=>{
  }
  assert.equal(total,4849)
 })
-test('26 modalidades y sus portadas',()=>{
- assert.equal(MODES.length,26)
+test('27 modalidades y sus portadas',()=>{
+ assert.equal(MODES.length,27)
  for(const {id} of MODES){
   assert.ok(existsSync('arcade/media/'+(id==='duel-online'?'duel':id)+(id==='football'?'.svg':'.webp')))
   if(id==='cruci'){assert.equal(JSON.parse(readFileSync('data/cruci-chile.json')).levels.length,20);continue}
