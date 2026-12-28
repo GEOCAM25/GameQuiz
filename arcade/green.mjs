@@ -1,9 +1,11 @@
+import {guideLight} from './studio.mjs'
 import {stage} from './world.mjs'
 import {simulateShot} from './golf.mjs'
 import {golfView,configureGolfCamera,pickGolfAngle,orbitGolf,zoomGolf,selectGolfView,recenterGolf} from './golf-camera.mjs'
 
 export function green(canvas,s){
  const w=stage(canvas,'#72d9fd',true),{T,scene,camera,box,disc,orb,group,shape,fixed}=w
+ canvas.style.background='linear-gradient(#74d3ff1c,#e6ffff99),url(arcade/media/world-islands.webp) center 20%/cover'
  const low=new T.PerspectiveCamera(54,1,1,5200)
  const c=s.question.course,X=y=>y-210,Z=x=>400-x
  const palette=[
@@ -148,6 +150,7 @@ export function green(canvas,s){
      if(endpoint.visible){const [ex,ey]=path.at(-1);endpoint.position.set(X(ey),1,Z(ex))}
      last=key
    }
+   guideLight(dots,t,3.3,reduced)
    putter.visible=ready;putter.rotation.y=-angle
    putter.position.set(bx-Math.sin(angle)*(20+21*power),0,bz+Math.cos(angle)*(20+21*power))
    if(!reduced){wind.rotation.z=t*.0007;flag.rotation.y=Math.sin(t*.003)*.42}

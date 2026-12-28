@@ -50,7 +50,7 @@ export function roundHTML(room,studying) {
     ${header(room)}
     ${!revealing?'<div class="timer-row" id="timer-row"><div class="timer-track"><i id="timer-fill"></i></div><span class="timer-label" id="timer-label"></span></div>':''}
     <section class="stage kind-${q.kind}">
-      <div class="kind-label">${icon(kind.icon)} ${kind.name}</div>
+      <div class="kind-label"><img src="arcade/media/${kind.id}.webp" alt="">${kind.name}</div>
       <h2>${studying?'Recuerda el orden':esc(q.prompt)}</h2>
       ${q.kind==='stroop'?`<div class="stroop-word" style="color:${q.ink}">${esc(q.word)}</div>`:''}
       ${q.kind==='trivia'&&q.img?`<figure class="quiz-visual"><img class="quiz-photo" alt="${esc(q.imgAlt||'Imagen temática')}" src="${esc(q.img)}" data-fallback="arcade/reference/${esc(room.settings.category)}.svg">${q.imgCredit&&q.imgSource?`<figcaption>Imagen temática · <a href="${esc(q.imgSource)}" target="_blank" rel="noopener noreferrer">${esc(q.imgCredit)}</a>${q.imgLicense?' · '+(q.imgLicenseUrl?`<a href="${esc(q.imgLicenseUrl)}" target="_blank" rel="noopener noreferrer">${esc(q.imgLicense)}</a>`:esc(q.imgLicense)):''}</figcaption>`:''}</figure>`:''}

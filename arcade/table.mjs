@@ -159,13 +159,17 @@ export function table(canvas,layer,reduced){
      const f=reduced?1:Math.max(0,Math.min(1,(elapsed-p.wait)/p.duration))
      const index=f*(p.steps.length-1),a=p.steps[Math.floor(index)],b=p.steps[Math.ceil(index)],k=index%1
      const [x,y,z]=a.map((n,i)=>n+(b[i]-n)*k)
-     const hop=Math.sin(k*Math.PI)*(p.long?1.5:.42)
+     const arc=4*k*(1-k),hop=arc*(p.long?1.5:.46)
+     const bounce=reduced||p.steps.length<2?0:Math.sin(Math.PI*2*k)*.068
+     m.base.scale.set(1-bounce*.5,1+bounce,1-bounce*.5)
+     m.base.rotation.x=(b[2]-a[2])*.055*arc
      m.g.position.set(x,y+hop,z)
      m.shade.position.set(x,y+.011,z)
      m.shade.scale.setScalar(p.scale*(1-hop*.36))
      m.g.scale.setScalar(p.scale)
      m.base.rotation.z=-(b[0]-a[0])*.06*Math.sin(k*Math.PI)
      m.beacon.visible=p.lit
+     if(p.lit&&!reduced)m.beacon.rotation.y=elapsed*.004
      m.beacon.position.y=1.7+(reduced?0:Math.sin(elapsed*.013)*.12)
      if(f<1||p.lit&&!reduced&&elapsed<1500)moving=true
    }

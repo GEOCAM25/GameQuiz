@@ -1,3 +1,4 @@
+import {studioMaterial} from './studio.mjs'
 import {characterFor,sanitizeLook} from './characters.mjs'
 
 // Original toy-like avatar geometry. One factory per scene, shared geometry/
@@ -8,7 +9,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
  const geo=(name,detail)=>{
    const key=name+detail
    if(!forms.has(key)){
-     const hi=detail==='high',steps=hi?16:8
+     const hi=detail==='high',steps=hi?20:9
      forms.set(key,name==='orb'?new T.SphereGeometry(1,steps,hi?11:5):
        name==='box'?new T.BoxGeometry(1,1,1):name==='cone'?new T.ConeGeometry(1,1,steps):
        name==='disc'?new T.CylinderGeometry(1,1,1,steps):name==='rock'?new T.DodecahedronGeometry(1,0):
@@ -17,7 +18,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    return forms.get(key)
  }
  const mat=color=>{
-   if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.64,metalness:.045}))
+   if(!materials.has(color))materials.set(color,studioMaterial(T,{color,roughness:.47,metalness:.045}))
    return materials.get(color)
  }
  let batchMaterial
@@ -43,7 +44,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
    g.computeBoundingSphere();owned.add(g)
-   if(!batchMaterial)batchMaterial=new T.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.64,metalness:.04})
+   if(!batchMaterial)batchMaterial=studioMaterial(T,{vertexColors:true,color:0xffffff,roughness:.47,metalness:.04})
    group.add(new T.Mesh(g,batchMaterial))
  }
  function build(input,options={}){

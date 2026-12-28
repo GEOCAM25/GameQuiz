@@ -6,6 +6,7 @@ import {buildVehicle} from './garage.mjs'
 export function coast(canvas,c,people,me){
  const w=stage(canvas,c.sky),{box,disc,orb,shape,camera,group,fixed,scene}=w
  const parts=[],cars=new Map(),night=c.zone===2,desert=c.zone===1
+ canvas.style.background=night?'linear-gradient(#683bd02b,#ad62ff59),url(arcade/media/world-cosmos.webp) center 30%/cover':desert?'linear-gradient(#ff783fc4,#ffdc72b8),url(arcade/media/world-islands.webp) center 28%/cover':'linear-gradient(#03bfff1c,#fffb),url(arcade/media/world-islands.webp) center 23%/cover'
  const random=i=>.5+.5*Math.sin(i*7.3408)
  const gems=[],sceneryMotion=[],palette=['#ff387f','#ff9430','#ffdd25','#34e59e','#03caff','#9a5dff']
  const road=['#5552a3','#ad5070','#36206e'][c.zone],white='#fff9e7',mint='#22eed6'
@@ -401,6 +402,7 @@ export function coast(canvas,c,people,me){
    orb('#ff5426',side*.53,.5,2.83,.3,.28,1.26,vapor)
    orb('#ffdf39',side*.53,.5,3.57,.22,.21,.99,vapor)
  }
+ let bank=0
  function draw(p,others,reduced){
    const t=reduced?0:p.f
    for(const actor of sceneryMotion){
@@ -462,6 +464,11 @@ export function coast(canvas,c,people,me){
    const from=pose(c,p.z-back,p.x*.76),aim=pose(c,p.z+11,p.x*.52)
    camera.position.set(from.x,4.67+zoom+p.y*.47,from.z)
    camera.lookAt(aim.x,.87+p.y*.34,aim.z)
+   // A gentle bank follows steering without changing the lane simulation.
+   if(!reduced){
+     bank+=(-Math.max(-1,Math.min(1,(p.dx||0)*4))*.042-bank)*.18
+     camera.rotateZ(bank)
+   }
    const sunPos=pose(c,p.z+56,15)
    sun.position.set(sunPos.x,10,sunPos.z);sun.lookAt(camera.position)
    sun.rotateX(Math.PI/2)

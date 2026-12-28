@@ -17,7 +17,7 @@ export function course(canvas,level,players,me){
  ]
  const [base,soft,contrast,hot,cream]=palettes[themed]
  const skyGrad=['#aee8ff','#b9ffee','#ffd6ed','#ffe3bb','#a9a2fa'][themed]
- canvas.style.background=`radial-gradient(circle at 80% 10%, ${cream} 0 4%, transparent 6%),linear-gradient(${level.sky}, ${skyGrad} 65%,${soft})`
+ canvas.style.background=`radial-gradient(circle at 80% 10%, ${cream} 0 4%, transparent 6%),linear-gradient(${level.sky}40, ${skyGrad}b8 65%,${soft}),url(arcade/media/world-${themed===4?'cosmos':'islands'}.webp) center 30%/cover`
  const dry=z=>z>=-6&&z<=length+8&&!level.gaps.some(([a,b])=>z>a-.7&&z<b+.7)
  const edge=(z,color=accent)=>{box(color,0,.027,-z,11.7,.055,.24);for(let j=-2;j<=2;j++)box((j+2)%2?'#20284b':cream,j*2.28,.061,-z,2.22,.026,.12)}
  // Alternating platform paving, visible supports, high-contrast landing lips.
@@ -304,11 +304,15 @@ export function course(canvas,level,players,me){
      if(!a.root.visible)continue
      const swing=p.y>0?.84:p.finish?0:Math.sin(p.f*.54)
      a.root.position.set(p.x,0,-p.z)
-     a.body.position.y=p.y+.08*Math.abs(swing)
-     a.body.rotation.x=p.finish?0:-.12
+     const air=Math.max(0,Math.min(1,p.y))
+     a.body.position.y=p.y+(reduce?0:.10*Math.abs(swing)*(1-air))
+     a.body.rotation.x=p.finish||reduce?0:-.16+air*.13
+     a.body.rotation.z=reduce?0:swing*.065*(1-air)
+     a.head.rotation.x=reduce?0:-.09*Math.abs(swing)+air*.14
+     a.shade.scale.set(.48-air*.13,.024,.39-air*.1)
      a.body.rotation.y=p.finish?0:Math.PI
      a.shade.visible=p.y>=0
-     a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79);a.arms.forEach((arm,i)=>{arm.rotation.x=(i?-1:1)*swing*.56;arm.rotation.z=p.y>0?(i?-.6:.6):0})
+     a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79);a.arms.forEach((arm,i)=>{arm.rotation.x=(i?-1:1)*swing*.56;arm.rotation.z=air*(i?1:-1)*1.06})
    }
    const x=starting?0:run.x*.83
    camera.position.set(x,starting?8.6:6.05+(reduce?0:Math.max(0,run.y*.26)),(starting?12:8.4)-run.z)

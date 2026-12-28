@@ -1,3 +1,4 @@
+import {studioMaterial} from './studio.mjs'
 // Shared low-poly stage. Static props use one instanced draw per mesh/material.
 export function stage(canvas,sky,ortho=false){
  const T=window.THREE,scene=new T.Scene(),camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.1,4000):new T.PerspectiveCamera(59,1,.1,125)
@@ -8,10 +9,12 @@ export function stage(canvas,sky,ortho=false){
  }catch{}
  const software=gl?null:canvas.getContext('2d')
  const materials=new Map()
- const forms={box:new T.BoxGeometry(),orb:new T.SphereGeometry(1,gl?14:8,gl?10:5),disc:new T.CylinderGeometry(1,1,1,gl?24:10),cone:new T.ConeGeometry(1,1,9),rock:new T.DodecahedronGeometry(1)}
- const light=new T.DirectionalLight(0xfff8df,1.05)
+ const forms={box:new T.BoxGeometry(),orb:new T.SphereGeometry(1,gl?20:9,gl?13:6),disc:new T.CylinderGeometry(1,1,1,gl?32:10),cone:new T.ConeGeometry(1,1,9),rock:new T.DodecahedronGeometry(1)}
+ const light=new T.DirectionalLight(0xfff1d8,1.85)
  light.position.set(-4,8,3)
- scene.add(new T.HemisphereLight(0xfffcff,0xb2c1ff,1.55),light)
+ const rim=new T.DirectionalLight(0x9fcdff,1.1)
+ rim.position.set(4,3,-6)
+ scene.add(new T.HemisphereLight(0xfffaff,0xa8a5ed,1.86),light,rim)
  if(!ortho)scene.fog=new T.Fog(sky,29,92)
  canvas.style.background='linear-gradient('+sky+', #f8faff 65%,#a4ebff)'
  function group(x=0,y=0,z=0,parent=scene){
@@ -19,8 +22,12 @@ export function stage(canvas,sky,ortho=false){
  }
  const fixed=group()
  function shape(type,color,x,y,z,w,h,d,parent=fixed){
-  if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.82}))
-  const m=new T.Mesh(forms[type],materials.get(color))
+  const key=type+':'+color
+  if(!materials.has(key)){
+   const roughness=type==='orb'?.34:type==='disc'||type==='cone'?.49:.78
+   materials.set(key,studioMaterial(T,{color,roughness}))
+  }
+  const m=new T.Mesh(forms[type],materials.get(key))
   m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m)
   return m
  }
@@ -78,7 +85,8 @@ function paint(ctx,scene,camera,T,ortho){
  pixels.fill(0);depth.fill(Infinity)
  camera.updateMatrixWorld();scene.updateMatrixWorld()
  const M=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
- const v=new T.Vector3(),normal=new T.Vector3(),L=new T.Vector3(-.5,.86,.32).normalize()
+ const v=new T.Vector3(),normal=new T.Vector3(),eye=camera.getWorldDirection(new T.Vector3()).negate(),L=new T.Vector3(-.5,.86,.32).normalize()
+ const keyEye=L.dot(eye)
  scene.traverseVisible(m=>{
    if(!m.isMesh)return
    const mat=new T.Matrix4().multiplyMatrices(M,m.matrixWorld),G=m.geometry
@@ -90,13 +98,17 @@ function paint(ctx,scene,camera,T,ortho){
      pts.push([(1+v.x)*w,(1-v.y)*h,v.z])
    }
    const color=m.material.color.clone().convertLinearToSRGB()
+   const normalMatrix=new T.Matrix3().getNormalMatrix(m.matrixWorld)
+   const gloss=1-(m.material.roughness??.75)
    for(let i=0;i<(idx?.length||pts.length);i+=3){
      const j=idx?idx[i]:i,a=pts[j],b=pts[idx?idx[i+1]:i+1],c=pts[idx?idx[i+2]:i+2]
      if(Math.max(a[2],b[2],c[2])>1||Math.max(a[1],b[1],c[1])<0||Math.min(a[1],b[1],c[1])>2*h||Math.max(a[0],b[0],c[0])<0||Math.min(a[0],b[0],c[0])>2*w)continue
      if((b[0]-a[0])*(c[1]-a[1])>=(c[0]-a[0])*(b[1]-a[1]))continue
-     normal.fromBufferAttribute(G.attributes.normal,j).transformDirection(m.matrixWorld)
-     const s=217+38*normal.dot(L)
-     const rgb=0xff000000|(Math.round(color.b*s)<<16)|(Math.round(color.g*s)<<8)|Math.round(color.r*s)
+     normal.fromBufferAttribute(G.attributes.normal,j).applyNormalMatrix(normalMatrix)
+     const ndl=normal.dot(L),face=Math.max(0,normal.dot(eye))
+     const s=198+58*Math.max(0,ndl)+26*normal.y
+     const shine=gloss*(44*(1-face)**3+90*Math.max(0,2*ndl*face-keyEye)**14)
+     const rgb=0xff000000|(Math.min(255,color.b*s+shine+8)<<16)|(Math.min(255,color.g*s+shine)<<8)|Math.min(255,color.r*s+shine)
      triangle(a,b,c,rgb,pixels,depth,2*w,2*h)
    }
  })

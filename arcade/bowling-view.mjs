@@ -1,3 +1,4 @@
+import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
 import {PIN_LAYOUT,ALL_PINS,bowlingScore,simulateBowl} from './bowling.mjs'
@@ -119,6 +120,7 @@ function bowlScene(canvas){
      const deck=path.find(p=>p[1]>=885&&Math.abs(p[0])<50);
      landing.visible=!!deck&&ready;if(landing.visible)landing.position.set(deck[0],.6,Z(885))
    }
+   guideLight(dots,t,1.7,reduced)
    const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);setup(aspect,bx,bz,rolling&&!reduced);w.draw(null,active)
  }
  return {draw,aim,mode(m){mode=m},destroy(){ballGeo.dispose();w.destroy()},webgl:w.webgl}

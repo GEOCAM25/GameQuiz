@@ -83,6 +83,10 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
      const age=now()-(p.emote?.at||0),emote=!reduced&&age<4500?p.emote.kind:null
      o.body.position.y=reduced?0:.035*Math.sin(s*2+i*.8)
      o.body.rotation.set(0,0,0)
+     const sway=reduced||emote?0:Math.sin(s*1.7+i*2.1)
+     o.head.rotation.y=.105*sway
+     o.head.rotation.z=.035*sway
+     o.body.rotation.y=.055*sway
      o.arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0});o.legs.forEach(a=>{a.rotation.x=0;a.rotation.z=0})
      if(emote==='dance'){
        o.body.rotation.z=Math.sin(s*9)*.2
@@ -91,7 +95,12 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
        o.legs.forEach((a,j)=>a.rotation.x=Math.sin(s*9+j)*.15)
      }
      if(emote==='wave'&&o.arms.length)o.arms[Math.min(1,o.arms.length-1)].rotation.z=2+Math.sin(s*12)*.5
-     if(emote==='jump')o.body.position.y=Math.abs(Math.sin(s*6))*.8
+     if(emote==='jump'){
+       const u=(age%820)/820,h=4*u*(1-u)
+       o.body.position.y=.86*h
+       o.arms.forEach((arm,j)=>arm.rotation.z=(j?1:-1)*1.6*h)
+       o.legs.forEach((leg,j)=>leg.rotation.x=(j?1:-1)*.43*h)
+     }
      if(emote==='spin')o.body.rotation.y=age*.006
      v.set(o.root.position.x,-.16,o.root.position.z+.42).project(camera)
      o.label.style.left=(v.x*.5+.5)*100+'%';o.label.style.top=(-v.y*.5+.5)*100+'%'

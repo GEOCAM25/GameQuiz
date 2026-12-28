@@ -1,0 +1,117 @@
+/* Escenarios del club. El decorado se mantiene fuera de los controles. */
+body{--arena:url("media/world-arena.webp");--islands:url("media/world-islands.webp");--cosmos:url("media/world-cosmos.webp");--library:url("media/world-library.webp");--scene:var(--arena)}
+body:is([data-game=trivia],[data-game=memory],[data-game=sequence],[data-game=stroop],[data-game=cruci],[data-game=golf],[data-game=race],[data-game=football]){--scene:var(--islands)}
+body:is([data-game=numbers],[data-game=balance],[data-game=reaction],[data-game=impostor],[data-game=pool]){--scene:var(--cosmos)}
+body:is([data-game=bachillerato],[data-game=bingo],[data-game=words]){--scene:var(--library)}
+body.in-match{isolation:isolate}
+body.in-match:has(.quiz,.ludo8,.bach-shell,.bingo-hero,.spy-stage,.online-duel,.result-hero)::before{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(#14103330,#0908284d),var(--scene) center/cover no-repeat;
+}
+body.in-match :is(.game-shell:has(.result-hero),.online-duel,.bach-shell,.game-shell:has(.bingo-hero,.spy-stage)){
+ background:#f6f6fffa;padding:clamp(12px,2vw,24px);border:1px solid white;border-radius:28px;box-shadow:0 8px 0 #13063e44,0 16px 52px #10033240
+}
+body.in-match .result-hero:has(.finish-game){margin-top:0}
+.quiz .round-head,.ludo8 .ludo-title{
+ background:linear-gradient(125deg,#201949f5,#392182ed);color:white;border:1px solid #fff6;border-radius:25px;
+ padding:7px 12px;box-shadow:inset 0 2px #ffffff1c,0 4px 0 #10073044
+}
+.quiz .round-head .round-no,.quiz .round-head>b,.ludo8 .ludo-title h1{color:white}
+.ludo8 .ludo-title em{color:#ffdf54}
+.ludo8 .ludo-title .ludo-rules{background:#fff;color:#4722b9;border-radius:17px}
+.ludo8 .ludo-foot .ludo-exit-link{color:white;text-shadow:0 1px 3px #0a0526;background:#100a43dc;border-radius:30px}
+.ludo8 .ludo-players>div{background:#fffffff7;box-shadow:0 3px 0 #13063731}
+.ludo8 .ludo-players>div.active{box-shadow:0 0 0 2px white,0 0 0 5px var(--seat),0 5px 12px #13063775}
+.ludo8 .table8{background:radial-gradient(ellipse at 50% 66%,#6d53f6,#241761aa 65%,#180d48f5),var(--arena) center/cover;border:1px solid #d6bbff96;box-shadow:inset 0 3px 0 #9876fa,0 5px 0 #170941,0 15px 31px #0f06386e}
+.ludo8 .board8 canvas{filter:drop-shadow(0 6px 5px #18053452)}
+.quiz .steps{padding:4px;border-radius:20px;background:#16093999;gap:4px;margin:12px 0}
+.quiz .steps i{background-color:#e5e1ff6e}
+.quiz .steps i.hit{background-color:#41e0a6}
+.quiz .steps i.miss{background-color:#ff657b}
+.quiz .steps i.current{background-color:#ffe552;box-shadow:0 0 8px #ffec9070}
+.quiz .timer-track{background:#231946bd;box-shadow:0 0 0 2px #fff6}
+.quiz .timer-track i{background:linear-gradient(90deg,#6536fe,#36b6ff,#74faff);box-shadow:inset 0 2px #fff7}
+.quiz .timer-label{color:white;background:#1d1348ed;min-width:52px;padding:4px 6px;border-radius:14px}
+.quiz .timer-row.urgent .timer-label{background:#ae1240;color:white}
+.quiz .stage:not(.countdown){
+ background:radial-gradient(ellipse at center top,var(--wash) 4%,#fffffffa 56%),white;
+ border:2px solid white;box-shadow:0 6px 0 #dbd8ec,0 13px 28px #16093240
+}
+.quiz .stage .kind-label{
+ display:flex;align-items:center;gap:10px;font-size:clamp(15px,1.5vw,19px);font-weight:900;line-height:1.1;
+ padding:4px 20px 4px 4px;border-radius:38px;color:white;background:linear-gradient(125deg,#22165e,var(--match));
+ border:2px solid white;box-shadow:0 4px 0 #2d185425,0 5px 16px #4620a226
+}
+.kind-label img{width:72px;height:50px;object-fit:cover;border-radius:30px;box-shadow:inset 0 0 0 1px #fff7}
+.quiz .stage h2{text-wrap:balance}
+.quiz .answer-grid .answer{background-image:linear-gradient(180deg,#ffffff36,transparent);box-shadow:0 5px 0 #d9d9ef,0 8px 12px #3920700a}
+.quiz .answer-grid .answer.correct{box-shadow:0 5px 0 #228765}
+.quiz .answer-grid .answer.wrong{box-shadow:0 5px 0 #b63750}
+.quiz .answer-grid .answer:active:not(:disabled){box-shadow:0 1px 0 var(--match)}
+.quiz .stroke,.quiz .stroop-word{font-weight:900;text-shadow:0 3px 0 #180e3912}
+.quiz .memory-tile{background:linear-gradient(160deg,#fff,#fff5cc);border:2px solid #ffce60;box-shadow:0 5px #d98437,0 7px 12px #b8661340}
+.quiz .game-bottom{width:fit-content;margin:18px auto 8px;padding:5px 15px;background:#1c1244de;border-radius:20px;color:white}
+.quiz .game-bottom span{color:white}
+.quiz .feedback{box-shadow:0 5px 0 #20164240}
+.game-shell .bingo-hero{background:linear-gradient(95deg,#fff5d4 12%,#fff1c7e6 48%,#ffd77933),var(--library) center 64%/cover}
+#bingo-ball{background:radial-gradient(circle at 33% 19%,white 12%,#fff3c0 55%,#eeb563 85%);color:#381f54;border-color:#fa9330;box-shadow:0 6px 0 #b85425,0 10px 14px #7a371b55;flex:none}
+#bingo-card .bingo-cell.marked{background:linear-gradient(#26b796,#08745b);box-shadow:inset 0 2px #afffe0}
+.bach-shell .draw-card{background:linear-gradient(#fffa,#fffc 13%,#fffffff5 55%),var(--library) center/cover}
+.bach-shell .bach-hero{background:linear-gradient(111deg,#34138ded,#6f20dcbf),var(--arena) center/cover}
+.game-shell .spy-stage{background:linear-gradient(120deg,#150b37ef,#2d134dad),var(--cosmos) center/cover}
+.studio-grid .studio-stage,.studio-stage{background:linear-gradient(#190635a6,#1d0e46ce 76%,#14053099),var(--arena) center/cover}
+.cruci-shell .cruci-world{background:linear-gradient(95deg,#ebfffff5 5%,#ecfdffe3 40%,#ebffff22 90%),var(--islands) center 52%/cover}
+.cruci-shell .cruci-hills{display:none}
+body.duel-open{background:linear-gradient(#0b0637aa,#26065c70),var(--arena) center/cover}
+.duel-board .seat{box-shadow:inset 0 2px 0 #fff6,0 6px 0 #130b3a6b,0 13px 22px #0d073244}
+.duel-board .seat .dots i.lit{box-shadow:0 0 9px #ffcb47,inset 1px 2px 1px white}
+.online-duel .online-duel-stage{background:radial-gradient(ellipse at 50% 0%,#ffeafe,white 66%)}
+.character-stage:is(.lobby-stage,.score-stage,#lobby-stage,#score-stage){background:linear-gradient(#2111521f,#16105940),var(--scene) center 60%/cover;box-shadow:inset 0 0 0 2px #fff4,0 4px 0 #1c12532b}
+.character-stage .character-labels span{background:#211745ed;color:white;border:1px solid #ffffff90;text-shadow:0 1px 1px #0005}
+.sports .sport-top{border:1px solid #fff9;box-shadow:inset 0 -3px #22236614,0 4px 0 #1a114b3b,0 6px 15px #13004a20}
+.sports .sport-finish:not([hidden]){box-shadow:0 7px 0 #1a114b47,0 20px 50px #13004a4f}
+@keyframes gq-spring{from{scale:.94}60%{scale:1.04}to{scale:1}}
+@keyframes gq-spark{0%,100%{opacity:.45;scale:.82}50%{opacity:1;scale:1.12}}
+@keyframes gq-deal{from{translate:0 -15px;rotate:-5deg}to{translate:0 0;rotate:0deg}}
+@keyframes gq-mark{from{translate:0 2px}to{translate:0 -3px}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) .quiz.asking .kind-label{animation:gq-spring .38s ease-out}
+ body:not(.reduced) .quiz .feedback .gain{display:inline-block;animation:gq-spring .4s ease-out}
+ body:not(.reduced) .draw-pile b{animation:gq-deal .32s ease-out both}
+ body:not(.reduced) .draw-pile b:nth-child(2){animation-delay:.08s}
+ body:not(.reduced) .draw-pile b:last-child{animation-delay:.16s}
+ body:not(.reduced) .ludo8 .active i{animation:gq-spark 1.65s ease-in-out infinite}
+ body:not(.reduced) .bingo-ball{transition:box-shadow .18s}
+ body:not(.reduced) .seat-wait button:not(:disabled){animation:gq-mark 1.6s ease-in-out infinite alternate}
+}
+@media(max-width:650px){
+ body.in-match :is(.game-shell:has(.result-hero),.online-duel,.bach-shell,.game-shell:has(.bingo-hero,.spy-stage)){padding:8px;border-radius:20px}
+ .quiz .round-head,.ludo8 .ludo-title{padding:6px 8px;border-radius:20px}
+ .quiz .stage .kind-label{margin:0 auto 12px;font-size:15px;padding:3px 15px 3px 3px}
+ .kind-label img{width:52px;height:36px}
+ .quiz .stage h2{margin:14px auto}
+ .quiz .steps{margin:9px 0}
+ .quiz .timer-label{font-size:15px;padding:3px 7px}
+ .ludo8 .board8 canvas{filter:none}
+ .cruci-shell .cruci-world{background:linear-gradient(100deg,#efffffef,#efffffaa 85%),var(--islands) center/cover}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .quiz .round-head,.ludo8 .ludo-title{padding-block:2px}
+ .quiz .stage .kind-label{margin:0 auto}
+ .kind-label img{width:48px;height:30px}
+}
+
+/* Reflejos periféricos. Los controles conservan su área táctil. */
+.football-screen{background:linear-gradient(#0c1342ed,#202858dd),var(--arena) center/cover}
+.football-pitch::after,.sports.sprint::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 41%,transparent 53%,#0d04332e);box-shadow:inset 0 1px 0 #fffd}
+.football-event{background:linear-gradient(145deg,#1d1c6ff2,#130d47ef);text-shadow:0 3px #100b4e}
+.football-pitch .football-label{box-shadow:0 2px 4px #11224655}
+.pool-sport{background:linear-gradient(140deg,#142d2de8,#091923e8),var(--arena) center/cover}
+.bowl-sport{background:linear-gradient(140deg,#151347d9,#0d0e33dc),var(--arena) center/cover}
+.putt .golf-camera{background:linear-gradient(110deg,#fffffffa,#dcfffae6)}
+.garage8 .garage-stage{background:linear-gradient(#34279057,#27115866),var(--arena) center 70%/cover}
+.sports .sport-finish:not([hidden]){text-shadow:none}
+.quiz .timer-row.urgent .timer-track i{background:linear-gradient(95deg,#ff4d75,#ffb442)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) .football-event:not([hidden]){animation:gq-spring .28s ease-out}
+}

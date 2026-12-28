@@ -1,3 +1,4 @@
+import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
 import {POOL_W,POOL_H,POOL_R,POOL_POCKETS,legalCue} from './pool.mjs'
@@ -148,7 +149,7 @@ function poolScene(canvas,labels,state){
    const x=v.x+500,y=v.z+250;
    return x>=0&&x<=1000&&y>=0&&y<=500?{x,y}:null
  }
- function draw(g,t,angle,power,canAim){
+ function draw(g,t,angle,power,canAim,reduced){
    const shot=g.shot,interpolate=shot?.frames?.length&&t<shot.readyAt;
    let f=0,u=0;
    if(interpolate){const q=clamp((t-shot.at)/(shot.readyAt-shot.at),0,1)*(shot.frames.length-1);f=Math.floor(q);u=q-f}
@@ -179,6 +180,7 @@ function poolScene(canvas,labels,state){
      length=Math.max(0,length)
    }
    for(const [i,d] of dots.entries()){const l=(i+1)*18;d.visible=canAim&&l<length;d.position.set(x+dx*l,1,z+dy*l)}
+   guideLight(dots,t,2.4,reduced)
    ghost.visible=canAim&&length>2;ghost.position.set(x+dx*length,1,z+dy*length)
    for(const [i,dot] of objectDots.entries()){
      dot.visible=false;
@@ -193,7 +195,7 @@ function poolScene(canvas,labels,state){
  }
  return {draw,position,mode(m){mode=m;yaw=0},orbit(dx){yaw+=dx*.01},reset(){yaw=0},destroy(){ballGeo.dispose();stripeGeo.dispose();stripeCapA.dispose();stripeCapB.dispose();ringGeo.dispose();w.destroy()},webgl:w.webgl}
 }
-export function poolView(root,initial,{send,onExit,now}){
+export function poolView(root,initial,{send,onExit,now,reduced}){
  let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1;
  root.innerHTML=`<section class="sports table-sport pool-sport">
    <header class="table-head"><button id="table-exit" aria-label="Salir">×</button><div><small>POOL CLUB · ${s.pool.variant==='quick'?'RÁPIDO':'BOLA 8'}</small><b>Pool 3D</b></div><div id="table-clock"></div></header>
@@ -252,7 +254,7 @@ export function poolView(root,initial,{send,onExit,now}){
    const g=s.pool,t=now(),mine=turn();$('#table-clock').textContent=s.phase==='results'?'✓':g.shot?'●':Math.max(0,Math.ceil((s.deadline-t)/1000))+' s';
    $('#table-status').textContent=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
    $('#table-shoot').disabled=!mine;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;
-   game.draw(g,t,angle,power,mine&&!placing);
+   game.draw(g,t,angle,power,mine&&!placing,reduced);
  }
  update(s);raf=requestAnimationFrame(frame);
  return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();game.destroy()}}
