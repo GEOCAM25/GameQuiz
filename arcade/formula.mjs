@@ -1,0 +1,83 @@
+// Closed, arc-length sampled racing lines. The map and driver's view use the same points.
+export const tracks=[
+ {name:'Bahía del Sol',place:'Costa · 3 vueltas',sky:['#368edc','#b7edff','#fff4c9'],turf:['#61af57','#71ba5e'],path:[[50,85],[20,85],[8,70],[10,34],[24,13],[51,12],[59,25],[46,48],[75,47],[89,29],[100,46],[90,79],[70,85]]},
+ {name:'Cumbre Violeta',pace:1.08,place:'Montaña · 3 vueltas',sky:['#5639ac','#fa96ab','#ffcf89'],turf:['#597449','#658554'],path:[[48,90],[16,90],[4,70],[22,50],[6,25],[20,6],[46,7],[57,29],[75,30],[85,16],[101,26],[94,58],[66,61],[75,84]]}
+]
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+export function circuit(spec){
+ const path=spec.path,N=path.length,dense=[]
+ let distance=0,prev
+ for(let i=0;i<=N*40;i++){
+   const k=Math.floor(i/40),t=i/40-k
+   const p=[0,1].map(j=>{
+     const [a,b,c,d]=[-1,0,1,2].map(n=>path[(k+n+N)%N][j])
+     return 2.1*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t)
+   })
+   if(prev)distance+=Math.hypot(p[0]-prev[0],p[1]-prev[1])
+   dense.push({x:p[0],z:p[1],s:distance});prev=p
+ }
+ const length=Math.round(distance),points=[]
+ let j=0
+ for(let i=0;i<length;i++){
+   const s=i*distance/length
+   while(dense[j+1].s<s)j++
+   const a=dense[j],b=dense[j+1],u=(s-a.s)/(b.s-a.s)
+   points.push({x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u})
+ }
+ function at(d){return points[((Math.floor(d)%length)+length)%length]}
+ for(let i=0;i<length;i++){
+   const a=at(i-3),b=at(i+3),l=Math.hypot(b.x-a.x,b.z-a.z)
+   Object.assign(points[i],{dx:(b.x-a.x)/l,dz:(b.z-a.z)/l})
+ }
+ for(let i=0;i<length;i++){
+   const p=points[i],b=at(i+7)
+   p.curve=(p.dx*b.dz-p.dz*b.dx)/7
+   p.limit=clamp(Math.sqrt(53/Math.max(.0001,Math.abs(p.curve))),23,89)
+ }
+ for(let i=0;i<length;i++){
+   let limit=89
+   for(let x=0;x<=125;x+=5)limit=Math.min(limit,Math.sqrt(at(i+x).limit**2+32*x))
+   points[i].brake=limit
+ }
+ function sample(d){
+   const a=at(d),b=at(d+1),u=d-Math.floor(d)
+   return {x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u,dx:a.dx+(b.dx-a.dx)*u,dz:a.dz+(b.dz-a.dz)*u}
+ }
+ return {...spec,points,at,length,sample}
+}
+export function grid(track){
+ return {d:0,x:0,v:0,steer:0,time:0,laps:[],lapStart:0,hit:0,off:false,finish:false,
+ rivals:[0,1,2,3,4].map(i=>({d:8+7*i,x:[-2.4,2.4,-2.1,2.1,-2.7][i],v:0,skill:(.85+i*.046)*(track.pace||1),id:i}))}
+}
+export const position=g=>1+g.rivals.filter(r=>r.d>g.d).length
+export const clockText=t=>Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')
+export function drive(track,g,input,dt){
+ if(g.finish)return
+ const road=track.at(g.d),v=g.v
+ g.time+=dt;g.hit=Math.max(0,g.hit-dt)
+ const gas=input.gas?16*(1-(v/91)**2):-(4+v*.04)
+ g.v=clamp(v+(input.brake?-31:gas-(g.off&&v>20?69:0))*dt,0,90)
+ g.steer+=(input.steer-g.steer)*Math.min(1,dt*9)
+ const drift=road.curve*g.v*g.v
+ const force=clamp(drift*.075,-10,10)
+ g.x+=dt*(g.steer*Math.min(11,g.v*.43)-force-g.x*(input.assist?.34:.13))
+ g.off=Math.abs(g.x)>5.55
+ if(Math.abs(g.x)>7.25){g.x=Math.sign(g.x)*7.24;g.v*=.75;g.hit=.32}
+ if(g.off&&g.v>27)g.v=Math.max(27,g.v-dt*20)
+ if(Math.abs(drift)>66)g.v=Math.max(0,g.v-dt*26)
+ g.d+=g.v*dt
+ for(const r of g.rivals){
+   const target=track.at(r.d).brake*r.skill
+   r.v+=clamp(target-r.v,-19*dt,(9+4*r.skill)*dt)
+   r.d+=r.v*dt
+   const delta=r.d-g.d
+   if(delta>0&&delta<5&&Math.abs(r.x-g.x)<1.72&&g.v>r.v){
+     g.d=r.d-5;g.v=r.v*.92;g.hit=.27
+   }
+ }
+ if(g.d>=track.length*(g.laps.length+1)){
+   const line=g.time-(g.d-track.length*(g.laps.length+1))/Math.max(.01,g.v)
+   g.laps.push(line-g.lapStart);g.lapStart=line
+   if(g.laps.length===3){g.finish=true;g.time=line;g.d=track.length*3}
+ }
+}

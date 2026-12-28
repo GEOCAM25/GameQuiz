@@ -3,15 +3,15 @@ import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 import {progressStatsHTML,readProgress} from './progress.mjs'
 
-const order = ['football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
+const order = ['formula','snake','partes','galeria','football','motor','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
-  online:['En línea',order.filter(id=>!['duel','cruci'].includes(id))],
-  sports:['Deportes',['football','motor','race','golf','bowling','pool']],
-  party:['Para la fiesta',['football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
-  mind:['Ingenio',['ludo','trivia','cruci','numbers','words','balance','sequence']],
-  quick:['Agilidad',['football','motor','race','memory','reaction','stroop']],
+  online:['En línea',order.filter(id=>id!=='duel'&&!MODES.find(m=>m.id===id)?.soloOnly)],
+  sports:['Deportes',['formula','football','motor','race','golf','bowling','pool']],
+  party:['Para la fiesta',['galeria','partes','football','motor','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
+  mind:['Ingenio',['partes','ludo','trivia','cruci','numbers','words','balance','sequence']],
+  quick:['Agilidad',['snake','formula','football','motor','race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
 }
 export function favorites() {
@@ -25,7 +25,7 @@ export function favorite(id) {
 }
 
 export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id)+'.webp'
-const aliases={football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
+const aliases={formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
 const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 function title(id){return names[id]||(id==='duel'?'Duelo en mesa':MODES.find(m=>m.id===id).name)}
 export function filteredGames(filter,term=''){
@@ -60,7 +60,7 @@ function cards(list,recent=[]) {
   return `<div class="shelf">${list.map(id=>{
     const m=id==='duel'?{name:'Duelo en mesa',minutes:'1–3 min'}:MODES.find(x=>x.id===id)
     const name=names[id]||m.name
-    const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':id==='pool'?'1–2':id==='cruci'?'1':id==='impostor'?'3–30':'1–30'
+    const players=id==='ludo'?'1–4':['duel','duel-online'].includes(id)?'2':id==='pool'?'1–2':m.soloOnly?'1':id==='galeria'?'2–30':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
         <span class="cover"><img src="${coverPath(id)}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">LOCAL</span>':id==='duel-online'?'<span class="duel-tag">ONLINE</span>':''}</span>
@@ -116,7 +116,7 @@ export function homeHTML(all,filter) {
   ${cards(featured,recent)}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}
   <div class="shelf-title"><h2>${icon('users')} Para jugar en grupo</h2><button data-nav="multi">Crear sala</button></div>
-  ${cards(['football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
+  ${cards(['galeria','football','pool','bowling','trivia','duel','duel-online','impostor','bachillerato','karaoke','party','bingo','stroop'])}
   ${classic()}`
 }
 function classic() {

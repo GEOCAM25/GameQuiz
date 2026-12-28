@@ -1,0 +1,237 @@
+import {models,LIMIT,validArt,startGallery,galleryAction,galleryPublic} from './art-game.mjs'
+import {esc,toast,storage} from './ui.mjs'
+import {Audio} from './audio.mjs'
+
+const colors=['#23223d','#eb4056','#ff9435','#ffd539','#2db674','#2298ec','#854cee','#ed65ad','#ffffff']
+const widths=[3,8,20]
+const board='<canvas class="paper" width="640" height="640" aria-label="Lienzo de dibujo"></canvas>'
+const padHTML=()=>board+`<div class="pigments">${colors.map((c,i)=>`<button aria-label="${['Negro','Rojo','Naranja','Amarillo','Verde','Azul','Violeta','Rosa','Goma'][i]}" style="--pig:${c}" data-pig="${i}" aria-pressed="${i===0}">${i===8?'⌫':''}</button>`).join('')}</div><div class="pens"><button data-undo>Deshacer</button><button data-empty>Limpiar</button>${[6,11,17].map((d,i)=>`<button data-pen="${i}" aria-label="Grosor ${i+1}" aria-pressed="${i===1}"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}</div>`
+function stroke(ctx,line){
+ const c=+line[0],w=widths[+line[1]]
+ ctx.globalCompositeOperation=c===8?'destination-out':'source-over'
+ ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=colors[c];ctx.lineWidth=w
+ const xy=i=>parseInt(line.slice(i,i+2),16)*640/255
+ ctx.beginPath();ctx.moveTo(xy(2),xy(4));ctx.lineTo(xy(2)+.01,xy(4))
+ for(let i=6;i<line.length;i+=4)ctx.lineTo(xy(i),xy(i+2))
+ ctx.stroke();ctx.globalCompositeOperation='source-over'
+}
+function paint(canvas,lines){
+ const ctx=canvas.getContext('2d')
+ ctx.clearRect(0,0,640,640)
+ for(const line of lines)stroke(ctx,line)
+}
+function editor(root,initial=[],save=()=>{}){
+ const cv=root.querySelector('.paper'),ctx=cv.getContext('2d')
+ let lines=initial.slice(),pig=0,pen=1,pointer=null,prior=[],last='',remaining=0
+ const undo=root.querySelector('[data-undo]'),empty=root.querySelector('[data-empty]')
+ function sync(){
+   paint(cv,lines)
+   undo.disabled=!lines.length&&!prior.length;empty.disabled=!lines.length
+   remaining=LIMIT-JSON.stringify(lines).length-7
+   save(lines)
+ }
+ function select(attr,value){
+   for(const b of root.querySelectorAll('[data-'+attr+']'))b.setAttribute('aria-pressed',String(+b.dataset[attr]===value))
+ }
+ root.querySelectorAll('[data-pig]').forEach(b=>b.onclick=()=>{pig=+b.dataset.pig;select('pig',pig)})
+ root.querySelectorAll('[data-pen]').forEach(b=>b.onclick=()=>{pen=+b.dataset.pen;select('pen',pen)})
+ undo.onclick=()=>{if(pointer!==null)return;if(lines.length)lines.pop();else{lines=prior;prior=[]}sync()}
+ empty.onclick=()=>{if(pointer!==null)return;prior=lines;lines=[];sync()}
+ const enc=n=>Math.max(0,Math.min(255,Math.round(n*255))).toString(16).padStart(2,'0')
+ function point(e){
+   const r=cv.getBoundingClientRect()
+   return enc((e.clientX-r.left)/r.width)+enc((e.clientY-r.top)/r.height)
+ }
+ cv.onpointerdown=e=>{
+   if(pointer!==null||e.button!==0)return
+   if(lines.length>=220||remaining<7){toast('Lienzo lleno. Deshaz un trazo o termina tu dibujo.');return}
+   e.preventDefault();cv.setPointerCapture(e.pointerId);pointer=e.pointerId
+   last=point(e);lines.push(''+pig+pen+last);remaining-=6;stroke(ctx,lines.at(-1))
+ }
+ cv.onpointermove=e=>{
+   if(pointer!==e.pointerId||remaining<4)return
+   const p=point(e);if(p===last)return
+   stroke(ctx,''+pig+pen+last+p);last=p;lines[lines.length-1]+=p;remaining-=4
+ }
+ cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(pointer===e.pointerId){pointer=null;sync()}}
+ sync()
+ return ()=>lines.slice()
+}
+function downloadPaper(canvas){
+ const out=document.createElement('canvas');out.width=out.height=640
+ const ctx=out.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,640);ctx.drawImage(canvas,0,0)
+ const a=document.createElement('a');a.download='Mi-dibujo-GameQuiz.png';a.href=out.toDataURL();a.click()
+}
+const lessons=[
+ ['Gatito','🐱',['Dos ojos curiosos|Uno a cada lado, un poco más arriba del centro.','Una nariz pequeña|Un triángulo invertido en el centro.','Una boca feliz|Dos curvas justo debajo de la nariz.','La cabeza|Un óvalo grande que rodee todo el centro.','Las orejas|Dos triángulos arriba, uno a cada lado.','Los bigotes|Tres líneas a cada lado de la cara.','Un toque personal|Ponle rayas, un lazo o una corona.']],
+ ['Robot','🤖',['Ojos luminosos|Dos cuadrados a media altura.','Boca de metal|Una rejilla ancha debajo del centro.','Cabeza|Un rectángulo grande con esquinas redondas.','Antena|Una línea arriba, rematada con una bolita.','Auriculares|Dos círculos en los extremos izquierdo y derecho.','Botones|Tres botones de colores en la frente.','Cuello|Un pequeño resorte en el borde de abajo.']],
+ ['Paisaje','🌋',['Las montañas|Dibuja dos cumbres en el centro.','El sol|Un círculo en la esquina superior derecha.','Las nubes|Unas curvas en la parte alta.','El lago|Un óvalo que ocupe la parte de abajo.','Un velero|Un barquito pequeño en el tercio inferior.','El bosque|Tres pinos en la orilla izquierda.','El cielo|Añade aves o un arcoíris arriba.']],
+ ['Monstruo','👾',['Tres ojos|Alinea tres ojos grandes a media altura.','Una sonrisa|Un arco ancho en la mitad inferior.','Colmillos|Dientes puntiagudos bajo el centro.','Silueta|Un cuerpo peludo que ocupe casi todo el papel.','Cuernos|Dos espirales en la parte superior.','Patitas|Cuatro patas cortas en el borde inferior.','Manchas|Reparte manchas de colores por el cuerpo.']]
+]
+export function partsView(root,{exit,record,reduced}){
+ let n=0,steps=[],index=0,read,anim
+ const $=s=>root.querySelector(s)
+ function page(html){
+   clearInterval(anim)
+   root.innerHTML=`<section class="art-screen parts"><div class="atelier"><header><button data-out aria-label="Salir del dibujo">×</button><b>Dibujo sorpresa</b><span>${steps.length?lessons[n][1]:'✎'}</span></header>${html}</div></section>`
+   $('[data-out]').onclick=exit
+ }
+ function menu(){
+   steps=[];index=0
+   page(`<div class="art-welcome"><h1>¿Qué dibujamos?</h1><p>Cada paso se oculta al avanzar. Al final juntamos las siete partes de tu dibujo.</p></div><div class="lesson-grid">${lessons.map(([name,icon],i)=>`<button data-lesson="${i}"><span>${icon}</span>${name}</button>`).join('')}</div>`)
+   root.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{n=+b.dataset.lesson;steps=Array.from({length:7},()=>[]);step()})
+ }
+ function step(){
+   const [title,help]=lessons[n][2][index].split('|')
+   page(`<div class="step-meter">Paso ${index+1} de 7 <span>${steps.map((_,i)=>`<i class="${i<=index?'on':''}"></i>`).join('')}</span></div><h1>${title}</h1><p>${help}</p>${padHTML()}<div class="art-actions"><button id="back">Atrás</button><button class="art-go" id="more">${index===6?'Revelar dibujo':'Siguiente'}</button></div>`)
+   read=editor($('.atelier'),steps[index],lines=>{steps[index]=lines;$('#more').disabled=!validArt(lines)})
+   $('#back').onclick=()=>{if(index===0)menu();else{index--;step()}}
+   $('#more').onclick=()=>{steps[index]=read();if(++index<7)step();else finish()}
+ }
+ function finish(){
+   record(700,7,lessons[n][0]+' · 7 partes')
+   page(`<h1>¡Tu obra completa!</h1><p>${lessons[n][0]} · Siete partes en un lienzo</p>${board}<div class="art-actions"><button id="again">Repetir montaje</button><button id="save">Guardar PNG</button></div><button class="art-go" id="another">Otro dibujo</button>`)
+   const cv=$('.paper'),ctx=cv.getContext('2d')
+   function reveal(){
+     clearInterval(anim);ctx.clearRect(0,0,640,640)
+     let i=0
+     const next=()=>{
+       const layer=document.createElement('canvas');layer.width=layer.height=640
+       paint(layer,steps[i++]);ctx.drawImage(layer,0,0)
+       if(i===7){clearInterval(anim);$('#save').disabled=false;Audio.sfx('win')}
+     }
+     $('#save').disabled=true
+     if(reduced)while(i<7)next();else{next();anim=setInterval(next,260)}
+   }
+   $('#save').onclick=()=>downloadPaper(cv);$('#again').onclick=reveal;$('#another').onclick=menu;reveal()
+ }
+ menu()
+ return {destroy(){clearInterval(anim)}}
+}
+
+// The reference never contains player input. A common square composition is
+// used for the selection cards, enlarged preview, drawing and judging.
+function reference(i){
+ return `<span class="model-art" style="--x:${i%3*50}%;--y:${Math.floor(i/3)*50}%" role="img" aria-label="${models[i]}"></span>`
+}
+export function galleryView(root,initial,{send,onExit,now}){
+ let s=initial,signature='',timer,read,draftKey,auto=false,busy=false,notes=[]
+ const $=q=>root.querySelector(q)
+ const local=s.code==='SOLO'
+ function page(html){
+   root.innerHTML=`<section class="art-screen gallery"><div class="atelier"><header><button id="art-out" aria-label="Salir del concurso">×</button><b>Duelo de pinceles</b><span id="art-time"></span></header>${html}</div></section>`
+   $('#art-out').onclick=onExit
+ }
+ async function submit(kind,data){
+   if(busy)return
+   busy=true
+   const key=draftKey
+   try{await send({type:'art',kind,roundId:s.gallery.roundId,...data});if(kind==='draw')storage.set(key,null)}
+   catch(e){toast(e.message)}finally{busy=false}
+ }
+ function clock(){
+   const el=$('#art-time')
+   if(!el||!s.gallery)return
+   const time=Math.max(0,Math.ceil((s.deadline-now())/1000))
+   el.textContent=s.deadline?Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'✎'
+   if(s.phase==='art-draw'&&!s.gallery.submitted&&s.deadline&&time<=5&&time>0&&read&&!auto&&validArt(read())){
+     auto=true;submit('draw',{lines:read()})
+   }
+ }
+ function update(next){
+   s=next
+   const g=s.gallery
+   if(!g)return
+   const key=[g.roundId,s.phase,s.me,s.phase==='art-pick'||s.phase==='results'?s.hostId:'',g.submitted,g.voted].join('/')
+   if(key!==signature){
+     signature=key;read=null;auto=false
+     const host=s.hostId===s.me
+     if(s.phase==='art-pick'){
+       page(host?`<h1>Elige el modelo</h1><p>Todos dibujan la misma imagen, tú también. Después votan sin ver los nombres.</p><div class="models">${models.map((name,i)=>`<button data-model="${i}" aria-label="${name}">${reference(i)}${name}</button>`).join('')}</div>`:'<h1>Preparando los pinceles</h1><p>El anfitrión está eligiendo un dibujo.</p>')
+       root.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>submit('pick',{model:+b.dataset.model}))
+     }else if(s.phase==='art-draw'&&!g.submitted){
+       page(`<button class="model-strip">${reference(g.model)}<span>${models[g.model]}<small>Toca para ampliar el modelo</small></span></button><dialog class="model-pop">${reference(g.model)}<button class="art-go">Volver al lienzo</button></dialog>${padHTML()}<button class="art-go" id="deliver">Entregar dibujo</button>${local?'':'<small>Envío automático a falta de 5 segundos.</small>'}`)
+       $('.model-strip').onclick=()=>$('.model-pop').showModal()
+       $('.model-pop button').onclick=()=>$('.model-pop').close()
+       draftKey='gq-art-'+s.code+'-'+g.roundId+'-'+s.me
+       const saved=storage.get(draftKey,[])
+       read=editor($('.atelier'),validArt(saved)?saved:[],lines=>{
+         $('#deliver').disabled=!validArt(lines)
+         if(!local)storage.set(draftKey,lines)
+       })
+       $('#deliver').onclick=()=>submit('draw',{lines:read()})
+     }else if(s.phase==='art-draw'){
+       page(`<h1>¡Dibujo entregado!</h1><p id="art-count"></p><p>Las obras se revelan juntas cuando todos terminen o se acabe el tiempo.</p>${reference(g.model)}`)
+     }else if(s.phase==='art-vote'||s.phase==='results'&&g.rank.length){
+       const final=s.phase==='results'
+       const high=g.rank[0]?.mean
+       const winners=g.rank.filter(x=>x.mean===high&&high).map(x=>esc(x.name))
+       const ranks=final?g.rank:g.art.map((_,index)=>({index}))
+       notes=g.art.map(()=>0)
+       page(`<h1>${final?winners.length?(winners.length===1?'🏆 Ganó ':'🏆 Empate · ')+winners.join(' y '):'Sin votos':g.voted?'¡Voto registrado!':'Galería de obras'}</h1>
+          <p>${final?'Promedio de notas · '+models[g.model]:g.voted?'Las notas se revelarán al final.':'Mira todas las obras y pon una nota de 1 a 5 a cada dibujo ajeno.'}</p>
+          <div class="art-grid">${ranks.map(({index:i,name,mean,count},j)=>`<article><b>${final?(mean===high&&high?'★ ':'')+esc(name):i===g.own?'Tu obra':'Obra '+(i+1)}</b>
+          <button class="inspect" data-big="${i}" aria-label="Ampliar obra ${i+1}">${board}</button>
+          ${final?`<strong>${count?mean.toFixed(2).replace('.',',')+' / 5':'Sin notas'}</strong>`:i===g.own?'<small>Sin voto propio</small>':g.voted?'':`<div class="marks" role="group" aria-label="Nota de obra ${i+1}">${[1,2,3,4,5].map(m=>`<button data-rate="${i}" data-val="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`}</article>`).join('')}</div>
+          <dialog class="model-pop">${board}<button class="art-go">Cerrar</button></dialog>
+          ${final?host?'<button class="art-go" id="rematch">Otra partida</button>':'<p>Esperando al anfitrión</p>':g.voted?'<p id="art-count"></p>':'<button class="art-go" id="ballot" disabled>Enviar notas</button>'}`)
+       root.querySelectorAll('[data-big]').forEach(b=>{
+         paint(b.querySelector('canvas'),g.art[+b.dataset.big])
+         b.onclick=()=>{paint($('.model-pop canvas'),g.art[+b.dataset.big]);$('.model-pop').showModal()}
+       })
+       $('.model-pop button').onclick=()=>$('.model-pop').close()
+       root.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{
+         const i=+b.dataset.rate;notes[i]=+b.dataset.val
+         b.parentElement.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',String(k===b)))
+         $('#ballot').disabled=!notes.every((v,i)=>i===g.own||v>0)
+       })
+       if($('#ballot'))$('#ballot').onclick=()=>submit('vote',{notes})
+       if($('#rematch'))$('#rematch').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))
+       if(final)Audio.sfx('win')
+     }else{
+       page(`<h1>Ronda cerrada</h1><p>Se necesitan dos dibujos para votar.</p>${host?'<button id="rematch" class="art-go">Otra partida</button>':''}`)
+       if($('#rematch'))$('#rematch').onclick=()=>send({type:'replay'}).catch(e=>toast(e.message))
+     }
+     $('.art-screen').scrollTop=0
+   }
+   if($('#art-count'))$('#art-count').textContent=(g.voted?g.ballots:g.sent)+' de '+s.players.length+(g.voted?' votos recibidos':' dibujos entregados')
+   clock()
+ }
+ update(initial);timer=setInterval(clock,350)
+ return {update,destroy(){clearInterval(timer);if(draftKey)storage.set(draftKey,null)}}
+}
+
+export function passGallery(root,{exit,record}){
+ let inner,room,actor,names
+ function setup(){
+   inner?.destroy()
+   root.innerHTML=`<section class="art-screen gallery"><div class="atelier"><header><button id="out">×</button><b>Un teléfono para todos</b></header><h1>¿Quiénes dibujan?</h1><p>Escribe de 2 a 8 nombres, uno por línea. El primero elige el modelo.</p><textarea rows="6" aria-label="Nombres">Jugador 1
+Jugador 2</textarea><button class="art-go">Comenzar</button></div></section>`
+   root.querySelector('#out').onclick=exit
+   root.querySelector('.art-go').onclick=()=>{
+     names=root.querySelector('textarea').value.split('\n').map(x=>x.trim().slice(0,20)).filter(Boolean)
+     if(names.length<2||names.length>8||new Set(names.map(x=>x.toLowerCase())).size!==names.length)return toast('Usa entre 2 y 8 nombres diferentes.')
+     room={code:'SOLO',hostId:'p0',settings:{mode:'galeria'},players:names.map((name,i)=>({name,id:'p'+i,connected:true}))}
+     startGallery(room,Date.now());show(0)
+   }
+ }
+ function show(i){
+   inner?.destroy();actor=room.players[i]
+   inner=galleryView(root,{...room,me:actor.id,gallery:galleryPublic(room,actor.id)},{send,onExit:exit,now:Date.now})
+ }
+ async function send(a){
+   if(a.type==='replay'){setup();return}
+   galleryAction(room,actor,a,Date.now())
+   if(a.kind==='pick'){show(0);return}
+   if(room.phase==='results'){
+     if(room.gallery.rank.length)record(0,1,'Concurso compartido · '+names.length+' artistas','shared')
+     show(0);return
+   }
+   inner.destroy()
+   const next=(names.indexOf(actor.name)+1)%names.length
+   root.innerHTML=`<section class="art-screen gallery"><div class="atelier"><h1>Pásale el teléfono a ${esc(names[next])}</h1><p>${room.phase==='art-draw'?'Dibuja sin mostrar tu obra.':'¡Hora de votar! Las notas son privadas.'}</p><button class="art-go">Estoy listo</button><button id="leave">Salir del concurso</button></div></section>`
+   root.querySelector('#leave').onclick=exit;root.querySelector('.art-go').onclick=()=>show(next)
+ }
+ setup()
+ return {destroy(){inner?.destroy()}}
+}

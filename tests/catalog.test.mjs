@@ -10,7 +10,7 @@ test('cada tarjeta tiene imagen y el filtro en línea incluye solo modos de sala
  const modes=MODES.map(m=>m.id)
  const cards=filteredGames('all')
  assert.deepEqual([...cards].sort(),[...modes,'duel'].sort())
- assert.deepEqual(filteredGames('online').sort(),modes.filter(id=>id!=='cruci').sort())
+ assert.deepEqual(filteredGames('online').sort(),MODES.filter(m=>!m.soloOnly).map(m=>m.id).sort())
  const html=homeHTML(true,'all')
  for(const id of cards){
   assert.ok(existsSync(coverPath(id)),id)
@@ -20,9 +20,9 @@ test('cada tarjeta tiene imagen y el filtro en línea incluye solo modos de sala
 })
 test('buscador combina categoría, palabras, alias y tildes',()=>{
  assert.deepEqual(filteredGames('sports','  FUTBOL  '),['football'])
- assert.deepEqual(filteredGames('sports','carreras'),['motor','race'])
+ assert.deepEqual(filteredGames('sports','carreras'),['formula','motor','race'])
  assert.deepEqual(filteredGames('all','trivia súper'),['trivia'])
- assert.deepEqual(filteredGames('online','duelo'),['duel-online'])
+ assert.deepEqual(filteredGames('online','duelo'),['galeria','duel-online'])
  assert.deepEqual(filteredGames('sports','billar'),['pool'])
  assert.deepEqual(filteredGames('mind','Fútbol'),[])
 })

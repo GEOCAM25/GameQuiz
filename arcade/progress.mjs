@@ -57,6 +57,7 @@ export function upsertProgress(row,store=storage){
 
 function roomIdentity(s){const oneRound=['football','pool','bowling','ludo','bingo'].includes(s.settings.mode);return String(s.matchId||[s.code,s.settings.mode,oneRound?s.startedAt:s.history?.[0]?.id||s.question?.id||s.startedAt].join(':'))+':'+s.me;}
 export function roomProgress(state,now=Date.now()){
+ if(state?.settings?.mode==='galeria'&&(!state.gallery?.submitted||!state.gallery?.rank?.some(x=>x.count)))return null;
  if(!state?.settings||state.settings.practice||state.settings.mode==='karaoke'||state.phase==='lobby')return null;
  const mode=state.settings.mode,p=state.players?.find(x=>x.id===state.me);if(!p)return null;
  const history=Array.isArray(state.history)?state.history:[];
