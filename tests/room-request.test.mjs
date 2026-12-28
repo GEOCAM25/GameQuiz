@@ -53,3 +53,16 @@ test('GitHub Pages usa el servicio de salas para todo el ciclo y conserva el có
    }})
  }
 })
+
+test('una invitación explícita tiene prioridad visible sin descartar la sesión anterior',async()=>{
+ const {roomInviteChoice}=await import('../arcade/room-request.mjs')
+ const saved={token:'saved',code:'ABCDE'}
+ assert.equal(roomInviteChoice(saved,'ZX123'),'choose')
+ assert.equal(roomInviteChoice(saved,'abcde'),'restore')
+ assert.equal(roomInviteChoice(saved,''),'restore')
+ assert.equal(roomInviteChoice(saved,'ZX123',false),'offline')
+ assert.equal(roomInviteChoice(null,'ZX123'),'join')
+ assert.equal(roomInviteChoice(null,''),'home')
+ assert.equal(roomInviteChoice(saved,'bad'),'restore')
+ assert.deepEqual(saved,{token:'saved',code:'ABCDE'})
+})

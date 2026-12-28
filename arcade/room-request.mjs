@@ -29,3 +29,13 @@ export async function roomRequest(path,data,auth,{fetcher=globalThis.fetch,timeo
   return result;
  }finally{clearTimeout(timer);}
 }
+
+// A copied invitation is intentional navigation, not a request to silently
+// reconnect to an unrelated previous room. Normalize the codes before comparing.
+export function roomInviteChoice(saved,invite,online=true){
+ const code=value=>String(value??'').trim().toUpperCase();
+ const next=code(invite),previous=code(saved?.code);
+ if(!online)return 'offline';
+ if(!saved?.token)return next?'join':'home';
+ return /^[A-Z0-9]{5}$/.test(next)&&next!==previous?'choose':'restore';
+}

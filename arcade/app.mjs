@@ -8,7 +8,7 @@ import {readProgress,recordRoomProgress,progressStatsHTML,progressListHTML,upser
 import {bowlingView} from './bowling-view.mjs'
 import {poolView} from './pool-view.mjs'
 import {createOnlineDuelView} from './duel-online-view.mjs'
-import {roomRequest,roomEndpoint,onPages,gameSite} from './room-request.mjs?v=9.1.1'
+import {roomRequest,roomEndpoint,onPages,gameSite,roomInviteChoice} from './room-request.mjs?v=9.1.1'
 import {garagePicker,garageUI,preference} from './garage.mjs'
 import {vehicles,model} from './motor.mjs'
 import {ludoView} from './ludo-view.mjs'
@@ -216,7 +216,7 @@ function editProfile(options={}){
  if($('#download-profile-backup'))$('#download-profile-backup').onclick=()=>download('GameQuiz-progreso-respaldo.json',JSON.stringify(storage.get('gq-profile-device-backups',[]),null,2),'application/json');
  if($('#defer-profile'))$('#defer-profile').onclick=()=>d.close();
 }
-function joinDialog(code=''){modal('Tu grupo te espera',`<form id="join-form"><label class="field">Tu nombre<input class="input" name="name" maxlength="20" placeholder="Tu apodo" value="${!cloud.configured?guestAlias():esc(profile.name)}" ${cloud.credential?'readonly':''} required></label><label class="field">Código de 5 caracteres<input class="input input-code" name="code" maxlength="5" minlength="5" pattern="[A-Za-z0-9]{5}" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" required></label><button class="btn btn-primary full" type="submit">Entrar a la sala</button><p class="error-text" id="join-error"></p><p class="hint">¿Tienes un código de 4 letras de una sala clásica? <a href="classic.html"><u>Entra aquí</u></a>.</p></form>`);$('#join-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(e.target));if(cloud.configured&&!cloud.credential&&d.name.trim()!==profile.name)profile=cloud.configure({name:d.name,look:profile.look,shareProgress:profile.shareProgress});await prepareRoomProfile();const r=await api('join',{...d,...roomIdentityFields(d.name),vehicle:preference()},null);updateProfile();enterOnline(r);$('#dialog').close();}catch(err){roomError($('#join-error'),err,null,e.target.elements.code.value);}finally{b.disabled=false;}};}
+function joinDialog(code='',onJoined=null){const dialog=modal('Tu grupo te espera',`<form id="join-form"><label class="field">Tu nombre<input class="input" name="name" maxlength="20" placeholder="Tu apodo" value="${!cloud.configured?guestAlias():esc(profile.name)}" ${cloud.credential?'readonly':''} required></label><label class="field">Código de 5 caracteres<input class="input input-code" name="code" maxlength="5" minlength="5" pattern="[A-Za-z0-9]{5}" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" required></label><button class="btn btn-primary full" type="submit">Entrar a la sala</button><p class="error-text" id="join-error"></p><p class="hint">¿Tienes un código de 4 letras de una sala clásica? <a href="classic.html"><u>Entra aquí</u></a>.</p></form>`);$('#join-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),close=$('#close-dialog'),blockCancel=event=>event.preventDefault();if(b.disabled)return;b.disabled=true;close.disabled=true;dialog.addEventListener('cancel',blockCancel);try{const d=Object.fromEntries(new FormData(e.target));if(cloud.configured&&!cloud.credential&&d.name.trim()!==profile.name)profile=cloud.configure({name:d.name,look:profile.look,shareProgress:profile.shareProgress});await prepareRoomProfile();const r=await api('join',{...d,...roomIdentityFields(d.name),vehicle:preference()},null);updateProfile();enterOnline(r);onJoined?.();dialog.close();}catch(err){const error=$('#join-error');if(error)roomError(error,err,null,e.target.elements.code.value);}finally{b.disabled=false;close.disabled=false;dialog.removeEventListener('cancel',blockCancel);}};}
 async function loadBank(category){if(['learn','english'].includes(category))return[];const r=await fetch(`data/${category}.json`);if(!r.ok)throw new Error('No se pudo cargar la categoría.');return(await r.json()).questions||[];}
 async function startLocal(settings){const parent=view;
  const bank=['party','trivia'].includes(settings.mode)?await loadBank(settings.category):[];
@@ -503,20 +503,35 @@ setInterval(()=>{if(token&&!polling)api('ping').catch(()=>{});},4000);
 setInterval(()=>{if(!document.hidden)cloud.schedule(0)},8000);
 window.addEventListener('hashchange',()=>{if(location.hash==='#home')navigate('home');});
 navigate('home');
-const invite=new URLSearchParams(location.search).get('room');
+let invite=new URLSearchParams(location.search).get('room')?.trim().toUpperCase()||'';
+function clearInvite(){const u=new URL(location.href);u.searchParams.delete('room');try{history.replaceState(history.state,'',u);}catch{}invite='';}
 const saved=session.get();
 async function restoreSaved(saved){
  try{const r=await api('state',null,saved.token);if(token&&token!==saved.token)return false;connection('');enterOnline({token:saved.token,...r});return true}
  catch(err){
-  if(err.status===401||err.status===404){session.remove();connection('');if(invite)joinDialog(invite);return false}
+  if(token&&token!==saved.token)return false;
+  if(err.status===401||err.status===404){session.remove();connection('');if(invite)joinDialog(invite,clearInvite);return false}
   const d=modal('Recupera tu sala','<p class="muted">Tu sesión está guardada. Puede haber un problema temporal de conexión.</p><button class="btn btn-primary full" id="retry-room">Reconectar a mi sala</button><button class="btn btn-outline full" id="forget-room">Volver al inicio</button>')
   $('#retry-room').onclick=async()=>{d.close();await restoreSaved(saved)}
-  $('#forget-room').onclick=()=>{session.remove();d.close();if(invite)joinDialog(invite)}
+  $('#forget-room').onclick=()=>{session.remove();d.close();if(invite)joinDialog(invite,clearInvite)}
   return false
  }
 }
+function chooseInvitedRoom(saved,code){
+ const d=modal('Tienes una nueva invitación',`<p>Recibiste una invitación a la sala <strong>${esc(code)}</strong>. Tu sesión anterior (${esc(saved.code||'sala guardada')}) sigue guardada.</p><p class="muted">Elige a cuál entrar. Si no consigues unirte a la nueva, puedes volver a la anterior.</p><button class="btn btn-primary full" id="open-invite">Entrar a ${esc(code)}</button><button class="btn btn-outline full" id="resume-saved">Volver a mi sala anterior</button>`);
+ const resume=async()=>{if(token)return;const restored=await restoreSaved(saved);if(restored)clearInvite();};
+ d.addEventListener('close',resume,{once:true});
+ $('#resume-saved').onclick=()=>d.close();
+ // The join form replaces the open dialog. Its close event restores the prior
+ // session only if no new room was successfully entered.
+ $('#open-invite').onclick=()=>joinDialog(code,clearInvite);
+}
 async function launchInitial(){
-if(saved?.token&&navigator.onLine){await restoreSaved(saved);}else if(saved?.token&&!navigator.onLine){connection('Sin conexión · puedes jugar en solitario. Tu sala queda guardada para volver a entrar con señal.');}else if(invite&&navigator.onLine)joinDialog(invite);
+const choice=roomInviteChoice(saved,invite,navigator.onLine);
+if(choice==='choose'){chooseInvitedRoom(saved,invite);}
+else if(choice==='restore'){if(await restoreSaved(saved)&&invite)clearInvite();}
+else if(choice==='offline'&&saved?.token){connection('Sin conexión · puedes jugar en solitario. Tu sala queda guardada para volver a entrar con señal.');}
+else if(choice==='join')joinDialog(invite,clearInvite);
 const challenge=parseChallenge(location.href)
 if(!room&&!invite&&challenge){
  const {id,config}=challenge
