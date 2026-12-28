@@ -237,3 +237,114 @@ body.duel-open{background:linear-gradient(#0b0637aa,#26065c70),var(--arena) cent
  .quiz .kind-trivia .answer{padding:7px;min-height:65px;font-size:.96rem;gap:6px}
  .quiz .kind-trivia .answer .letter{width:24px;height:27px}
 }
+
+/* Ludo · la ruta comparte la proyección 3D con las fichas */
+.ludo8 .table-head{padding-inline:8px}
+.ludo8 .table-head small{font-size:13px}
+.ludo8 .ludo-camera button{font-size:14px}
+.ludo8 #spin-board{min-width:42px;font:800 23px/1 system-ui;color:#ffea8e;padding:2px}
+.ludo8 .move7.advised,.ludo8 .pick8.advised{background:linear-gradient(#ffef92,#ffbf3b);color:#442407;border:2px solid #fff7d9;box-shadow:0 4px #c06a1c,0 0 0 2px #ffbf25}
+.ludo8 .move7.advised small{color:inherit}
+.ludo8 .dice-line .move7{min-width:0;padding-inline:2px;min-height:52px}
+.ludo8 .ludo-turn{position:relative;background:linear-gradient(160deg,#fff,#f3f1ff);border:2px solid white}
+.ludo8 .ludo-turn p{font-weight:750;color:#4e437f}
+.ludo8 .ludo-clock{font-size:14px;color:#4a368f;background:#e8e3ff;border-radius:24px;padding:4px 9px}
+.ludo8 .ludo-info b{border-radius:4px}
+.ludo8 .roll7{background:linear-gradient(175deg,#8c61ff,#5423d4);box-shadow:inset 0 2px 0 #ffffff5e,0 4px #341596}
+.ludo8 .ludo-players>div{background:linear-gradient(100deg,#fff,#f8f6ff);gap:5px;padding:5px 7px}
+.ludo8 .ludo-players .game-avatar{width:28px;height:28px;margin:0}
+.ludo8 .ludo-players>div.active{background:linear-gradient(115deg,#fff 35%,color-mix(in srgb,var(--seat) 22%,white))}
+@media(max-width:410px){
+ .ludo8 .ludo-camera button{padding-inline:7px;font-size:13px}
+ .ludo8 .ludo-camera #spin-board{min-width:36px}
+ .ludo8 .table-head{gap:3px;padding-inline:4px}
+ .ludo8 .table-head small{font-size:12px;line-height:1.1}
+ .ludo8 .ludo-players i{width:9px;height:9px}
+ .ludo8 .move7 small{font-size:12px}
+}
+@media(max-width:360px){
+ .ludo8 .dice-line .move7,.ludo8 .move7 small{font-size:11px}
+ .ludo8 .dice-line{gap:4px}
+ .ludo8 .dice8{margin-right:0;width:48px}
+}
+
+/* Bowling · panel de pinos y revisión local del impacto */
+.bowl-sport .table-head{background:linear-gradient(112deg,#251750,#412a88);border:1px solid #8974ff7d}
+.bowl-sport .table-head small{color:#b6f6ff}
+.bowl-sport #bowl-total{background:#ffdf66;color:#441c51;box-shadow:0 3px #cf8d36}
+.bowl-sport .table-view{border:1px solid #a495f25c}
+.bowl-sport .table-status{color:#fff;font-size:14px}
+.bowl-sport .bowl-controls{background:linear-gradient(125deg,#fff,#ede9ff)}
+.bowl-sport .table-cameras button[aria-pressed=true]{background:linear-gradient(#7452ea,#5533ce);box-shadow:0 2px #35238b}
+.bowl-sport #bowl-roll{background:linear-gradient(#8356fb,#5434d4);box-shadow:0 3px #30178a}
+.bowl-sport #bowl-roll:disabled{opacity:.58}
+#pin-map{position:absolute;top:9px;left:9px;width:72px;height:60px;border-radius:15px;background:#151236df;border:1px solid #9783e7;pointer-events:none;padding:7px}
+#pin-map i{position:absolute;width:9px;height:9px;background:#9bfff4;box-shadow:0 0 6px #36dcf8;border-radius:50%;translate:-50% 0;transition:background .18s}
+#pin-map i.down{background:#ffffff24;box-shadow:none}
+#bowl-call{position:absolute;top:22%;left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(17px,4vw,26px);border:2px solid white;color:white;background:linear-gradient(125deg,#342078,#6729bd);font-weight:950;padding:8px 16px;border-radius:28px;box-shadow:0 5px #280a6380;pointer-events:none}
+#bowl-call.special{background:linear-gradient(#fff79b,#ffc036);color:#461650;font-style:italic;font-size:clamp(22px,6vw,40px);box-shadow:0 4px #eb7d37,0 5px 32px #ffb64d9c}
+#bowl-review{position:absolute;top:10px;right:10px;color:#fff;border-radius:25px;background:#201248e8;border:1px solid #9e9afa;min-height:42px;font-size:14px;padding:6px 13px;box-shadow:0 3px #100b2c5e}
+.reviewing #bowl-review{background:#ffdc62;color:#292044;border-color:white}
+.reviewing .table-view{border:2px solid #ffe986}
+.reviewing .table-view:after{content:"0,5×";position:absolute;bottom:9px;right:9px;padding:5px 10px;border-radius:9px;background:#22144dd9;font-weight:800;pointer-events:none}
+.table-sport #table-result{overflow:auto;touch-action:pan-y;align-items:safe center;padding-block:8px}
+.table-sport #table-result section{padding:14px}
+.table-sport #table-result section ol{padding-left:24px;margin:5px 0}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) #bowl-call:not([hidden]){animation:gq-spring .32s ease-out}
+}
+@media(max-height:535px) and (orientation:landscape){
+ #pin-map{width:58px;height:47px;top:4px;left:4px}
+ #pin-map i{width:7px;height:7px}
+ #bowl-review{top:4px;right:4px;min-height:35px;font-size:13px}
+ .bowl-sport .bowl-controls input{height:18px}
+ .bowl-sport .bowl-controls .table-cameras button{padding-inline:5px;min-width:0;font-size:13px}
+}
+
+/* Pool · contacto previsto según la línea de tiro */
+.pool-sport .cue-aim{min-width:0}
+.pool-sport .cue-aim>div{display:flex;align-items:center;gap:4px}
+.pool-sport .cue-aim button{width:36px;height:36px;flex:none;line-height:1;font-size:19px;color:#184b38;background:#fffdf2;border:1px solid #adac87;box-shadow:0 2px #b4ae91;border-radius:10px}
+.pool-sport .cue-aim button:active{translate:0 2px;box-shadow:none}
+.pool-sport .cue-aim input{min-width:0;flex:1}
+.pool-sport .table-controls>label input{height:30px}
+.pool-sport .table-controls label{display:block;font-size:14px;line-height:1.3}
+.pool-sport .table-controls output{font-variant-numeric:tabular-nums}
+#pool-contact:not([hidden]){display:flex;align-items:center;gap:7px;background:#0a2c22ef;color:#f4ffeb;border:1px solid #7ddbaa;box-shadow:0 2px 6px #1018204f;border-radius:30px;padding:4px 10px 4px 6px;font-weight:800;font-size:13px}
+#pool-contact.warning{background:#662738;color:#fff;border-color:#ff9d8c}
+#pool-contact b{border-radius:50%;width:24px;height:24px;display:grid;place-items:center;background:var(--ball);box-shadow:inset -2px -3px 3px #0005,inset 2px 2px 3px #fff8}
+#pool-contact b.striped{background:linear-gradient(#fffadd 20%,var(--ball) 21% 79%,#fffadd 80%)}
+#pool-contact i{display:grid;place-items:center;background:#fff;width:14px;height:14px;border-radius:100%;color:#19232a;font-size:11px;font-style:normal}
+.pool-sport .table-head{gap:6px}
+.pool-sport .table-head #table-clock{white-space:nowrap;font-size:16px;padding:5px 8px}
+@media(max-width:410px){
+ .pool-sport .table-head small{display:none}
+ .pool-sport .table-head b{font-size:16px;white-space:nowrap}
+ .pool-sport .table-head{padding:5px 6px}
+ .pool-sport .cue-aim button{width:32px}
+ #pool-contact:not([hidden]){font-size:12px;gap:4px;padding:4px 7px}
+}
+@media(max-width:355px){
+ .pool-sport .table-head b{font-size:14px}
+ .pool-sport .table-head{gap:3px}
+ #pool-contact:not([hidden]){font-size:11px}
+}
+@media(max-height:535px) and (orientation:landscape){
+ .pool-sport .cue-aim button{height:30px}
+ .pool-sport .table-controls>label input{height:20px}
+}
+
+.pool-sport .table-cameras button{white-space:nowrap}
+.pool-sport .table-cameras [data-view=top]{min-width:64px}
+.pool-sport .table-cameras #pool-place{min-width:max-content}
+.bowl-sport .table-head small{white-space:nowrap}
+@media(max-width:520px){
+ .bowl-sport .bowl-score:not(:has(>div:nth-child(3):last-child)){grid-template-columns:repeat(9,minmax(0,1fr)) minmax(36px,1.24fr);gap:2px}
+ .bowl-sport .bowl-score>div{padding:3px 0;gap:0;border-radius:6px}
+ .bowl-sport .bowl-score .current{border-width:1px;box-shadow:inset 0 0 0 1px #ffe99f}
+ .bowl-sport .bowl-score span{gap:0}
+ .bowl-sport .bowl-score span b{font-size:12px;min-width:0;border:0}
+ .bowl-sport .bowl-score strong{font-size:12px}
+ .bowl-sport #pin-map{width:61px;height:51px}
+ .bowl-sport #pin-map i{width:7px;height:7px}
+}

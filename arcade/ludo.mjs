@@ -41,6 +41,31 @@ function victims(g,d){
  if(dest<0||safeSquares.includes(dest))return []
  return g.seats.flatMap((other,i)=>i===g.turn||other.left?[]:other.pieces.flatMap((at,k)=>square(other,at)===dest?[[other,k]]:[]))
 }
+// Preview and CPU use the same legal destinations. Never mutate a snapshot.
+export function rankMoves(g){
+ const s=g.seats[g.turn]
+ function threats(pos){
+   if(pos<0||safeSquares.includes(pos))return 0
+   let n=0
+   for(const other of g.seats){
+     if(other===s||other.left)continue
+     for(const v of other.pieces){
+       const gap=(pos-square(other,v)+52)%52
+       if(v>=0&&gap>0&&gap<=6&&v+gap<=50)n++
+     }
+   }
+   return n
+ }
+ return moves(g).map(piece=>{
+   const from=s.pieces[piece],to=from<0?0:from+g.die
+   const target=square(s,to),safe=target<0||safeSquares.includes(target)
+   const caught=victims(g,to).length
+   const danger=threats(target),escape=threats(square(s,from))-danger
+   const score=to===goal?500:caught*110+escape*23+(to===0?g.quick?18:48:to)+(safeSquares.includes(target)?15:0)
+   const label=to===goal?'Meta':caught?'Captura':from<0?'Salir':safe?'A salvo':'+'+g.die
+   return {piece,from,to,score,label,caught,danger,safe}
+ }).sort((a,b)=>b.score-a.score||a.piece-b.piece)
+}
 function roll(room,now){
  const g=room.ludo
  g.die=1+Math.floor(Math.random()*6);g.rolls++
@@ -90,20 +115,7 @@ export function tickLudo(room,now){
  const g=room.ludo,s=g.seats[g.turn]
  if(!g.die)roll(room,now)
  else{
-   const rate=i=>{
-     const d=s.pieces[i]===-1?0:s.pieces[i]+g.die
-     const target=square(s,d)
-     const risk=pos=>pos<0||safeSquares.includes(pos)?0:g.seats.reduce((n,r)=>{
-       if(r.left||r===s)return n
-       return n+r.pieces.filter(v=>{
-         const gap=(pos-square(r,v)+52)%52
-         return v>=0&&gap>0&&gap<=6&&v+gap<=50
-       }).length
-     },0)
-     const escape=risk(square(s,s.pieces[i]))-risk(target)
-     return d===goal?500:victims(g,d).length*110+escape*23+(d===0?g.quick?18:48:d)+(safeSquares.includes(target)?15:0)
-   }
-   move(room,moves(g).sort((a,b)=>rate(b)-rate(a))[0],now)
+   move(room,rankMoves(g)[0].piece,now)
  }
 }
 export function leftLudo(room,now){

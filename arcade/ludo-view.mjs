@@ -1,7 +1,7 @@
 import {avatarBadge} from './characters.mjs'
-import {moves,goal} from './ludo.mjs'
+import {rankMoves,goal} from './ludo.mjs'
 import {table,colors} from './table.mjs'
-import {esc,toast} from './ui.mjs'
+import {esc,toast,storage} from './ui.mjs'
 import {Audio} from './audio.mjs'
 const labels=['Rojo','Verde','Amarillo','Azul']
 function die(n){
@@ -15,13 +15,13 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
  root.innerHTML=`<section class="ludo-shell ludo8">
   <div class="ludo-title"><button type="button" class="sport-out" aria-label="Salir del Ludo">×</button><h1>Ludo <em>${first.ludo.quick?'Exprés':'Clásico'}</em></h1><button class="ludo-rules">Reglas</button></div>
   <div class="ludo-players"></div>
-  <div class="table8"><div class="table-head"><small>★ <span>Meta · ${first.ludo.quick?'1 ficha':'4 fichas'}</span></small><div class="ludo-camera" role="group" aria-label="Cámara del tablero"><button id="view8-3d" aria-pressed="true">Vista 3D</button><button id="view8-top" aria-pressed="false">Superior</button></div></div>
+  <div class="table8"><div class="table-head"><small>★ <span>Meta · ${first.ludo.quick?'1 ficha':'4 fichas'}</span></small><div class="ludo-camera" role="group" aria-label="Cámara del tablero"><button id="view8-3d" aria-pressed="true">Vista 3D</button><button id="view8-top" aria-pressed="false">Superior</button><button id="spin-board" aria-label="Girar tablero 90 grados" title="Girar tablero">↻</button></div></div>
    <div class="board8"><canvas aria-label="Tablero de Ludo 3D"></canvas><div class="pieces"></div><div class="ludo-effect" role="status" aria-live="polite"></div></div>
   </div>
   <div class="ludo-turn" aria-live="polite"></div><div class="ludo-foot"><button type="button" class="ludo-exit-link">Salir de la partida</button></div>
   <dialog class="rules7"><h2>Cómo jugar</h2><p>${first.ludo.quick?'Partes con una ficha fuera. Gana quien llegue primero con una de las dos.':'Lleva tus cuatro fichas al centro para ganar.'}</p>
   <p>Saca un 6 para salir de casa. Avanza en sentido horario hasta tu pasillo de color. Para entrar al centro necesitas el número exacto.</p>
-  <p>Si hay una sola jugada, la ficha avanza sola. Cuando tengas opciones, toca una ficha marcada o su botón.</p>
+  <p>Si hay una sola jugada, la ficha avanza sola. Cuando tengas opciones, toca una ficha marcada o su botón. El camino dorado sugiere una jugada. Puedes elegir otra.</p>
   <p>Si caes sobre un rival lo devuelves a casa. Las estrellas y los pasillos protegen tus fichas. Con un 6 o una captura vuelves a tirar.</p>
   ${first.code==='SOLO'?'':'<p>Tras 25 segundos de espera la mesa tira o mueve por ti.</p>'}
   <button class="btn btn-primary full">Entendido</button></dialog>
@@ -31,10 +31,13 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
  function view(top){
    if(top===overhead)return
    overhead=stage.toggle()
+   storage.set('gq-ludo-overhead',overhead)
    $('.board8').classList.toggle('overhead',overhead)
    $('#view8-top').setAttribute('aria-pressed',String(overhead))
    $('#view8-3d').setAttribute('aria-pressed',String(!overhead))
  }
+ view(storage.get('gq-ludo-overhead',false)===true)
+ $('#spin-board').onclick=()=>stage.rotate()
  $('#view8-top').onclick=()=>view(true)
  $('#view8-3d').onclick=()=>view(false)
  function feedback(event,s){
@@ -54,7 +57,7 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
    // Restart the animation even for consecutive captures.
    void effect.offsetWidth
    effect.classList.add('show',caught?'capture':'exit')
-   eventTimer=setTimeout(()=>effect.classList.remove('show'),1250)
+   eventTimer=setTimeout(()=>{effect.classList.remove('show');effect.textContent=''},1250)
  }
  $('.sport-out').onclick=e=>{e.preventDefault();onExit()};$('.ludo-exit-link').onclick=e=>{e.preventDefault();onExit()};$('.ludo-rules').onclick=()=>$('.rules7').showModal()
  $('.rules7 button').onclick=()=>$('.rules7').close()
@@ -67,14 +70,17 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
    if(shown===signature)return
    const rolled=lastRoll!==g.rolls
    lastRoll=g.rolls;key=g.seq;shown=signature
-   const legal=mine&&!g.winner?moves(g):[],c=colors[active.color]
+   const ranked=mine&&!g.winner?rankMoves(g):[]
+   const choices=ranked.filter((m,j)=>ranked.findIndex(other=>other.from===m.from)===j)
+   const legal=choices.map(m=>m.piece).sort((a,b)=>a-b),c=colors[active.color]
+   const best=choices[0]?.piece
    $('.ludo-players').innerHTML=g.seats.filter(p=>!p.left).map(p=>`<div class="${p===active?'active':''}" style="--seat:${colors[p.color]}"><i></i>${avatarBadge(s.players.find(a=>a.id===p.id)?.look||{character:p.cpu?"c9":"c0"})}<b>${esc(p.name)}${p.id===s.me&&!s.settings.pass?' · tú':''}</b><strong>${p.pieces.filter(d=>d===goal).length}/${g.quick?1:4}</strong></div>`).join('')
-   $('.pieces').innerHTML=legal.map(i=>`<button data-id="${active.color}-${i}" data-piece="${i}" aria-label="${labels[active.color]}, ficha ${i+1}" class="pick8">${i+1}</button>`).join('')
-   stage.update(g,legal,rolled)
+   $('.pieces').innerHTML=legal.map(i=>`<button data-id="${active.color}-${i}" data-piece="${i}" aria-label="${labels[active.color]}, ficha ${i+1}" class="pick8${i===best?' advised':''}" >${i+1}</button>`).join('')
+   stage.update(g,legal,rolled,choices[0])
    feedback(g.event,s)
    const turn=$('.ludo-turn')
    turn.style.setProperty('--seat',c)
-   const description=i=>active.pieces[i]<0?'Salir':active.pieces[i]+g.die===goal?'Meta':'+'+g.die
+   const description=i=>choices.find(m=>m.piece===i).label
    if(g.winner){
      const winner=g.seats.find(p=>p.id===g.winner)
      turn.innerHTML=`<div class="dice-line">${die(g.die||g.last||6)}<b>🏆 ¡Ganó ${esc(winner.name)}!</b></div>`
@@ -83,14 +89,25 @@ export function ludoView(root,first,{send,onExit,now,reduced}){
    }
    turn.innerHTML=`<div class="ludo-info"><b>${mine&&!s.settings.pass?'Tu turno':esc(active.name)} · ${labels[active.color]}</b><small class="ludo-clock"></small></div>
    <div class="dice-line">${die(g.die||g.last||6)}
-   ${!mine?`<b>${active.cpu?'Pensando…':g.die?'Eligiendo ficha…':'Esperando tirada…'}</b>`:!g.die?' <button class="roll7" data-roll>Tirar dado</button>':legal.map(i=>`<button class="move7" data-piece="${i}">Ficha ${i+1}<small>${description(i)}</small></button>`).join('')}</div>
-   <p>${g.die&&!mine?esc(active.name)+' sacó '+g.die:esc(g.note)}</p>`
+   ${!mine?`<b>${active.cpu?'Pensando…':g.die?'Eligiendo ficha…':'Esperando tirada…'}</b>`:!g.die?' <button class="roll7" data-roll>Tirar dado</button>':legal.map(i=>`<button class="move7${i===best?' advised':''}" data-piece="${i}">Ficha ${i+1}<small>${description(i)}</small></button>`).join('')}</div>
+   <p>${choices.length?`Ruta dorada · Ficha ${best+1} recomendada`:g.die&&!mine?esc(active.name)+' sacó '+g.die:esc(g.note)}</p>`
    if(rolled&&!reduced)$('.dice8>div').classList.add('roll8')
+   if(choices.length){
+     for(const el of root.querySelectorAll('[data-piece]')){
+       const hint=choices.find(m=>m.piece===+el.dataset.piece)
+       el.setAttribute('aria-label',labels[active.color]+', ficha '+(hint.piece+1)+', '+hint.label+(hint.piece===best?', recomendada':''))
+       el.onfocus=el.onpointerenter=()=>{if(el.isConnected)stage.preview(hint)}
+       el.onblur=el.onpointerleave=()=>{if(el.isConnected)stage.preview(choices[0])}
+     }
+   }
    clearTimeout(unlock)
    const wait=!g.rolls||reduced?0:rolled?g.die?230:Math.max(390,210+g.last*86):280
    until=performance.now()+wait
-   const button=$('[data-roll]')
-   if(button&&wait){button.disabled=true;unlock=setTimeout(()=>button.disabled=false,wait)}
+   const buttons=root.querySelectorAll('[data-roll],[data-piece]')
+   if(wait){
+     for(const el of buttons)el.disabled=true
+     unlock=setTimeout(()=>{for(const el of buttons)el.disabled=false},wait)
+   }
    clock()
  }
  $('.ludo-shell').onclick=async e=>{

@@ -106,9 +106,39 @@ export function table(canvas,layer,reduced){
    beacon.rotation.x=Math.PI
    return {g,base,shade,beacon}
  }
+ // The route sits on the actual cells, so it follows either camera.
+ const route=Array.from({length:6},()=>{
+   const node=group()
+   disc('#643211',0,0,0,.215,.046,.215,node)
+   disc(gold,0,.04,0,.18,.051,.18,node)
+   disc('#fff8b0',0,.074,0,.099,.03,.099,node)
+   node.visible=false
+   return node
+ })
+ const halo=group()
+ for(let i=0;i<12;i++){
+   const a=Math.PI*i/6
+   box(i%2?'#fffce3':gold,Math.cos(a)*.49,0,Math.sin(a)*.49,.105,.09,.235,halo).rotation.y=-a
+ }
+ halo.visible=false
+ let hint=null
+ function preview(move){
+   if(move===hint)return
+   hint=move
+   const n=move?move.to-move.from:0
+   route.forEach((node,i)=>{
+     node.visible=i<n
+     if(!node.visible)return
+     const d=move.from+i+1,[x,z]=point(active,d,move.piece)
+     node.position.set(x,d>50?.4:.36,z)
+     if(i===n-1)halo.position.set(x,.56,z)
+   })
+   halo.visible=!!n
+   render()
+ }
  const models=new Map(),v=new T.Vector3()
  let raf=0,previous=new Map(),start=0,top=false,closed=false,last=-100,active=-1
- let fittedAspect=0
+ let fittedAspect=0,angle=0,fromAngle=0,toAngle=0,turnedAt=0
  function resize(aspect){
    if(!aspect||Math.abs(aspect-fittedAspect)<.0001)return
    fittedAspect=aspect
@@ -116,7 +146,8 @@ export function table(canvas,layer,reduced){
    // use the shorter viewport edge to frame the complete square.
    const half=8.55*Math.max(1,1/aspect)
    Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
-   camera.up.set(0,0,-1);camera.position.set(0,34,0)
+   direction.set(.29,.60,1).normalize().applyAxisAngle(new T.Vector3(0,1,0),angle)
+   camera.up.set(-Math.sin(angle),0,-Math.cos(angle));camera.position.set(0,34,0)
    camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
    perspective.aspect=aspect;perspective.updateProjectionMatrix()
    // Fit the raised board and every pawn into a genuinely tilted view.
@@ -148,6 +179,20 @@ export function table(canvas,layer,reduced){
    last=t
    let moving=false
    if(!canvas.clientWidth||!canvas.clientHeight)return
+   if(angle!==toAngle){
+     const u=reduced?1:Math.min(1,Math.max(0,(t-turnedAt)/420))
+     angle=u===1?toAngle:fromAngle+(toAngle-fromAngle)*u*u*(3-2*u)
+     moving=u<1;fittedAspect=0
+   }
+   if(hint){
+     const elapsed=t-start
+     for(const [i,node] of route.entries())if(node.visible){
+       const pulse=reduced||elapsed>2200?0:Math.max(0,Math.sin(elapsed*.009-i*.85))
+       node.scale.setScalar(1+pulse*.48)
+     }
+     halo.rotation.y=reduced?0:Math.min(2200,elapsed)*.002
+     if(!reduced&&elapsed<2200)moving=true
+   }
    resize(canvas.clientWidth/canvas.clientHeight)
    const activeCamera=top?camera:perspective
    for(const [i,lamp] of flags.entries())lamp.scale.setScalar(i===active?1.23:.001)
@@ -164,6 +209,7 @@ export function table(canvas,layer,reduced){
      m.base.scale.set(1-bounce*.5,1+bounce,1-bounce*.5)
      m.base.rotation.x=(b[2]-a[2])*.055*arc
      m.g.position.set(x,y+hop,z)
+     m.g.rotation.y=angle+.26
      m.shade.position.set(x,y+.011,z)
      m.shade.scale.setScalar(p.scale*(1-hop*.36))
      m.g.scale.setScalar(p.scale)
@@ -182,7 +228,7 @@ export function table(canvas,layer,reduced){
    if(moving)raf=requestAnimationFrame(draw)
  }
  function render(){cancelAnimationFrame(raf);last=-100;draw(performance.now())}
- function update(g,legal,rolled){
+ function update(g,legal,rolled,recommended){
    const next=new Map(),cells=new Map()
    active=g.seats[g.turn].color
    for(const seat of g.seats){
@@ -211,9 +257,12 @@ export function table(canvas,layer,reduced){
      p.steps.push(p.at)
      next.set(id,p)
    })
-   previous=next;start=performance.now();render()
+   previous=next;start=performance.now()
+   if(hint===recommended)render();else preview(recommended)
  }
  const resizeWatch=new ResizeObserver(render)
  resizeWatch.observe(canvas)
- return {update,toggle(){top=!top;render();return top},destroy(){closed=true;resizeWatch.disconnect();cancelAnimationFrame(raf);w.destroy()}}
+ return {update,preview,rotate(){
+   fromAngle=angle;toAngle+=Math.PI/2;turnedAt=performance.now();render()
+ },toggle(){top=!top;render();return top},destroy(){closed=true;resizeWatch.disconnect();cancelAnimationFrame(raf);w.destroy()}}
 }

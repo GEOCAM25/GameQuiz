@@ -1,3 +1,4 @@
+import {poolGuide} from './shot-tools.mjs'
 import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
@@ -107,8 +108,9 @@ function poolScene(canvas,labels,state){
    const g=group(),tone=colors[b.id],body=group(0,r,0,g);
    disc('#104132',2,.6,3,r*1.06,.50,r*1.06,g);
    // Nonoverlapping spherical panels prevent z-fighting between the band and caps.
+   let stripe
    if(b.id>8){
-     const stripe=group(0,0,0,body);stripe.rotation.y=(b.id-8)*.31;
+     stripe=group(0,0,0,body);stripe.rotation.y=(b.id-8)*.31;
      for(const [geo,col] of [[stripeCapA,'#f8f4dd'],[stripeGeo,tone],[stripeCapB,'#f8f4dd']]){
        const panel=orb(col,0,0,0,r,r,r,stripe);panel.geometry=geo;panel.rotation.z=Math.PI/2;panel.material.roughness=.28;
      }
@@ -117,10 +119,12 @@ function poolScene(canvas,labels,state){
    const highlight=orb('#fff9e6',-r*.27,r*.88,r*.30,r*.16,r*.08,r*.14,body);
    const label=document.createElement('span');label.className='pool-number';label.textContent=b.id||'';labels.append(label);
    label.title=b.id?'Bola '+b.id:'Blanca';
-   return {id:b.id,g,label}
+   return {id:b.id,g,label,stripe}
  })
  const dots=Array.from({length:36},(_,i)=>disc(i%4===0?'#f5cd67':'#f7f3d8',0,1,0,2.4,1.1,2.4,scene))
  const ghost=disc('#f5ce74',0,1,0,POOL_R,1,POOL_R,scene);const objectDots=Array.from({length:11},()=>disc('#79d4b5',0,1,0,2.5,1,2.5,scene))
+ const flag=labels.closest(".pool-sport").querySelector('#pool-contact')
+ const axis=new T.Vector3()
  const cue=group();
  box('#d6bd88',-67,13,0,136,5,5,cue);box('#623a24',-108,13,0,54,7,7,cue);
  box('#2b2922',-111,13,0,31,7.5,7.5,cue);
@@ -158,7 +162,16 @@ function poolScene(canvas,labels,state){
      const b=g.balls.find(b=>b.id===o.id),A=interpolate?shot.frames[f][i]:null,B=interpolate?shot.frames[Math.min(f+1,shot.frames.length-1)][i]:null;
      const visible=interpolate?!!A:!b.down;let x=b.x,y=b.y;
      if(A){x=A[0]+((B?.[0]??A[0])-A[0])*u;y=A[1]+((B?.[1]??A[1])-A[1])*u;}
-     const [px,pz]=map(x,y);o.g.visible=visible;o.g.position.set(px,0,pz);
+     const [px,pz]=map(x,y)
+     if(o.stripe&&A&&!reduced&&o.shotAt===shot.at){
+       const vx=px-o.g.position.x,vz=pz-o.g.position.z,d=Math.hypot(vx,vz)
+       if(d>.01)o.stripe.rotateOnWorldAxis(axis.set(vz/d,0,-vx/d),d/r)
+     }
+     if(o.g.visible&&!visible&&interpolate&&o.id&&o.shotAt===shot.at)Audio.sfx('hole')
+     o.shotAt=interpolate?shot.at:null
+     const sink=A&&!B&&!reduced?u:0
+     o.g.visible=visible;o.g.position.set(px,-sink*12,pz)
+     o.g.scale.setScalar(1-.64*sink)
      o.label.hidden=!visible||o.id===0;
      if(visible&&o.id!==0){
        const v=new T.Vector3(px,POOL_R*1.92,pz).project(camera);
@@ -169,25 +182,31 @@ function poolScene(canvas,labels,state){
        o.label.style.setProperty('--number-font',clamp(d*.48,4,11)+'px');
      }
    }
-   const b=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle),[x,z]=map(b.x,b.y);let length=990,target=null;
+   const b=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle),[x,z]=map(b.x,b.y);
+   const {length,target,legal,kind,outgoing}=canAim?poolGuide(g,angle,power):{length:0}
+   flag.hidden=!canAim
    if(canAim){
-     // Ray to first object or cushion, including the cue-ball radius.
-     for(const o of g.balls.slice(1))if(!o.down){
-       const ox=o.x-b.x,oy=o.y-b.y,p=ox*dx+oy*dy,q=ox*dy-oy*dx;
-       if(p>0&&Math.abs(q)<POOL_R*2){const l=p-Math.sqrt((POOL_R*2)**2-q*q);if(l<length){length=l;target=o}}
+     const key=kind+':'+(target?.id||0)+':'+legal
+     if(flag.dataset.key!==key){
+       flag.dataset.key=key
+       flag.classList.toggle('warning',legal===false||kind==='pocket')
+       flag.style.setProperty('--ball',colors[target?.id||0])
+       flag.innerHTML=target?`<b class="${target.id>8?'striped':''}"><i>${target.id}</i></b>${legal?'Primer contacto':'Grupo incorrecto'}`:
+          kind==='rail'?'Banda':kind==='pocket'?'Riesgo de blanca':'Falta potencia'
      }
-     for(const v of [dx>0?(POOL_W-POOL_R-b.x)/dx:(POOL_R-b.x)/dx,dy>0?(POOL_H-POOL_R-b.y)/dy:(POOL_R-b.y)/dy])if(v>=0&&Number.isFinite(v)&&v<length){length=v;target=null}
-     length=Math.max(0,length)
    }
-   for(const [i,d] of dots.entries()){const l=(i+1)*18;d.visible=canAim&&l<length;d.position.set(x+dx*l,1,z+dy*l)}
+   for(const [i,d] of dots.entries()){
+     const l=(i+1)*Math.max(13,length/(dots.length+1))
+     d.visible=canAim&&l<length;d.position.set(x+dx*l,1,z+dy*l)
+   }
    guideLight(dots,t,2.4,reduced)
    ghost.visible=canAim&&length>2;ghost.position.set(x+dx*length,1,z+dy*length)
    for(const [i,dot] of objectDots.entries()){
      dot.visible=false;
      if(!canAim||!target)continue;
-     const tx=target.x-b.x-dx*length,ty=target.y-b.y-dy*length,n=Math.hypot(tx,ty)||1,l=(i+1)*17;
-     const px=target.x+tx/n*l,py=target.y+ty/n*l;
-     if(px<POOL_R||px>POOL_W-POOL_R||py<POOL_R||py>POOL_H-POOL_R)continue;
+     const l=(i+1)*16
+     if(l>=outgoing.length)continue
+     const px=target.x+outgoing.dx*l,py=target.y+outgoing.dy*l
      dot.visible=true;dot.position.set(px-500,1,py-250)
    }
    cue.visible=canAim;cue.rotation.y=-angle;cue.position.set(x-dx*(POOL_R+9+power*24),0,z-dy*(POOL_R+9+power*24))
@@ -198,12 +217,12 @@ function poolScene(canvas,labels,state){
 export function poolView(root,initial,{send,onExit,now,reduced}){
  let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1;
  root.innerHTML=`<section class="sports table-sport pool-sport">
-   <header class="table-head"><button id="table-exit" aria-label="Salir">×</button><div><small>POOL CLUB · ${s.pool.variant==='quick'?'RÁPIDO':'BOLA 8'}</small><b>Pool 3D</b></div><div id="table-clock"></div></header>
+   <header class="table-head"><button id="table-exit" aria-label="Salir">×</button><div><small>POOL CLUB · ${s.pool.variant==='quick'?'RÁPIDO':'BOLA 8'}</small><b>Pool 3D</b></div><div id="pool-contact" hidden></div><div id="table-clock"></div></header>
    <div id="table-score" class="table-score"></div>
    <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="table-result" hidden></div></div>
    <div class="table-status" id="table-status" role="status"></div>
    <div class="table-controls"><div class="table-cameras"><button data-view="top" aria-pressed="true">Cenital</button><button data-view="side" aria-pressed="false">3D</button><button id="turn-left" aria-label="Girar cámara">↺</button><button id="turn-right" aria-label="Girar cámara a la derecha">↻</button><button id="pool-reset" aria-label="Centrar cámara" title="Centrar cámara">◎</button><button id="pool-place" hidden>Colocar blanca</button><button id="pool-help" aria-label="Cómo jugar">?</button></div>
-   <label>Dirección <output id="table-angle">0°</output><input type="range" id="table-direction" min="-180" max="180" value="0"></label>
+   <div class="cue-aim"><label for="table-direction">Dirección <output id="table-angle">0°</output></label><div><button id="cue-less" aria-label="Girar menos 0,2 grados">−</button><input type="range" id="table-direction" min="-180" max="180" value="0" step="0.1"><button id="cue-more" aria-label="Girar más 0,2 grados">+</button></div></div>
    <label>Potencia <output id="table-power-label">95%</output><input type="range" id="table-power" min="4" max="100" value="95"></label>
    <button id="table-shoot" class="btn btn-primary">Golpear</button></div>
  </section>`;
@@ -211,9 +230,11 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
  game=poolScene(cv,$('.pool-numbers'),s);
  const turn=()=>s.pool.ids[s.pool.turn]===s.me&&s.phase==='pool'&&!s.pool.shot&&!busy;
  const name=id=>id==='pool-bot'?'Máquina':s.players.find(p=>p.id===id)?.name||'Rival';
- const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v));$('#table-direction').value=Math.round(angle/rad);$('#table-angle').textContent=Math.round(angle/rad)+'°'};
+ const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v));const degrees=Math.round(angle/rad*10)/10;$('#table-direction').value=degrees;$('#table-angle').textContent=degrees.toLocaleString('es-CL')+'°'};
  const submit=async a=>{if(!turn())return;busy=true;try{await send({type:'pool',seq:s.pool.seq,...a})}catch(e){toast(e.message)}finally{busy=false}};
  $('#table-exit').onclick=onExit;
+ $('#cue-less').onclick=()=>aim(angle-.2*rad)
+ $('#cue-more').onclick=()=>aim(angle+.2*rad)
  $('#table-direction').oninput=e=>aim(+e.target.value*rad);
  $('#table-power').oninput=e=>{power=+e.target.value/100;$('#table-power-label').textContent=e.target.value+'%'};
  $('#table-shoot').onclick=()=>{placing=false;Audio.sfx('stroke');submit({kind:'shoot',angle,power})};
@@ -231,7 +252,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    const b=s.pool.balls[0];if(Math.hypot(p.x-b.x,p.y-b.y)>5)aim(Math.atan2(p.y-b.y,p.x-b.x))
  };
  cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null};
- window.addEventListener('keydown',e=>{if(/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')aim(angle-.025);else if(e.key==='ArrowRight')aim(angle+.025);else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
+ window.addEventListener('keydown',e=>{if(!turn()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')aim(angle-(e.shiftKey?2:.2)*rad);else if(e.key==='ArrowRight')aim(angle+(e.shiftKey?2:.2)*rad);else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
  function update(state){
    s=state;const g=s.pool;
    if(lastSeq!==g.seq){
@@ -241,7 +262,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
        const tray=ids.length?ids.map(n=>'<i aria-label="Bola '+n+'" class="pool-score-ball '+(n>8?'stripe ':'')+(g.balls.find(b=>b.id===n)?.down?'potted':'')+'" style="--ball:'+colors[n]+'"></i>').join(''):'<i class="pool-score-ball neutral"></i>';
        return '<div class="'+(g.turn===i?'active':'')+'"><div class="pool-player-name"><b>'+avatarBadge(s.players.find(p=>p.id===id)?.look||{character:'c9'})+esc(name(id))+'</b><strong>'+g.points[i]+'<small>/'+(g.variant==='normal'?7:4)+'</small></strong></div><div class="pool-player-detail"><span>'+(g.variant==='normal'?(group==='solids'?'Lisas':group==='stripes'?'Rayadas':'Mesa abierta'):'Rápido')+'</span><div class="pool-score-tray">'+tray+'</div></div></div>';
      }).join('');
-     if(g.shot?.potted?.some(n=>n!==0))Audio.sfx('hole');
+
      if(g.shots===1&&!g.shot&&power===.95){power=.55;$('#table-power').value=55;$('#table-power-label').textContent='55%'}
    }
    if(s.phase==='results'){
@@ -252,8 +273,10 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
  function frame(ms){
    if(stopped)return;raf=requestAnimationFrame(frame);if(document.hidden||ms-last<(game.webgl?16:50))return;last=ms;
    const g=s.pool,t=now(),mine=turn();$('#table-clock').textContent=s.phase==='results'?'✓':g.shot?'●':Math.max(0,Math.ceil((s.deadline-t)/1000))+' s';
-   $('#table-status').textContent=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
-   $('#table-shoot').disabled=!mine;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;
+   const message=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
+   if($('#table-status').textContent!==message)$('#table-status').textContent=message
+   $('#cue-more').disabled=$('#cue-less').disabled=!mine||placing;
+   $('#table-shoot').disabled=!mine||placing;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;
    game.draw(g,t,angle,power,mine&&!placing,reduced);
  }
  update(s);raf=requestAnimationFrame(frame);

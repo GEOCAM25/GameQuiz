@@ -73,7 +73,7 @@ export function simulatePool(balls,angle,power,record=true){
  if(record)frames.push(frame());
  return {balls:B.map(({vx,vy,...b})=>({...b,x:clamp(b.x,POOL_R,POOL_W-POOL_R),y:clamp(b.y,POOL_R,POOL_H-POOL_R)})),potted,first,rail,frames,duration:Math.max(220,Math.round((step+1)*1000/120))}
 }
-function targets(g,seat){
+export function targets(g,seat){
  const grp=g.groups[seat],remaining=g.balls.filter(b=>b.id!==0&&!b.down);
  if(g.variant==='quick')return remaining;
  if(!grp)return remaining.filter(b=>b.id!==8);
