@@ -13,7 +13,7 @@ const insertSQL='INSERT OR IGNORE INTO game_profiles (id, auth_hash, revision, u
 const updateSQL='UPDATE OR IGNORE game_profiles SET revision = revision + 1, updated_at = ?, payload = ?, name_key = ? WHERE id = ? AND revision = ?'
 const nameSQL='SELECT id FROM game_profiles WHERE name_key = ?'
 const uniqueNameIndex='CREATE UNIQUE INDEX IF NOT EXISTS game_profiles_name_key ON game_profiles(name_key)'
-const rankingSQL=`SELECT json_extract(p.payload,'$.profile.name') AS name,
+const rankingSQL=`WITH scores AS (SELECT p.id AS owner,p.name_key AS sort_key,json_extract(p.payload,'$.profile.name') AS name,
  json_extract(p.payload,'$.profile.look') AS look,
  COALESCE(SUM(CAST(json_extract(r.value,'$.score') AS INTEGER)),0) AS score,
  SUM(CASE WHEN json_extract(r.value,'$.win')=1 THEN 1 ELSE 0 END) AS wins,
@@ -23,7 +23,9 @@ const rankingSQL=`SELECT json_extract(p.payload,'$.profile.name') AS name,
  WHERE COALESCE(json_extract(p.payload,'$.profile.shareProgress'),1)<>0
  AND json_extract(r.value,'$.mode')=?
  AND (json_extract(r.value,'$.score')>0 OR json_extract(r.value,'$.total')>0 OR json_extract(r.value,'$.completed')=1)
- GROUP BY p.id ORDER BY score DESC,wins DESC,completed DESC,p.name_key ASC,p.id ASC LIMIT 20`
+ GROUP BY p.id), ranked AS (
+ SELECT *,ROW_NUMBER() OVER (ORDER BY score DESC,wins DESC,completed DESC,sort_key ASC,owner ASC) AS place FROM scores)
+ SELECT * FROM ranked WHERE place<=20 OR owner=? ORDER BY place`
 const nameTakenText='Ese nombre ya está ocupado. Elige otro para tu perfil.'
 const nameTaken=(details={})=>json({error:nameTakenText,code:'NAME_TAKEN',...details},409)
 
@@ -106,7 +108,7 @@ export function mergeProfileRows(previous=[],incoming=[],clock=Date.now()){
  }
  return [...map.values()].sort((a,b)=>b.date-a.date||a.id.localeCompare(b.id)).slice(0,ROW_LIMIT)
 }
-export function profileSummary(rows){
+export function profileSummary(rows,allGames=false){
  const summary={source:'personal',played:0,completed:0,wins:0,rounds:0,score:0,quizCorrect:0,quizTotal:0,accuracyPercent:null,bestGames:[]}
  const modes=new Map()
  for(const row of rows){
@@ -116,7 +118,7 @@ export function profileSummary(rows){
  }
  // Points from different minigames have different units: rank by wins and
  // finished games first, not by the raw score of a racing/high-score title.
- summary.bestGames=[...modes.values()].sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,3)
+ summary.bestGames=[...modes.values()].sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,allGames?modes.size:3)
  return summary
 }
 /** Guest admission must never impersonate the globally reserved display name.
@@ -152,20 +154,29 @@ async function input(request){
 }
 async function handleProfile(request,db,clock){
  const url=new URL(request.url),route=url.pathname,method=request.method.toUpperCase()
- if(!['/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard'].includes(route))return fail('Ruta de perfil no disponible.',404)
- if((route.endsWith('/state')||route.endsWith('/leaderboard'))?method!=='GET':method!=='POST')return fail('Método no permitido.',405)
+ if(!['/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard','/api/profile/public'].includes(route))return fail('Ruta de perfil no disponible.',404)
+ if((route.endsWith('/state')||route.endsWith('/leaderboard')||route.endsWith('/public'))?method!=='GET':method!=='POST')return fail('Método no permitido.',405)
  if(!db)return fail('La nube no está disponible; puedes seguir jugando en el dispositivo.',503)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  if(limited((route.endsWith('/create')?'profile-create:':'profile-request:')+ip,route.endsWith('/create')?80:1500,60000,clock))return fail('Espera un momento antes de volver a sincronizar.',429)
+ if(route.endsWith('/public')){
+  const key=nameKey(url.searchParams.get('name')||'')
+  const hit=key&&await db.prepare(nameSQL).bind(key).first()
+  const row=hit&&await db.prepare(selectSQL).bind(hit.id).first()
+  const data=row&&JSON.parse(row.payload)
+  if(!data||data.profile.shareProgress===false||nameKey(data.profile.name)!==key)return fail('No encontramos un perfil público con ese nombre.',404)
+  return json({name:data.profile.name,look:sanitizeLook(data.profile.look),summary:profileSummary(data.rows,true)})
+ }
  if(route.endsWith('/leaderboard')){
   const mode=url.searchParams.get('mode')
   if(!allowedModes.has(mode))return fail('Selecciona un juego válido.',400)
-  const raw=(await db.prepare(rankingSQL).bind(mode).all()).results
+  const own=await find(db,recoverAuth(request))
+  const raw=(await db.prepare(rankingSQL).bind(mode,own?.id||'').all()).results
   const players=raw.map((row,index)=>{
    const look=sanitizeLook(typeof row.look==='string'?JSON.parse(row.look):row.look)
-   return {rank:index+1,name:row.name,look,avatar:characterFor(look).emoji,score:row.score,wins:row.wins,completed:row.completed,played:row.played}
+   return {rank:row.place,name:row.name,look,avatar:characterFor(look).emoji,score:row.score,wins:row.wins,completed:row.completed,played:row.played}
   })
-  return json({mode,limit:20,source:'personal',ranking:'score',players})
+  return json({mode,limit:20,source:'personal',ranking:'score',players:players.slice(0,20),mine:players[raw.findIndex(r=>r.owner===own?.id)]||null})
  }
  let data={};if(method==='POST'){try{data=await input(request)}catch(err){return fail(err instanceof SyntaxError?'Solicitud no válida.':err.message,400)}}
  if(route.endsWith('/create')){
@@ -240,7 +251,7 @@ export function createMemoryProfileDB(){
   }
   const cmp=(a,b)=>a<b?-1:a>b?1:0
   results.sort((a,b)=>b.score-a.score||b.wins-a.wins||b.completed-a.completed||cmp(a.name_key,b.name_key)||cmp(a.id,b.id))
-  return {results:results.slice(0,20)}
+  return {results:results.map((r,i)=>({...r,owner:r.id,place:i+1})).filter(r=>r.place<=20||r.owner===args[1])}
  },run(){
   if(query===insertSQL){const [id,auth_hash,updated_at,payload,name_key]=args;if(records.has(id)||byKey(name_key))return {meta:{changes:0}};records.set(id,{id,auth_hash,revision:0,updated_at,payload,name_key});return {meta:{changes:1}}}
   if(query===updateSQL){const [updated_at,payload,name_key,id,revision]=args,old=records.get(id),owner=byKey(name_key);if(!old||old.revision!==revision||(owner&&owner.id!==id))return {meta:{changes:0}};records.set(id,{...old,revision:old.revision+1,updated_at,payload,name_key});return {meta:{changes:1}}}

@@ -169,3 +169,21 @@ test('migración D1 y SQLite conserva credenciales, historial y nombres no repet
   }
  }
 })
+
+for(const memory of [false,true])test('Teclado Ciego · puesto 21, medallas y privacidad · '+(memory?'memoria':'SQL'),async t=>{
+ const {create,get}=setup(t,{memory})
+ const mine=await create('Prueba Sol',[row('oculto',{mode:'blind',score:250,detail:'nota privada'})])
+ for(let i=0;i<20;i++)await create('Perfil '+i,[row('r'+i,{mode:'blind'})])
+ const {credential}=mine
+ const rank=await get('leaderboard?mode=blind',{credential})
+ assert.equal(rank.players.length,20)
+ assert.equal(rank.mine.rank,21);assert.equal(rank.mine.score,250)
+ assert.equal((await get('leaderboard?mode=blind')).mine,null)
+ const pub=await get('public?name=prueba%20sol')
+ assert.equal(pub.summary.bestGames[0].mode,'blind')
+ assert.equal(pub.summary.completed,1)
+ assert.doesNotMatch(JSON.stringify([pub,rank]),/oculto|nota privada|credential|auth_hash|owner|revision|date|name_key|"id"/)
+ await get('sync',{credential,body:{profile:{shareProgress:false},revision:mine.revision}})
+ await get('public?name=Prueba%20Sol',{},404)
+ assert.equal((await get('leaderboard?mode=blind',{credential})).mine,null)
+})

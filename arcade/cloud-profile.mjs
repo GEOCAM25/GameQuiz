@@ -75,7 +75,7 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
    }else if(!loaded){
     const data=await request('profile/state',undefined,state.credential);
     if(scope!==epoch)return;
-    loaded=true;apply(data,{acceptProfile:!state.pendingProfile});
+    loaded=true;apply(data,{acceptProfile:!state.pendingProfile});sent.clear();
     data.rows.filter(validRow).forEach(r=>sent.set(r.id,fp(r)));
    }
    let rounds=0;

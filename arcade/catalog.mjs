@@ -1,5 +1,6 @@
 export const AVATARS = ['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🚀','🌵','🍄','👾'];
 export const MODES = [
+ {id:'hockey',soloOnly:true,name:'Hockey de mesa',icon:'orbit',tag:'1 VS 1 · LOCAL',color:'blue',desc:'Desliza tu mazo, rebota en las bandas y marca gol contra la máquina o un amigo en el mismo teléfono.',skill:'Reflejos',minutes:'2–4 min',glyph:'🏒'},
  {id:'formula',soloOnly:true,name:'Fórmula GP',icon:'zap',tag:'COPA · 4 CIRCUITOS',color:'blue',desc:'Pilota desde la cabina. Adelanta a cinco rivales y busca la vuelta perfecta en cuatro circuitos. Compite en la copa o corre una carrera rápida.',skill:'Pilotaje',minutes:'2–3 min',glyph:'🏎️'},
  {id:'snake',soloOnly:true,name:'Serpiente retro',icon:'zap',tag:'CLÁSICO · 1 VS 1',color:'mint',desc:'Come manzanas y encuentra las doradas. Desafía a un amigo en el mismo dispositivo o juega por el récord individual.',skill:'Reflejos',minutes:'1–5 min',glyph:'🐍'},
  {id:'partes',soloOnly:true,name:'Dibujo sorpresa',icon:'letters',tag:'7 PASOS',color:'mint',desc:'Dibuja cada parte de memoria y descubre cómo encajan al final.',skill:'Imaginación',minutes:'2–5 min',glyph:'✏️'},
