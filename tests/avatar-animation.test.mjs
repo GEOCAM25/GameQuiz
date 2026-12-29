@@ -8,7 +8,7 @@ import {AVATAR_EMOTES,AVATAR_EMOTE_MS,avatarPose,createAvatarAnimator} from '../
 const ctx={console:{warn(){},log(){}}};vm.createContext(ctx)
 vm.runInContext(readFileSync(new URL('../js/vendor/three.min.js',import.meta.url),'utf8'),ctx)
 const T=ctx.THREE
-test('all ten emotes are distinct, deterministic, and actually move',()=>{
+test('all fourteen emotes are distinct, deterministic, and actually move',()=>{
  const poses=AVATAR_EMOTES.map(kind=>{
    const samples=[400,850,1200,1900,2600,3200].map(t=>avatarPose(4,t,kind))
    assert.ok(new Set(samples.map(JSON.stringify)).size>1)
@@ -18,7 +18,7 @@ test('all ten emotes are distinct, deterministic, and actually move',()=>{
    return JSON.stringify(samples)
  })
  assert.equal(new Set(poses).size,AVATAR_EMOTES.length)
- assert.equal(AVATAR_EMOTES.length,10)
+ assert.equal(AVATAR_EMOTES.length,14)
 })
 test('reduced-motion emotes use static key poses without jumps or root displacement',()=>{
  for(const kind of AVATAR_EMOTES){
@@ -115,4 +115,17 @@ test('stage centers and frames profile, accepts preview emotes, updates room and
    assert.match(pic.animation.keyframes[0].transform,/translateX/)
    fallback.destroy()
  }finally{Object.assign(global,original)}
+})
+
+test('eyes blink together and tail/wings articulate without touching skeleton rest positions',()=>{
+ const f=createAvatarFactory(T,{merge:true})
+ for(const id of ['c0','c9','c13','c24']){
+  const o=f.build({character:id},{lod:'high'}),animate=createAvatarAnimator(o);
+  assert.ok(o.eyes.length>0);animate(.15,Infinity,null);assert.ok(o.eyes.every(e=>e.scale.y<.1))
+  animate(1,Infinity,null);assert.ok(o.eyes.every(e=>e.scale.y===1))
+  if(id!=='c9'){assert.ok(o.extra.length);const a=o.extra.map(e=>e.joint.rotation[e.axis]);animate(1.4,Infinity,null);assert.notDeepEqual(o.extra.map(e=>e.joint.rotation[e.axis]),a)}
+  const reduced=createAvatarAnimator(o,{reduced:true});reduced(1,Infinity,null);assert.ok(o.eyes.every(e=>e.scale.y===1))
+  o.dispose();
+ }
+ f.dispose()
 })

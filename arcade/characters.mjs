@@ -1,6 +1,6 @@
 export const COLORS=['#72dbb5','#a69afa','#ffac82','#76c7f2','#f0cf62','#f594bc','#e0e6e8','#779bdf'];
 export const OUTFITS=['Sudadera','Explorador','Astronauta','Deportista','Gala','Impermeable'];
-export const EMOTE_CHOICES=[['dance','🕺','Baile'],['wave','👋','Saludo'],['jump','✨','Salto'],['spin','🌀','Giro'],['cheer','🎉','Celebrar'],['heart','💗','Corazón'],['salute','🫡','Firme'],['shrug','🤷','¿Qué?'],['shuffle','🎶','Shuffle'],['moonwalk','🌙','Moonwalk']];
+export const EMOTE_CHOICES=[['dance','🕺','Baile'],['wave','👋','Saludo'],['jump','✨','Salto'],['spin','🌀','Giro'],['cheer','🎉','Celebrar'],['heart','💗','Corazón'],['salute','🫡','Firme'],['shrug','🤷','¿Qué?'],['shuffle','🎶','Shuffle'],['moonwalk','🌙','Moonwalk'],['dab','😎','Dab'],['laugh','😂','Carcajada'],['bow','🙇','Reverencia'],['flex','💪','Músculos']];
 export const EMOTES=EMOTE_CHOICES.map(x=>x[0]);
 const names=['Zorro Cometa','Panda Pixel','Tigre Solar','Rana Menta','Koala Nube','León Groove','Pulpo Disco','Búho Lunar','Unicornio Nova','Robot Bit','Conejo Flash','Pingüino Polo','Tortuga Turbo','Mariposa Brisa','Delfín Neón','Dino Lima','Abeja Beat','Lobo Órbita','Gato Jazz','Oso Miel','Ajolote Coral','Capibara Mate','Quokka Chispa','Mapache Loop','Dragón Lila','Yeti Copito','Monstruo Kiwi','Fantasma Pop','Golem Cobre','Cactus Coco','Seta Momo','Alien Zeta','Nutria Río','Flamenco Rosa','Erizo Púas','Camaleón Prisma','Pudú Bosque','Huemul Sur','Cóndor Viento','Pingüino Humboldt'];
 const icons=['🦊','🐼','🐯','🐸','🐨','🦁','🐙','🦉','🦄','🤖','🐰','🐧','🐢','🦋','🐬','🦖','🐝','🐺','🐱','🐻','🦎','🦫','🐹','🦝','🐲','⛄','👾','👻','🗿','🌵','🍄','👽','🦦','🦩','🦔','🦎','🦌','🦌','🦅','🐧'];
@@ -29,7 +29,7 @@ const species=[
  ['condor','#656f84','#f4f1e5','#31374c'],['humboldt','#354e69','#fff6dc','#202e45']
 ];
 export const CHARACTERS=names.map((name,i)=>({id:'c'+i,name,emoji:icons[i],shape:i%10,variant:Math.floor(i/10),color:COLORS[i%COLORS.length],species:species[i][0],base:species[i][1],cream:species[i][2],mark:species[i][3]}));
-export function sanitizeLook(value={}){value=value&&typeof value==='object'?value:{};return {character:CHARACTERS.some(c=>c.id===value.character)?value.character:'c0',color:COLORS.includes(value.color)?value.color:COLORS[0],outfit:OUTFITS.includes(value.outfit)?value.outfit:OUTFITS[0],accessory:['none','glasses','crown','headphones'].includes(value.accessory)?value.accessory:'none'};}
+export function sanitizeLook(value={}){value=value&&typeof value==='object'?value:{};return {character:CHARACTERS.some(c=>c.id===value.character)?value.character:'c0',color:COLORS.includes(value.color)?value.color:COLORS[0],outfit:OUTFITS.includes(value.outfit)?value.outfit:OUTFITS[0],accessory:['none','glasses','crown','headphones','bow','visor','scarf'].includes(value.accessory)?value.accessory:'none'};}
 export function reserveLook(players,look){const v=sanitizeLook(look),used=new Set(players.map(p=>p.look?.character));if(used.has(v.character))v.character=CHARACTERS.find(c=>!used.has(c.id))?.id||v.character;return v;}
 export const characterFor=look=>CHARACTERS.find(c=>c.id===look?.character)||CHARACTERS[0];
 
@@ -98,6 +98,9 @@ export function avatarPortrait(look){
  if(v.accessory==='glasses') accessory=rect(24,43,19,15,5,'none') .replace('/>',` stroke="${k}" stroke-width="2.8"/>`)+rect(53,43,19,15,5,'none').replace('/>',` stroke="${k}" stroke-width="2.8"/>`)+line('M43 48 L53 48',k);
  if(v.accessory==='crown')accessory=poly('27,22 24,5 39,12 48,1 57,12 72,5 69,22','#ffd45b');
  if(v.accessory==='headphones')accessory=line('M16 51 Q10 18 48 17 Q86 18 80 51',k,5)+rect(10,42,10,22,5,p)+rect(76,42,10,22,5,p);
+ if(v.accessory==='bow')accessory=ell(39,26,12,6,p,'transform="rotate(-20 39 26)"')+ell(57,26,12,6,p,'transform="rotate(20 57 26)"')+ell(48,26,5,5,'#f8cc63');
+ if(v.accessory==='visor')accessory=path('M19 31 Q48 13 77 31 L73 40 Q48 33 23 40Z',p)+ell(48,36,29,5,k);
+ if(v.accessory==='scarf')accessory=rect(24,76,48,9,4,p)+rect(60,80,10,16,3,p);
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><defs><radialGradient id="g" cx=".35" cy=".2"><stop stop-color="#fff8eb"/><stop offset="1" stop-color="${p}"/></radialGradient><clipPath id="clip"><rect width="96" height="96" rx="20"/></clipPath></defs><g clip-path="url(#clip)"><rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="51" r="40" fill="#fff" opacity=".35"/>${body}${back}${head}${face}${eye}${smile}${details}${accessory}</g></svg>`;
  return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }

@@ -1,6 +1,6 @@
 // Pose-only stage choreography. No renderer or room-clock dependencies:
 // a given emote age always produces the same pose on every client.
-export const AVATAR_EMOTES=Object.freeze(['dance','wave','jump','spin','cheer','heart','salute','shrug','shuffle','moonwalk'])
+export const AVATAR_EMOTES=Object.freeze(['dance','wave','jump','spin','cheer','heart','salute','shrug','shuffle','moonwalk','dab','laugh','bow','flex'])
 export const AVATAR_EMOTE_MS=4500
 const tau=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
 const spinCycle=(t,duration)=>tau*2*smooth(t/duration)
@@ -87,6 +87,25 @@ export function avatarPose(seconds,age,kind,{index=0,reduced=false,arms=2,legs=2
    each(arm,(a,d,j)=>add(a,.5*Math.sin(beat+j*Math.PI),0,d*.48))
    each(leg,(l,d,j)=>add(l,.43*Math.sin(beat+j*Math.PI),0,d*(.13+.2*Math.max(0,Math.sin(beat+j*Math.PI)))))
    break
+ case 'dab':
+   add(rotate,0,-.23,-.22-.035*Math.sin(beat/2));add(head,.19+.04*Math.sin(beat),-.27,.25)
+   each(arm,(a,d,j)=>add(a,j%2?-.38:-.85,0,d*(j%2?1.32:2.06)))
+   each(leg,(l,d)=>add(l,-.08,0,d*.10))
+   break
+ case 'laugh':
+   add(body,0,bounce(.09*Math.pow(Math.sin(beat*1.3),2)))
+   add(rotate,.18+.10*Math.sin(beat*1.5),0,.06*Math.sin(beat))
+   add(head,-.20-.08*Math.sin(beat*1.5),0,.11*Math.sin(beat/2))
+   each(arm,(a,d)=>add(a,-.85,0,d*.30))
+   break
+ case 'bow':
+   add(rotate,.48*Math.pow(Math.sin(beat/4),2)+.13,0,0)
+   add(head,.19,0,0);each(arm,(a,d)=>add(a,-.22,0,d*.11))
+   break
+ case 'flex':
+   add(rotate,-.09,.20*Math.sin(beat/2),.04);add(head,-.08,.15*Math.sin(beat/2))
+   each(arm,(a,d)=>add(a,-.22,0,d*(1.96+.19*Math.sin(beat/2))))
+   break
  case 'moonwalk':
    add(body,bounce(-.35*Math.sin(beat/3)),bounce(.03*Math.abs(Math.sin(beat))))
    add(rotate,-.13,.76+.12*Math.cos(beat),.03)
@@ -107,6 +126,7 @@ export function createAvatarAnimator(model,opts={}){
  const restRot=o=>[o.rotation.x,o.rotation.y,o.rotation.z]
  const restPos=[b.position.x,b.position.y,b.position.z],restScale=[b.scale.x,b.scale.y,b.scale.z]
  const rb=restRot(b),rh=restRot(h),ra=arms.map(restRot),rl=legs.map(restRot)
+ const eyes=(model.eyes||[]).map(j=>({joint:j,sy:j.scale.y})),extra=(model.extra||[]).map(p=>({...p,rest:p.joint.rotation[p.axis]}))
  const rot=(o,base,delta)=>o.rotation.set(base[0]+delta[0],base[1]+delta[1],base[2]+delta[2])
  return (seconds,age,kind,index=0)=>{
    const p=avatarPose(seconds,age,kind,{...opts,index,arms:arms.length,legs:legs.length})
@@ -114,6 +134,11 @@ export function createAvatarAnimator(model,opts={}){
    b.scale.set(...p.scale.map((v,i)=>v*restScale[i]))
    rot(b,rb,p.rotate);rot(h,rh,p.head)
    arms.forEach((o,i)=>rot(o,ra[i],p.arm[i]));legs.forEach((o,i)=>rot(o,rl[i],p.leg[i]))
+   const clock=seconds+index*.87, blinkPhase=((clock%3.85)+3.85)%3.85;
+   const blink=opts.reduced?1:Math.max(.075,1-.925*Math.max(0,1-Math.abs(blinkPhase-.15)/.115))
+   const squint=kind==='laugh'&&age>=0&&age<AVATAR_EMOTE_MS?.62:1
+   eyes.forEach(({joint,sy})=>joint.scale.y=sy*blink*squint)
+   for(const part of extra)part.joint.rotation[part.axis]=part.rest+(opts.reduced?0:part.amplitude*Math.sin(clock*part.rate)*(kind==='cheer'?1.2:1))
    return p
  }
 }

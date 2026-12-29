@@ -44,7 +44,7 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
  const heroPlinth=new T.MeshStandardMaterial({color:'#ffd45c',roughness:.42,metalness:.08})
  const trimGeometry=new T.CylinderGeometry(.87,.88,.036,24)
  const trimMaterial=new T.MeshStandardMaterial({color:'#695bc0',roughness:.55})
- let cols=1,rows=1
+ let cols=1,rows=1,viewYaw=0
  const lookKey=p=>JSON.stringify(sanitizeLook(p.look))
  function add(p){
    const o=factory.build(p.look,{lod:current.length>10?'low':'high'})
@@ -107,7 +107,7 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
    current.forEach((p,i)=>{
      const o=add(p)
      o.root.position.set((i%cols-(cols-1)/2)*2.03,0,(Math.floor(i/cols)-(rows-1)/2)*2.18)
-     objects.set(p.id,o)
+     if(profile)o.root.rotation.y=viewYaw;objects.set(p.id,o)
    })
    fit()
  }
@@ -132,6 +132,7 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
  frame=requestAnimationFrame(draw)
  return {
    playEmote:rememberEmote,
+   rotateView(delta){if(!profile||!Number.isFinite(delta))return false;viewYaw+=delta;for(const o of objects.values())o.root.rotation.y=viewYaw;return true},
    update(ps){
      const changed=ps.length!==current.length||ps.some((v,i)=>v.id!==current[i]?.id||lookKey(v)!==objects.get(v.id)?.key)
      current=ps;for(const id of localEmotes.keys())if(!ps.some(p=>p.id===id))localEmotes.delete(id)
@@ -164,7 +165,7 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
        heart:['scale(.98)','scale(1.12)'],salute:['rotate(0deg)','rotate(-10deg) translateY(-4px)'],
        shrug:['translateY(2px) scale(1.02,.98)','rotate(12deg) translateY(-5px)'],
        shuffle:['translateX(-16px) rotate(-9deg)','translateX(16px) rotate(9deg)'],
-       moonwalk:['translateX(-20px) rotate(-5deg)','translateX(20px) rotate(-5deg)']
+       moonwalk:['translateX(-20px) rotate(-5deg)','translateX(20px) rotate(-5deg)'],dab:['rotate(-24deg)','rotate(12deg)'],laugh:['scale(1.05,.92)','scale(.95,1.08)'],bow:['rotateX(0deg)','rotateX(38deg)'],flex:['scale(1)','scale(1.15)']
      }[emote.kind]
      if(reduced){pic.style.outline='3px solid #ffd45c';setTimeout(()=>{pic.style.outline=''},Math.max(0,AVATAR_EMOTE_MS-age));return}
      pic.animate?.([{transform:frames[0]},{transform:frames[1]},{transform:frames[0]}],{duration:emote.kind==='spin'?1200:760,iterations:Math.max(1,Math.ceil((AVATAR_EMOTE_MS-age)/760)),easing:'ease-in-out'})
@@ -182,6 +183,6 @@ export function createCharacterStage(container,players,{reduced=false,me=null,no
        el.append(pic,caption);list.appendChild(el);displayed.set(p.id,pic);animateFallback(p)
      }
    };draw(players)
-   return {playEmote(id,kind){if(!rememberEmote(id,kind))return false;seen.delete(id);const p=current.find(x=>x.id===id);if(p)animateFallback(p);return true},update:draw,destroy(){container.innerHTML='';container.style.overflowY=prev}}
+   return {playEmote(id,kind){if(!rememberEmote(id,kind))return false;seen.delete(id);const p=current.find(x=>x.id===id);if(p)animateFallback(p);return true},rotateView(){return false},update:draw,destroy(){container.innerHTML='';container.style.overflowY=prev}}
  }
 }

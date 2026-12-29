@@ -391,3 +391,11 @@ body.reduced .sports-shot-notice{animation:none}
 .emote-bar{flex-wrap:wrap;gap:6px}
 .emote-bar .room-emote{font-size:13px;padding:6px 9px;min-height:40px;white-space:nowrap}
 @media(max-width:420px){.cloud-profile-form .profile-portraits button .avatar-portrait{width:68px;height:68px}.cloud-profile-form .profile-portraits button{min-height:94px}.avatar-emote{flex-basis:60px}.cloud-profile-form .avatar-showcase .profile-stage{height:clamp(195px,29dvh,255px);min-height:195px}}
+
+/* A more playful, inspectable dressing room, with dedicated 3D rotation. */
+.avatar-showcase .profile-stage{height:clamp(250px,36dvh,350px);min-height:240px;background:radial-gradient(ellipse at 50% 45%,#fff4cd 0%,#e3d4ff 45%,#b9b7ff 100%)}
+.avatar-turn-controls{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.avatar-turn-controls button{pointer-events:auto;display:grid;place-items:center;border:1px solid #d6caef;border-radius:14px;min-width:46px;min-height:46px;font-size:1.5rem;font-weight:800;background:#ffffffed;color:#5c41ce;box-shadow:0 3px 0 #b8a8e2;cursor:pointer}
+.avatar-turn-controls button:active{transform:translateY(2px);box-shadow:0 1px 0 #b8a8e2}
+.avatar-emote-list{scrollbar-width:thin;scrollbar-color:#b5a1ee #f2edff}
+@media(max-width:480px){.avatar-showcase .profile-stage{height:clamp(245px,33dvh,295px);min-height:230px}}

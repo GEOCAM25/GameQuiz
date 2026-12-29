@@ -16,7 +16,7 @@ test('expressive eyes are layered mesh geometry, with frontal catchlights visibl
    for(const character of CHARACTERS){
      const model=factory.build({character:character.id},{lod});
      model.root.updateMatrixWorld(true);
-     const lights=model.head.children.filter(m=>m.isMesh&&m.material.color.getHex()===0xfffaf5&&Math.max(m.scale.x,m.scale.y)<.07);
+     const lights=[];model.head.traverse(m=>{if(m.isMesh&&m.material.color.getHex()===0xfffaf5&&Math.max(m.scale.x,m.scale.y)<.07)lights.push(m)});
      // The robot has its own light-up LED eyes, not conventional pupils.
      if(character.species==='robot')continue;
      assert.ok(lights.length>0,character.name+' missing catchlight');

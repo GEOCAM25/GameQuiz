@@ -10,6 +10,18 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    const key=name+detail
    if(!forms.has(key)){
      const hi=detail==='high',micro=detail==='micro',steps=hi?20:micro?12:9
+     if(name==='dragon-wing'){
+       // Rounded but genuinely bat-shaped membrane: a high shoulder, swept
+       // tip and three scalloped lower lobes, unlike butterfly oval wings.
+       const shape=new T.Shape()
+       shape.moveTo(0,0);shape.quadraticCurveTo(.25,.75,.93,.79)
+       shape.quadraticCurveTo(.81,.54,1,.14)
+       shape.quadraticCurveTo(.73,.32,.66,-.18)
+       shape.quadraticCurveTo(.45,.03,.31,-.32)
+       shape.quadraticCurveTo(.12,-.15,0,0)
+       forms.set(key,new T.ExtrudeGeometry(shape,{depth:.09,steps:1,curveSegments:hi?10:5,bevelEnabled:true,bevelThickness:.035,bevelSize:.035,bevelSegments:hi?3:1}))
+       return forms.get(key)
+     }
      forms.set(key,name==='orb'?new T.SphereGeometry(1,steps,hi?11:micro?7:5):
        name==='box'?new T.BoxGeometry(1,1,1):name==='cone'?new T.ConeGeometry(1,1,steps):
        name==='disc'?new T.CylinderGeometry(1,1,1,steps):name==='rock'?new T.DodecahedronGeometry(1,0):
@@ -53,7 +65,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    const hi=(options.lod||lod)==='high',detail=hi?'high':'low'
    const b=c.base,a=c.cream,m=c.mark,cloth=look.color,dark='#25283e',white='#fffaf5',gold='#f8cc63'
    const iris=['#8a513b','#486e80','#bd7e37','#4f823b','#547fa2','#a87337','#9d527c','#8760b4'][Number(c.id.slice(1))%8]
-   const root=new T.Group(),body=new T.Group(),arms=[],legs=[],extra=[]
+   const root=new T.Group(),body=new T.Group(),arms=[],legs=[],extra=[],eyes=[]
    root.add(body)
    const group=(x,y,z,parent=body)=>{const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g}
    const mesh=(kind,color,x,y,z,sx,sy,sz,parent=body,rx=0,ry=0,rz=0)=>{
@@ -230,11 +242,21 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      mesh('smile',colour,x,y,z,w,h,.048,head,0,0,Math.PI*1.125)
    }
    const eye=(x,y,z,w=.09,h=.111,rotation=0,colour=iris)=>{
-     e(white,x,y,z,w,h,.046,0,0,rotation)
-     e(colour,x,y+.002,z+.036,w*.71,h*.73,.028,0,0,rotation)
-     e(dark,x+.002,y+.004,z+.057,w*.49,h*.55,.021,0,0,rotation)
-     e(white,x-w*.25,y+h*.31,z+.074,w*.24,h*.20,.009)
-     if(hi)e('#dce5ff',x+w*.23,y-h*.19,z+.074,w*.115,h*.12,.007)
+     if(!hi&&merge){
+       // In large rooms, eyes are batched into the head to maintain the original
+       // mobile draw-call budget. Single-avatar and small-room rigs blink.
+       e(white,x,y,z,w,h,.046,0,0,rotation)
+       e(colour,x,y+.002,z+.036,w*.71,h*.73,.028,0,0,rotation)
+       e(dark,x+.002,y+.004,z+.057,w*.49,h*.55,.021,0,0,rotation)
+       e(white,x-w*.25,y+h*.31,z+.074,w*.24,h*.20,.009);return
+     }
+     const lid=group(x,y,z,head);lid.rotation.z=rotation;eyes.push(lid)
+     // All iris layers share a blink pivot; no eyeball slides through the face.
+     orb(white,0,0,0,w,h,.046,lid)
+     orb(colour,0,.002,.036,w*.71,h*.73,.028,lid)
+     orb(dark,.002,.004,.057,w*.49,h*.55,.021,lid)
+     orb(white,-w*.25,h*.31,.074,w*.24,h*.20,.009,lid)
+     if(hi)orb('#dce5ff',w*.23,-h*.19,.074,w*.115,h*.12,.007,lid)
    }
    const muzzle=(w=.22,h=.12,dep=.12,sz=.29)=>{
      e(a,0,-.14,sz,w,h,dep)
@@ -258,8 +280,9 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      points(.49)
      for(const side of [-1,1])e(a,side*.23,-.13,.24,.18,.14,.125,0,0,-side*.32)
      muzzle(.18,.105,.155,.29)
-     orb(b,.20,.63,-.45,.22,.26,.45,body,-.54,.50,-.28)
-     orb(a,.41,.82,-.73,.18,.20,.22,body,-.54,.50,-.28)
+     const tail=group(0,.55,-.24);extra.push({joint:tail,axis:'y',amplitude:.31,rate:3.4})
+     orb(b,.20,.08,-.21,.22,.26,.45,tail,-.54,.50,-.28)
+     orb(a,.41,.27,-.49,.18,.20,.22,tail,-.54,.50,-.28)
      break
     case 'panda':
      roundEars(m,.18,false)
@@ -311,7 +334,7 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      orb(m,.03,.52,-.52,.14,.15,.35,body,-.35);break
     case 'robot':
      bx(m,0,.025,.342,.66,.33,.045)
-     for(const side of [-1,1]){e('#fff5ad',side*.14,.025,.378,.072,.103,.019);if(hi)e(white,side*.14-.019,.062,.394,.020,.028,.008)}
+     for(const side of [-1,1]){if(!hi&&merge){e('#fff5ad',side*.14,.025,.378,.072,.103,.019);continue}const lid=group(side*.14,.025,.378,head);eyes.push(lid);orb('#fff5ad',0,0,0,.072,.103,.019,lid);if(hi)orb(white,-.019,.037,.016,.020,.028,.008,lid)}
      for(const side of [-1,1])e(a,side*.45,0,0,.115,.16,.13)
      link(m,[0,.32,0],[0,.52,0],.035,head);e(gold,0,.56,0,.075,.075,.075)
      bx(cloth,0,-.22,.346,.18,.06,.03)
@@ -339,9 +362,10 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      e(a,0,-.16,.29,.21,.11,.13);muzzle(.18,.085,.095);break
     case 'butterfly':
      for(const side of [-1,1]){
-       orb(m,side*.49,.91,-.24,.24,.41,.07,body,0,side*.17,-side*.58)
-       orb(b,side*.46,.56,-.24,.22,.25,.07,body,0,side*.17,side*.45)
-       if(hi)orb(a,side*.55,.96,-.16,.115,.20,.03,body,0,side*.17,-side*.58)
+       const wing=group(side*.19,.77,-.24);extra.push({joint:wing,axis:'y',amplitude:side*.54,rate:6.5})
+       orb(m,side*.30,.14,0,.24,.41,.07,wing,0,side*.17,-side*.58)
+       orb(b,side*.27,-.21,0,.22,.25,.07,wing,0,side*.17,side*.45)
+       if(hi){orb(a,side*.36,.19,.08,.115,.20,.03,wing,0,side*.17,-side*.58);orb(gold,side*.29,-.23,.075,.065,.075,.025,wing)}
        link(m,[side*.11,.31,0],[side*.27,.58,0],.026,head);e(gold,side*.27,.58,0,.06,.06,.06)
      }
      break
@@ -408,11 +432,15 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
     case 'dragon':
      for(const side of [-1,1]){
        cp(a,side*.23,.41,-.08,.11,.36,.11,-.15,0,-side*.25)
-       const wing=group(side*.22,1.0,-.28);wing.rotation.y=side*.3
-       orb(m,side*.36,.06,-.03,.32,.33,.07,wing,0,0,-side*.42)
-       if(hi){cone(b,side*.57,.11,-.03,.18,.31,.07,wing,0,0,-side*.8);link(a,[0,0,0],[side*.49,.27,-.04],.024,wing)}
+       const wing=group(side*.22,1.0,-.28);wing.rotation.y=side*.3;extra.push({joint:wing,axis:'y',amplitude:side*.40,rate:4.5})
+       mesh('dragon-wing',m,0,-.02,-.045,.77,.72,.75,wing,0,side<0?Math.PI:0,side*.10)
+       if(hi){
+         for(const [x,y] of [[.67,.54],[.64,.12],[.37,-.12]])link(b,[0,0,.025],[side*x,y,.025],.021,wing);
+         orb(a,side*.02,.025,.05,.07,.065,.055,wing)
+       }
      }
      blunt();
+     if(hi){for(const x of [-.11,0,.11])e(a,x,.29,.265,.026,.040,.018,0,0,x*.8);for(const side of [-1,1])e(m,side*.27,-.13,.325,.033,.025,.019)}
      cone(b,0,.54,-.61,.15,.70,.15,body,-Math.PI/2)
      if(hi)for(let j=0;j<3;j++)cone(m,0,.66,-.36-j*.15,.08,.16,.08,body,-.3)
      break
@@ -511,6 +539,11 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      }
      if(['octopus','butterfly','bee','cactus','mushroom'].includes(t))smile(0,-.145,t==='mushroom'?.282:t==='cactus'?.38:.357,.097,.04)
    }
+   if(hi&&!special){
+     // Seams and stitched cuffs accent the silhouette without altering its rig.
+     const seam=outfit==='Gala'?'#8592aa':outfit==='Astronauta'?'#9aaabb':white
+     for(const side of [-1,1]){orb(seam,side*bodyW*.62,.66,.275,.028,.073,.018,body,0,side*.45,-side*.3)}
+   }
    if(look.accessory==='glasses'){
      for(const side of [-1,1])mesh('ring',dark,side*.16,.025,.42,.10,.115,.07,head)
      link(dark,[-.08,.045,.43],[.08,.045,.43],.02,head)
@@ -520,6 +553,16 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
    }else if(look.accessory==='headphones'){
      mesh('ring',dark,0,.05,-.04,.47,.47,.16,head)
      for(const side of [-1,1])e(cloth,side*.43,.01,.01,.075,.16,.15)
+   }
+   if(look.accessory==='bow'){
+     e(cloth,.14,hh*.73,.20,.14,.075,.055,0,0,-.25);e(cloth,-.07,hh*.73,.20,.14,.075,.055,0,0,.25);e(gold,.035,hh*.73,.26,.053,.055,.045)
+   }else if(look.accessory==='visor'){
+     e(dark,0,hh*.62,.18,hx*.91,.095,.25)
+     e(cloth,0,hh*.63,.35,hx*.86,.04,.19)
+   }else if(look.accessory==='scarf'){
+     orb(cloth,0,1.09,.07,bodyW*.92,.095,.29)
+     orb(cloth,.22,.87,.30,.09,.25,.045,body,0,0,-.22)
+     if(hi)for(let j=0;j<3;j++)orb(white,.16+j*.055,.69,.34,.017,.036,.014)
    }
    if(outfit==='Explorador'&&!special&&hi&&!['rabbit','huemul','unicorn','dragon','fox','wolf'].includes(t)){
      disc(cloth,0,hh*.75,-.07,.43,.06,.36,head);e(cloth,0,hh*.90,-.075,.29,.12,.29)
@@ -531,9 +574,9 @@ export function createAvatarFactory(T,{lod='high',merge=false}={}){
      for(const side of [-1,1])e('#b7c7d9',side*.39,-.18,0,.08,.10,.09)
    }
    if(merge){
-     compact(head);compact(body);for(const limb of [...arms,...legs])compact(limb)
+     compact(head);compact(body);for(const lid of eyes)compact(lid);for(const part of extra)compact(part.joint);for(const limb of [...arms,...legs])compact(limb)
    }
-   return {root,body,head,arms,feet:legs,legs,extra,character:c,
+   return {root,body,head,arms,feet:legs,legs,extra,eyes,character:c,
      dispose(){if(merge)root.traverse(n=>{if(owned.delete(n.geometry))n.geometry.dispose()})}}
  }
  return {build,dispose(){for(const g of owned)g.dispose();owned.clear();for(const g of forms.values())g.dispose();for(const m of materials.values())m.dispose();batchMaterial?.dispose();forms.clear();materials.clear()}}
