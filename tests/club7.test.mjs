@@ -58,19 +58,19 @@ test('Ludo · simulación completa con cuatro participantes, ambos formatos',t=>
    assert.ok(r.players.find(p=>p.correct).score===Math.max(...r.players.map(p=>p.score)))
  }
 })
-test('Costa Nitro valida entradas, turbo, barreras y los tiempos de los tres trazados',()=>{
+test('Costa Nitro valida entradas, turbo, barreras y los tiempos de los cinco trazados',()=>{
  const p=driver()
  drive(p,circuits[0],4);assert.ok(p.boost>0&&p.charge<1)
  p.z=55.9;p.x=4;drive(p,circuits[0],1);assert.ok(p.hit)
  for(const [index,c] of circuits.entries()){
-   const r=room('motor',1);r.index=index;tick(r,3100)
+   const r=room('motor',1);r.index=index;tick(r,r.startedAt)
    const player=r.players[0],roundId=r.rounds[index].id
    let car=driver(),keys=''
    while(!car.finish&&car.f<2250){
      const k=autoDrive(car,c,0);keys+=k;drive(car,c,k)
    }
    assert.ok(car.finish&&car.pads)
-   assert.throws(()=>verifyRun(r,player,{roundId,keys},3100),/sincronización/)
+   assert.throws(()=>verifyRun(r,player,{roundId,keys},r.startedAt),/sincronización/)
    const now=r.startedAt+Math.ceil(car.finish*1000/30)
    assert.throws(()=>verifyRun(r,player,{roundId,keys:'X'},now),/sincronización/)
    assert.equal(verifyRun(r,player,{roundId,keys},now).finish,car.finish)
@@ -117,8 +117,8 @@ test('Ludo automático · una jugada, elección con seis, captura y turno sin sa
  assert.deepEqual(start.ludo.seats[0].pieces,[0,-1,-1,-1])
  assert.equal(start.ludo.turn,0)
 })
-test('Costa Nitro · quince combinaciones de circuito y vehículo, saltos y repetición del servidor',()=>{
- assert.deepEqual(circuits.map(c=>c.spans.filter(s=>s.dir).length),[12,15,19])
+test('Costa Nitro · 25 combinaciones de circuito y vehículo, saltos y repetición del servidor',()=>{
+ assert.deepEqual(circuits.map(c=>c.spans.filter(s=>s.dir).length),[12,15,19,9,6])
  assert.equal(vehicles.length,5)
  for(const [index,c] of circuits.entries()){
    assert.ok(c.spans.some(s=>!s.dir&&s.end-s.at>=100))
@@ -131,7 +131,7 @@ test('Costa Nitro · quince combinaciones de circuito y vehículo, saltos y repe
      while(p.air)drive(p,c,1)
      assert.equal(p.miss,0)
      const r=room('motor',1),player=r.players[0],car=driver(0,id)
-     player.vehicle=id;r.index=index;tick(r,3100)
+     player.vehicle=id;r.index=index;tick(r,r.startedAt)
      let keys=''
      while(!car.finish&&car.f<2250){
        const k=autoDrive(car,c,0);keys+=k;drive(car,c,k)
@@ -176,21 +176,21 @@ test('Planeo y escudo evitan barreras, expiran y no consumen el siguiente crista
 })
 test('Pulso en sala · aplica un segundo al cerrar la carrera, respeta el escudo y oculta las entradas',()=>{
  for(const protectedCar of [false,true]){
-   const r=room('motor',2);tick(r,3100)
+   const r=room('motor',2);tick(r,r.startedAt)
    const roundId=r.rounds[0].id
    const runs=r.players.map((player,i)=>{
      let keys=''
      const p=driver(),lane=i?1:protectedCar?-1:0
      while(!p.finish&&p.f<2250){
        const f=p.f
-       const key=!i&&f===0?4:f<12?1+lane:f===36&&(i||protectedCar)?7:1
+       const key=f>51?autoDrive(p,circuits[0],0)%3:!i&&f===0?4:f<12?1+lane:f===36&&(i||protectedCar)?7:1
        keys+=key
        drive(p,circuits[0],key)
      }
      assert.ok(p.finish)
      return {type:'race',roundId,keys}
    })
-   const now=3100+Math.ceil(Math.max(...runs.map(a=>a.keys.length))*1000/30)
+   const now=r.startedAt+Math.ceil(Math.max(...runs.map(a=>a.keys.length))*1000/30)
    gameAction(r,r.players[0],runs[0],now)
    const score=r.players[0].score
    assert.ok(!JSON.stringify(snapshot(r,'p0',now)).includes('controls'))

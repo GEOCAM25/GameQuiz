@@ -49,7 +49,7 @@ export function circuit(spec){
 }
 export const GP_DIFFICULTIES={rookie:.88,normal:1,pro:1.12}
 export function grid(track,difficulty='normal'){
- return {d:0,x:0,v:0,steer:0,time:0,laps:[],lapStart:0,hit:0,off:false,finish:false,energy:100,boosting:false,
+ return {d:0,x:0,v:0,yaw:0,wall:0,collisions:0,steer:0,time:0,laps:[],lapStart:0,hit:0,off:false,finish:false,energy:100,boosting:false,
  rivals:[0,1,2,3,4].map(i=>({d:8+7*i,x:[-2.4,2.4,-2.1,2.1,-2.7][i],v:0,skill:(.85+i*.046)*(track.pace||1)*(GP_DIFFICULTIES[difficulty]||1),id:i}))}
 }
 export const position=g=>1+g.rivals.filter(r=>r.d>g.d).length
@@ -64,16 +64,30 @@ export function drive(track,g,input,dt){
  g.boosting=!!input.boost&&!g.boostLocked&&!!input.gas&&!input.brake&&!g.off&&v>12&&energy>=1
  g.energy=clamp(energy+(g.boosting?-28:input.brake?25:Math.abs(road.curve)<.007?8:4)*dt,0,100)
  const top=g.boosting?103:91,gas=input.gas?16*(1-(v/top)**2)+(g.boosting?9:0):-(4+v*.04)
- g.v=clamp(v+(input.brake?-31:gas-(g.off&&v>20?69:0))*dt,0,g.boosting?102:Math.max(90,v-dt*12))
- g.steer+=(input.steer-g.steer)*Math.min(1,dt*9)
+ const steer=clamp(input.steer||0,-1,1)
+ g.steer+=(steer-g.steer)*Math.min(1,dt*12)
+ if(g.wall&&steer*g.wall<-.08){
+   g.yaw=-g.wall*.20;g.wall=0
+ }
+ const dirt=g.off?Math.max(0,v-15)*2.25+7:0
+ g.v=g.wall?0:clamp(v+(input.brake?-31:gas-dirt)*dt,0,g.boosting?102:Math.max(90,v-dt*12))
  const drift=road.curve*g.v*g.v
- const force=clamp(drift*.075,-10,10)
- g.x+=dt*(g.steer*Math.min(11,g.v*.43)-force-g.x*(input.assist?.34:.13))
- g.off=Math.abs(g.x)>5.55
- if(Math.abs(g.x)>7.25){g.x=Math.sign(g.x)*7.24;g.v*=.75;g.hit=.32}
- if(g.off&&g.v>27)g.v=Math.max(27,g.v-dt*20)
  if(Math.abs(drift)>66)g.v=Math.max(0,g.v-dt*26)
- g.d+=g.v*dt
+ // Integrate the car's heading independently of the road tangent.
+ const ds=g.v*dt,forward=ds*Math.cos(g.yaw)
+ const a=track.sample(g.d),b=track.sample(g.d+forward)
+ const curve=Math.atan2(a.dx*b.dz-a.dz*b.dx,a.dx*b.dx+a.dz*b.dz)
+ const lock=Math.min(.075,143/(g.v*g.v+1))*(g.off?.74:1)
+ g.yaw=clamp(g.yaw+g.steer*lock*ds-curve,-.84,.84)
+ if(Math.abs(steer)>.015&&input.assist)g.yaw*=Math.exp(-dt*5)
+ else if(Math.abs(curve)<.0001&&Math.abs(g.yaw)<.12)g.yaw*=Math.exp(-dt*3)
+ g.x+=ds*Math.sin(g.yaw)
+ g.off=Math.abs(g.x)>5.55
+ if(Math.abs(g.x)>8.25){
+   g.wall=Math.sign(g.x);g.x=g.wall*8.24;g.hit=.52;g.collisions++
+   g.v=0;g.steer=0;g.boosting=false
+ }
+ g.d+=forward
  for(const r of g.rivals){
    const target=track.at(r.d).brake*r.skill
    r.v+=clamp(target-r.v,-19*dt,(9+4*r.skill)*dt)

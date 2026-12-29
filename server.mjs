@@ -49,7 +49,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'11.9.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'12.1.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -92,7 +92,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     if(route==='/api/action'&&req.method==='POST'){
      const a=await body(req);
-     if(limited((a.type==='football'?'foot:':'act:')+s.token,a.type==='football'?230:180,60000))return json(res,429,{error:'Demasiadas acciones. Espera un momento.'});
+     if(limited((a.type==='rush'?'rush:':a.type==='football'?'foot:':'act:')+s.token,a.type==='rush'?420:a.type==='football'?230:180,60000))return json(res,429,{error:'Demasiadas acciones. Espera un momento.'});
      if(a.type==='profileRefresh'){
       const verified=await publicProfile(profileDB,a.profileCredential);delete a.profileCredential;
       if(!verified||!p.profileId||verified.id!==p.profileId)return json(res,403,{error:'No se pudo verificar tu perfil.'});
@@ -129,7 +129,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
  });
  const interval=setInterval(()=>{
   const now=clock();for(const room of rooms.values()){
-   const before=room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;
+   const before=room.phase+':'+room.index+':'+room.rush?.seq+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.rush?.seq+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;
    for(const p of room.players){if(p.connected&&now-p.lastSeen>12000){p.connected=false;changed=true;}}
    const host=room.players.find(p=>p.id===room.hostId);
    if(host&&!host.connected&&now-host.lastSeen>18000){const next=room.players.find(p=>p.connected);if(next){room.hostId=next.id;changed=true;}}

@@ -1,3 +1,4 @@
+import {district} from './roadside.mjs'
 import {stage} from './world.mjs'
 import {pose,model,powers} from './motor.mjs'
 import {buildVehicle} from './garage.mjs'
@@ -6,10 +7,11 @@ import {buildVehicle} from './garage.mjs'
 export function coast(canvas,c,people,me){
  const w=stage(canvas,c.sky),{box,disc,orb,shape,camera,group,fixed,scene}=w
  const parts=[],cars=new Map(),night=c.zone===2,desert=c.zone===1
- canvas.style.background=night?'linear-gradient(#683bd02b,#ad62ff59),url(arcade/media/world-cosmos.webp) center 30%/cover':desert?'linear-gradient(#ff783fc4,#ffdc72b8),url(arcade/media/world-islands.webp) center 28%/cover':'linear-gradient(#03bfff1c,#fffb),url(arcade/media/world-islands.webp) center 23%/cover'
+ const theme=['beach','desert','city','forest','highway'][c.zone]
+ canvas.style.background=night?'linear-gradient(#15174750,#88389ac7),url(arcade/media/world-cosmos.webp) center 28%/cover':theme==='beach'?'linear-gradient(#159be15c,#fff9),url(arcade/media/world-islands.webp) center 25%/cover':`linear-gradient(${c.sky}, ${night?'#f89cbf':desert?'#ffc68e':'#e1fbff'} 48%, ${c.land} 64%)`
  const random=i=>.5+.5*Math.sin(i*7.3408)
  const gems=[],sceneryMotion=[],palette=['#ff387f','#ff9430','#ffdd25','#34e59e','#03caff','#9a5dff']
- const road=['#5552a3','#ad5070','#36206e'][c.zone],white='#fff9e7',mint='#22eed6'
+ const road=['#485369','#715661','#252947','#475058','#364152'][c.zone],white='#fff9e7',mint='#22eed6'
  const land=group()
  // World-space animated details are separate from the batched static scenery.
  // The course simulation is untouched: everything outside the rails is decoration.
@@ -164,11 +166,11 @@ export function coast(canvas,c,people,me){
    parts.push({g,z})
    return g
  }
- for(let z=-12;z<=c.length+92;z+=4){
+ for(let z=-20;z<=c.length+92;z+=4){
    const g=place(z)
    const curve=c.points[z]?.curve||0
    box(road,0,-.26,0,14.45,.5,5.5,g)
-   const stripe=palette[Math.abs(z/4)%6]
+   const stripe=night?'#10e2ed':theme==='forest'?'#f75638':theme==='highway'?'#ffd33d':'#ff4d5a'
    box(c.land,0,-1.58,0,90,1.1,9,g)
    for(const side of [-1,1]){
      const pos=side,len=4*(1-side*curve*7)
@@ -182,9 +184,10 @@ export function coast(canvas,c,people,me){
        box('#2c3051',pos*7.15,.95,0,.15,.95,.22,g)
        box(night?'#ff52cf':'#ffe159',pos*7.15,1.38,0,.38,.45,.32,g)
      }
-     if(z%16===0){
+     if(z%16===0)district(w,theme,g,z/16,side)
+     if(z%16===0&&c.zone<2){
        const h=random(z+side*8),offset=side*(12+h*6)
-       if(!night&&!desert){
+       if(theme==='beach'){
          shape('rock','#e8c177',offset,-1,0,6,1.7,5.6,g)
          const palm=group(offset,0,0,g);palm.rotation.z=side*(.08+h*.24)
          const height=5+h*3
@@ -202,27 +205,21 @@ export function coast(canvas,c,people,me){
          disc('#24816b',0,1,0,.39,4,.39,cactus)
          box('#24816b',.61,1.34,0,1.25,.51,.52,cactus)
          disc('#24816b',1.16,1.86,0,.27,1.53,.27,cactus)
-       }else{
-         const h1=5+h*18
-         box('#24235a',offset,h1*.5-1,0,5,h1,7,g)
-         for(let i=1;i<h1-1;i+=2)box(i%3===0?'#f15cda':'#3ed9ff',offset-side*.6,i,3.52,2.6,.4,.12,g)
-         box('#f950c9',offset,h1-1,0,5.2,.25,7.2,g)
        }
      }
-     if(z%24===0){
+     if(z%24===0&&desert){
        const h=4+random(z*2+side)*17
-       if(night)box('#282351',side*32,h*.5,0,9,h,10,g)
-       else shape('rock',desert?'#d66b42':'#37a6aa',side*34,-3,0,14,h,16,g)
+       shape('rock','#d66b42',side*34,-3,0,14,h,16,g)
      }
-     if(!desert&&!night&&z%12===0)box('#70f4ec',side*(10+random(z)*14),-1,0,3,.08,.34,g)
+     if(theme==='beach'&&z%12===0)box('#70f4ec',side*(10+random(z)*14),-1,0,3,.08,.34,g)
    }
-   if(z>=0&&z%76===0){
+   if(c.zone<3&&z>=0&&z%76===0){
      const side=(z/76)%2===0?1:-1
      if(desert)canyonScene(z,side)
      else if(night)neonScene(z,side)
      else coastScene(z,side)
    }
-   if((z+24)%84===0){
+   if(c.zone<2&&(z+24)%84===0){
      // Sky festival: split-tone balloons with a suspended basket.
      const x=(z%8===0?-1:1)*(10+random(z)*5)
      const balloon=group(x,10+random(z)*4,0,g)
@@ -241,11 +238,11 @@ export function coast(canvas,c,people,me){
  // positions are identical to the simulation; supports stand beyond the rails.
  let landmarkCount=0
  for(const span of c.spans){
-   if(span.dir||span.end-span.at<84||span.at<50||landmarkCount>=3)continue
+   if(c.zone>=3||span.dir||span.end-span.at<84||span.at<50||landmarkCount>=3)continue
    const z=Math.floor((span.at+span.end)/2)
    if(c.items.some(it=>Math.abs(it.z-z)<9))continue
    landmarkCount++
-   if(!night&&!desert){
+   if(theme==='beach'){
      // A bright seaside boardwalk bridge, framed by tall pennant masts.
      for(let a=-16;a<=16;a+=8){
        const g=place(z+a)
@@ -356,7 +353,17 @@ export function coast(canvas,c,people,me){
    }
  }
  // An unmistakable departure gate with confetti-like pennants.
- const start=place(6)
+ const slots=new Map()
+ const racers=people.filter(r=>r.id!=='record')
+ const ordered=[...racers].sort((a,b)=>Number(b.id===me)-Number(a.id===me))
+ for(const [idx,r] of ordered.entries()){
+   const slot={x:[0,-4,4][idx%3],z:Math.floor(idx/3)*5.6+(idx%3?1.3:0)}
+   slots.set(r.id,slot)
+   const pad=place(slot.z,slot.x)
+   box(white,0,.04,-2.3,3,.025,.13,pad)
+   for(const sign of [-1,1])box(white,sign*1.47,.04,-1.5,.1,.025,1.6,pad)
+ }
+ const start=place(8)
  for(const i of [-1,1]){
    box(c.accent,i*7.6,3.16,0,.78,6.3,.78,start)
    box(white,i*7.6,5.1,0,.87,.38,.85,start)
@@ -403,7 +410,7 @@ export function coast(canvas,c,people,me){
    orb('#ffdf39',side*.53,.5,3.57,.22,.21,.99,vapor)
  }
  let bank=0,raised=false,lift=0
- function draw(p,others,reduced){
+ function draw(p,others,reduced,intro=0){
    const t=reduced?0:p.f
    for(const actor of sceneryMotion){
      actor.g.visible=actor.z>p.z-18&&actor.z<p.z+83
@@ -425,7 +432,7 @@ export function coast(canvas,c,people,me){
    vapor.visible=p.effect==='comet';vapor.scale.z=1+Math.sin(t)*.12
    blast.visible=!!p.burst;blast.scale.setScalar(1.4+(18-p.burst)*.38)
    sparks.forEach((m,i)=>{
-     m.visible=!reduced&&(p.drift>=7||p.boost>0||vapor.visible||p.burst>0)
+     m.visible=!reduced&&(p.wall||p.drift>=7||p.boost>0||vapor.visible||p.burst>0)
      if(!m.visible)return
      const f=((t+i*5)%13)/13,side=i%2?1:-1
      m.position.set(side*(1+f*(1+random(i))),.29+f*random(i+1),1.4+f*3.7)
@@ -434,10 +441,11 @@ export function coast(canvas,c,people,me){
    if(!w.webgl)for(const part of parts)part.g.visible=part.z>p.z-17&&part.z<p.z+85
    for(const [id,{g,chassis,fire,wheels,shade,radius,guard,head,antenna}] of cars){
      const mine=id===me,r=mine?p:others.get(id)
-     g.visible=!!r&&(mine||r.z>p.z-3&&r.z<p.z+72&&!(Math.abs(r.x-p.x)<1.85&&Math.abs(r.z-p.z)<3.85))
+     g.visible=!!r&&(mine||r.z>p.z-3&&r.z<p.z+72&&(p.z<12||!(Math.abs(r.x-p.x)<1.85&&Math.abs(r.z-p.z)<3.85)))
      if(!g.visible)continue
      if(guard)guard.visible=r.effect==='shield'
-     const pt=pose(c,r.z,r.x)
+     const slot=slots.get(id),align=slot?Math.max(0,1-p.z/Math.max(30,racers.length*3)):0
+     const pt=pose(c,r.z+(slot?.z||0)*align,r.x+((slot?.x||0)-r.x)*align)
      g.position.set(pt.x,0,pt.z)
      if(head&&!reduced){
        head.rotation.y=-(r.dx||0)*.95
@@ -449,7 +457,7 @@ export function coast(canvas,c,people,me){
        antenna.rotation.z=reduced?0:-(r.dx||0)*.6
      }
      const drift=r.drift>=7
-     g.rotation.y=-pt.angle-(r.dx||0)*(drift?1.14:.59)
+     g.rotation.y=-pt.angle-(r.yaw??(r.dx||0)*.5)
      chassis.position.y=r.y
      chassis.rotation.x=r.air&&r.y>0?(r.air-14)*.017:0
      chassis.rotation.z=reduced?0:-(r.dx||0)*.31
@@ -465,6 +473,11 @@ export function coast(canvas,c,people,me){
    const from=pose(c,p.z-back,p.x*.76),aim=pose(c,p.z+11,p.x*.52)
    camera.position.set(from.x,4.67+zoom+p.y*.47+lift*3.35,from.z)
    camera.lookAt(aim.x,.87+p.y*.34,aim.z)
+   if(intro>0&&!reduced){
+     const a=intro*intro*(3-2*intro)
+     camera.position.set(from.x+a*6.7,4.67+lift*3.35+a*6.2,from.z+a*10)
+     camera.lookAt(0,1,-11-a*Math.min(9,racers.length/2))
+   }
    // A gentle bank follows steering without changing the lane simulation.
    if(!reduced){
      bank+=(-Math.max(-1,Math.min(1,(p.dx||0)*4))*.042-bank)*.18

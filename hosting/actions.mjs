@@ -1,3 +1,4 @@
+import {isRush,rushLimit} from '../arcade/rush-meta.mjs'
 import {reserveLook,characterFor,sanitizeLook} from '../arcade/characters.mjs'
 import {vehicles} from '../arcade/motor.mjs'
 import {begin,nextRound,answer,validSettings,gameAction} from '../arcade/engine.mjs';
@@ -25,6 +26,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
      function checkedSettings(settings){
       if(room.phase!=='lobby')throw new Error('Los ajustes se cambian antes de empezar.');
       if(['duel-online','pool'].includes(settings?.mode)&&room.players.length>2)throw Error('Este juego necesita una sala de dos personas.');
+      if(isRush(settings?.mode)&&room.players.length>rushLimit(settings.mode))throw Error('Este minijuego admite hasta '+rushLimit(settings.mode)+' jugadores.');
       if(settings?.mode==='domino'&&room.players.length>4)throw Error('Dominó necesita una sala de hasta 4 personas.');
       if(settings?.mode==='ludo'&&room.players.length>4)throw Error('Para Ludo, crea una sala de hasta 4 personas.');
       return {...room.settings,...validSettings(settings)};
@@ -52,11 +54,11 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
        p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['art','blind','football','footballRole','ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','domino','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['rush','art','blind','football','footballRole','ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','domino','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
      else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.pause=null;room.pauseUsed=[];room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};
-      room.gallery=room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=room.pool=room.domino=room.bowling=room.football=room.blind=null;
+      room.rush=room.gallery=room.ludo=room.impostor=room.bach=room.bingo=room.golf=room.duel=room.pool=room.domino=room.bowling=room.football=room.blind=null;
       room.players.forEach(x=>{x.ready=false;x.score=0;x.correct=0;x.streak=0;x.bestStreak=0;});}
      else if(a.type==='leave'){remove(room,p.id);return 'left';}
      else if(a.type==='kick'){if(a.player===p.id)throw new Error('Usa Salir para abandonar la sala.');if(!room.players.some(x=>x.id===a.player))throw new Error('Jugador no encontrado.');remove(room,a.player);}

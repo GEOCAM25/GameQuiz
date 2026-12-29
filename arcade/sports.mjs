@@ -9,12 +9,7 @@ import {coast} from './coast.mjs'
 import {green} from './green.mjs'
 import {GOLF_VIEW_LABELS,normalizeAngle} from './golf-camera.mjs'
 
-function precisionControl(id,title,out,min,max,step){
- return `<div class="fine-control"><label for="${id}">${title} <output id="${out}"></output></label>
-   <div><button type="button" data-adjust="${id}" data-by="-1" aria-label="Reducir ${title.toLowerCase()}">−</button>
-   <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${id==='power'?50:0}">
-   <button type="button" data-adjust="${id}" data-by="1" aria-label="Aumentar ${title.toLowerCase()}">+</button></div></div>`
-}
+import {bindFlick,flickPanel} from './flick.mjs'
 export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  let s=initial,disposed=false,raf,lastDraw=-100,game,busy=false,finishKey=''
  const q=s.question,motor=q.kind==='motor',golf=q.kind==='golf',salto=q.kind==='race',solo=s.code==='SOLO',level=motor?circuits[q.track]:golf?q.course:tracks[q.track],$=sel=>root.querySelector(sel)
@@ -26,7 +21,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  const people=[...s.players.filter(p=>!salto||!s.race||s.race.active.includes(p.id)||p.id===s.me),...bots],others=new Map(),live=new Map()
  const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
  const run=salto?raceSpawn(s.race?.active,s.me,solo):init()
- const recordKey=motor?'gq9-best-'+vehicle.id+'-'+q.track:'gq96-best-'+q.kind+'-'+q.track
+ const recordKey=motor?'gq12-best-'+vehicle.id+'-'+q.track:'gq96-best-'+q.kind+'-'+q.track
  const saved=solo&&!golf?storage.get(recordKey,null):null
  const ghost=typeof saved==='string'&&(motor?/^[0-8]{1,2250}$/:/^[0-5]{1,2250}$/).test(saved)?init():null
  if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{character:'c27',color:'#a69afa',outfit:'Deportista'}})
@@ -40,9 +35,10 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  let redrawRibbon,resetSteering,previousPlace=0
  if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
  else if(salto){for(const p of people)if(p.id!==s.me)others.set(p.id,raceSpawn(s.race?.active,p.id,solo))}
- else bots.forEach((bot,i)=>others.set(bot.id,init(i+1)))
+ else if(solo)bots.forEach((bot,i)=>others.set(bot.id,init(i+1)))
+ else for(const player of people)if(player.id!==s.me&&player.id!=='record')others.set(player.id,driver(0,player.vehicle))
  root.innerHTML=`<section class="sports ${golf?'putt':motor?'sprint driving':'sprint salto-turbo'}">
-   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar, arrastra para girar la cámara.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
+   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar y desliza hacia arriba para golpear.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
     <div><small>${avatarBadge(s.players.find(p=>p.id===s.me)?.look)} ${golf?`Hoyo ${s.index+1}/${s.total} · Par ${level.par}`:`Pista ${s.index+1} de ${s.total}${motor?' · '+vehicle.name:''}`}</small><b>${esc(level.name)}</b></div>
@@ -50,15 +46,12 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    </div>
    ${golf?'':'<div class="sport-hud"><b id="sport-label"></b><b id="place"></b></div>'}
    ${salto?'<div id="race-slots" class="race-slots"></div><div class="race-start" role="status" hidden></div>':''}
-   ${motor?'<div class="road-info"><span id="road8"></span><span id="reserve9"></span><span id="combo8"></span></div>':''}
+   ${motor?'<div class="race-start" role="status" hidden></div><div class="road-info"><span id="road8"></span><span id="reserve9"></span><span id="combo8"></span></div>':''}
    <div class="sport-tip" role="status"></div>
    ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
       <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
       <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
-   </div><div class="golf-hint">Toca para apuntar · Arrastra para girar</div><div class="swing">
-      ${precisionControl('direction','Dirección','degrees',-180,180,.5)}
-      ${precisionControl('power','Potencia','percent',5,100,1)}
-      <button id="strike" class="btn btn-primary">Golpear</button>
+   </div><div class="swing">${flickPanel('Toca para apuntar y desliza ↑ para golpear')}
    </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button>${motor?'<button id="cast" disabled><b>◇</b><small>Poder</small></button>':''}<button id="jump">${motor?'Nitro':'Saltar'}</button></div>
    <div class="distance" aria-hidden="true"><i></i>${ghost?'<b id="pace"></b>':''}</div>`}
    <div class="sport-finish" hidden></div>
@@ -119,17 +112,6 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  function aim(a){
    if(!Number.isFinite(a))return
    angle=normalizeAngle(a)
-   const degrees=angle*180/Math.PI
-   $('#direction').value=degrees
-   $('#degrees').textContent=Number(degrees.toFixed(1)).toLocaleString('es-CL')+'°'
-   $('#direction').style.setProperty('--fill',(degrees+180)/3.6+'%')
- }
- function strength(n){
-   power=Math.max(5,Math.min(100,n))/100
-   const value=Math.round(power*100)
-   $('#power').value=value
-   $('#percent').textContent=value+'%'
-   $('#power').style.setProperty('--fill',value+'%')
  }
  function shoot(){
    if(!ready||busy||s.phase!=='playing'||s.myAnswer)return
@@ -137,14 +119,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    send({type:'golf',roundId:q.id,angle,power}).catch(e=>toast(e.message)).finally(()=>busy=false)
  }
  function initGolf(){
-   game=green(cv,s);aim(angle);strength(50)
-   for(const el of root.querySelectorAll('[data-adjust]'))el.onclick=()=>{
-     const by=Number(el.dataset.by)
-     if(el.dataset.adjust==='direction')aim(angle+by*Math.PI/360)
-     else strength(Math.round(power*100)+by)
-   }
-   $('#direction').oninput=e=>aim(+e.target.value*Math.PI/180)
-   $('#power').oninput=e=>strength(+e.target.value)
+   game=green(cv,s);aim(angle)
    const select=mode=>{
      if(!game.select(mode))return
      root.querySelectorAll('[data-golf-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.golfView===mode)))
@@ -155,37 +130,24 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    $('#golf-in').onclick=()=>game.zoom(1.17)
    $('#golf-out').onclick=()=>game.zoom(1/1.17)
    $('#golf-reset').onclick=()=>game.recenter(s.golf[s.me])
-   $('#strike').onclick=shoot
-   // Tap = aim. Drag = orbit. Never change aim during a drag, and never shoot.
-   let gesture=null
-   cv.onpointerdown=e=>{
-     if(gesture!==null||e.button!==0)return
-     e.preventDefault();cv.setPointerCapture(e.pointerId)
-     gesture={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
+   let anchor
+   const swipe=(f,a)=>{
+     if(anchor?.start!==a)anchor={start:a,angle}
+     power=f.power
+     if(f.dy< -8)aim(anchor.angle+Math.atan2(f.dx,Math.max(40,-f.dy))*.52)
    }
-   cv.onpointermove=e=>{
-     if(gesture?.id!==e.pointerId)return
-     if(!gesture.drag&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.drag=true
-     if(gesture.drag){
-       game.orbit(e.clientX-gesture.px,e.clientY-gesture.py)
-       gesture.px=e.clientX;gesture.py=e.clientY
-     }
-   }
-   cv.onpointerup=e=>{
-     if(gesture?.id!==e.pointerId)return
-     const tap=!gesture.drag&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=8
-     gesture=null
-     if(tap&&ready){const a=game.aim(e,s.golf[s.me]);if(a!==null)aim(a)}
-   }
-   cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null}
+   bindFlick(cv,root,{ready:()=>ready&&!busy&&s.phase==='playing'&&!s.myAnswer,signal:controller.signal,
+     tap:e=>{const a=game.aim(e,s.golf[s.me]);if(a!==null)aim(a)},move:swipe,
+     release:(f,a)=>{if(f.shot&&f.dy< -18){swipe(f,a);shoot()}}})
    on(cv,'wheel',e=>{e.preventDefault();game.zoom(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003))})
    on(window,'keydown',e=>{
      if(e.target.matches('input,textarea,button,select')||document.querySelector('dialog[open]'))return
      if(e.code==='Digit1')select('ball')
      else if(e.code==='Digit2')select('field')
      else if(e.code==='Digit3')select('top')
-     else if(e.code==='ArrowLeft')game.orbit(-20)
-     else if(e.code==='ArrowRight')game.orbit(20)
+     else if(e.code==='ArrowLeft')aim(angle-.022)
+     else if(e.code==='ArrowRight')aim(angle+.022)
+     else if(e.code==='ArrowUp'||e.code==='ArrowDown')power=Math.max(.05,Math.min(1,power+(e.code==='ArrowUp'?.04:-.04)))
      else if(e.code==='KeyC')game.recenter(s.golf[s.me])
      else if(e.code==='Space'){if(!e.repeat)shoot()}
      else return
@@ -194,7 +156,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  }
  function initRace(){
    game=(motor?coast:course)(cv,level,people,s.me)
-   if(!salto)say(ghost?'El violeta marca tu mejor carrera':motor?'Elige tu cristal con las flechas':solo?'Carrera con 3 robots · Corre en automático':'Corre en automático · Salta las barras',1750)
+
    redrawRibbon=raceRibbon($('.distance'),level.length)
    const cameraButton=$('#race-camera')
    const applyView=()=>{
@@ -272,7 +234,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
          const effect=powers[run.held]
          say(effect.name+' · '+effect.tip,1080);Audio.sfx('join')
        }else if(saves!==run.saves)say('¡Barrera rota!',650)
-       else if(run.miss!==hits)say('¡Choque!',550)
+       else if(run.miss!==hits){say('¡Choque!',550);Audio.sfx('wrong')}
        else if(run.jumps!==jumps)say('¡En el aire!',740)
        else if(run.slides!==slides)say('¡Derrape! + Nitro',750)
        else if(run.pads!==pads&&run.charge<100)say('¡Recarga!',650)
@@ -307,9 +269,10 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    previousPlace=pos
    $('#place').textContent=pos+'º de '+(salto&&s.race?s.race.active.length:bots.length+s.players.length)
    if(motor){
+     $('.driving').classList.toggle('motor-impact',!!run.wall)
      const span=level.spans.find(a=>a.end>run.z+12)||level.spans.at(-1)
      const ramp=level.items.find(a=>a.type==='ramp'&&a.z>run.z&&a.z-run.z<48)
-     $('#road8').textContent=ramp?'Rampa '+(ramp.x===0?'↑':ramp.x<0?'↖':'↗'):span.dir?(span.dir<0?'↰ Izquierda':'↱ Derecha')+(span.strong?' · cerrada':''):'↑ Recta'
+     $('#road8').textContent=run.wall?(run.wall>0?'◀ Gira a la izquierda':'Gira a la derecha ▶'):ramp?'Rampa '+(ramp.x===0?'↑':ramp.x<0?'↖':'↗'):span.dir?(span.dir<0?'↰ Izquierda':'↱ Derecha')+(span.strong?' · cerrada':''):'↑ Recta'
      $('#combo8').textContent=run.streak>1?'Racha ×'+run.streak:''
      $('#sport-label').textContent=Math.round(run.speed*108)+' km/h · '+Math.ceil(level.length-run.z)+' m'
      const btn=$('#cast'),fx=powers[run.effect||run.held]
@@ -340,6 +303,24 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    const t=now()
    if(ms>=noticeUntil)tip.textContent=''
    $('#seconds').textContent=s.phase==='playing'?Math.max(0,Math.ceil((s.deadline-t)/1000))+' s':'✓'
+   if(motor){
+     const count=$('.race-start'),left=s.startedAt-t
+     if(s.phase==='countdown'||left>0){
+       direction=jump=0;use=false
+       root.querySelectorAll('.pad button').forEach(b=>b.disabled=true)
+       const cue=left>3000?0:Math.max(1,Math.ceil(left/1000))
+       count.hidden=false;count.classList.toggle('grid-intro',!cue)
+       count.textContent=cue||'En parrilla'
+       if(cue&&startCue!==cue){startCue=cue;Audio.sfx('count')}
+       $('#seconds').textContent='Salida';$('#sport-label').textContent='0 km/h';$('#place').textContent=(people.length-Number(!!ghost))+' pilotos'
+       game.draw(run,others,reduced,Math.min(1,Math.max(0,(left-3000)/3000)));return
+     }
+     if(!goCue&&s.phase==='playing'){
+       goCue=true;Audio.sfx('go');count.hidden=false;count.classList.remove('grid-intro');count.textContent='¡YA!'
+       root.querySelectorAll('[data-steer]').forEach(b=>b.disabled=false)
+       setTimeout(()=>{if(!disposed)count.hidden=true},650)
+     }
+   }
    if(salto&&s.race){
      const count=$('.race-start'),isRacing=s.race.status==='racing',waiting=s.phase==='countdown'||t<s.startedAt;
      root.querySelectorAll('.pad button').forEach(b=>b.disabled=waiting||!isRacing);
@@ -349,7 +330,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
        count.hidden=!isRacing;count.textContent=n;
        if(isRacing&&startCue!==n){startCue=n;Audio.sfx('count')}
        $('#seconds').textContent='Salida';$('#sport-label').textContent='0 / '+level.length+' m';$('#place').textContent='Salida conjunta';
-       game.draw(run,others,reduced,true,false);return
+       game.draw(run,others,reduced,true,false,Math.max(0,Math.min(1,(s.startedAt-t)/3000)));return
      }
      if(isRacing&&!goCue){goCue=true;Audio.sfx('go');count.hidden=false;count.textContent='¡YA!';setTimeout(()=>{if(!disposed)count.hidden=true},650)}
      if(!isRacing&&watching&&s.phase==='playing'){
@@ -365,7 +346,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    if(!golf){raceFrame(ms,t);return}
    const b=s.golf[s.me]
    ready=!b.sunk&&b.strokes<8&&t>=b.readyAt
-   $('#strike').disabled=!ready||busy
+   $('.flick-panel').classList.toggle('rolling',!ready||busy)
    $('#sport-label').textContent='Golpes · '+b.strokes+'/8'
    $('#golf-distance').textContent='Al hoyo · '+(Math.hypot(level.hole[0]-b.x,level.hole[1]-b.y)/20).toFixed(1)+' m'
    game.draw(s,t,angle,power,ready,reduced)

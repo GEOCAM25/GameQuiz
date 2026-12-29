@@ -1,0 +1,26 @@
+.sports .table-controls,.sports .bowl-controls,.sports.putt .swing{display:flex;align-items:stretch;flex-direction:column;gap:7px;padding:8px 10px}
+.sports .table-cameras{justify-content:center}
+.sports canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
+.flick-panel{background:linear-gradient(110deg,#302769,#5030a0);border-radius:14px;padding:9px 12px;color:white;display:flex;gap:10px;align-items:center;text-align:left;line-height:1.15;pointer-events:none}
+.pool-sport .flick-panel,.putt .flick-panel{background:linear-gradient(100deg,#073a39,#107464)}
+.flick-panel>span{display:grid;place-items:center;flex:none;border-radius:50%;background:#ffffff26;border:1px solid #ffffff45;width:34px;height:34px;font-size:23px;transform:rotate(-45deg)}
+.flick-panel b{font-size:14px;display:block}.flick-panel small{font-size:12px;color:#e1ecff}
+.swipe-gauge{margin-left:auto;flex:none;width:7px;height:34px;border-radius:10px;overflow:hidden;display:flex;align-items:end;background:#ffffff35}
+.swipe-gauge i{display:block;background:#a6ffbb;width:100%;height:var(--power,8%);transition:height .07s}
+.flick-panel.rolling{opacity:.65}
+.sports .flick-vector{position:fixed;z-index:15;pointer-events:none;height:5px;transform-origin:0 50%;background:linear-gradient(90deg,#5ee8ff55,#fff);box-shadow:0 2px 12px #056992a8;border-radius:4px}
+.flick-vector:after{content:"";width:12px;height:12px;position:absolute;right:0;top:-5px;transform:rotate(45deg);border:solid white;border-width:4px 4px 0 0}
+@media(min-width:750px) and (min-height:536px){.sports .table-controls,.sports .bowl-controls{flex-direction:row;align-items:center;justify-content:center}.flick-panel{justify-content:center}.swipe-gauge{margin-left:10px}}
+@media(max-height:535px) and (orientation:landscape){.flick-panel>span{display:none}.flick-panel{padding:7px}.flick-panel b{font-size:12px}}
+.driving .race-start{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font-size:min(24vw,24vh);font-style:italic;font-weight:1000;color:white;text-shadow:0 5px #e32a42,0 8px 17px #141227;z-index:4;pointer-events:none}
+.driving .race-start.grid-intro,.gp-count.grid-intro{font-size:clamp(13px,3.4vw,18px);letter-spacing:.14em;font-weight:1000;text-transform:uppercase;white-space:nowrap;color:white;text-shadow:none;background:#101232d9;border-radius:28px;padding:10px 20px;box-shadow:0 3px 0 #ffcb38}
+.gp-count.grid-intro::before,.gp-count.grid-intro::after{display:none}
+.gp-overlay:has(.grid-intro){align-items:end;padding-bottom:16vh}
+.gp-grid .gp-pedals,.gp-grid .gp-boost,.gp-grid .gp-cockpit{opacity:0;pointer-events:none}
+.gp[data-camera="hood"] .gp-cockpit{display:none}
+.gp .gp-cockpit,.gp .gp-pedals{transition:opacity .23s}
+.gp.gp-dirt .gp-advice,.motor-impact #road8{background:#a02e19;color:white;padding:6px 10px;border-radius:10px}
+.driving.motor-impact:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 48px #ef302788;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.gp .gp-cockpit,.gp .gp-pedals{transition:none}}
+
+.garage8 select[name="motorStart"],.garage8 select[name="motorStart"] option{color:#211d46;background-color:#f6f6fc}

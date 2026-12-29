@@ -1,5 +1,6 @@
 import {poolGuide} from './shot-tools.mjs'
-import {precisionField,bindPrecision,cueStrike} from './precision.mjs'
+import {bindFlick,flickPanel,shotKeys} from './flick.mjs'
+import {cueStrike} from './precision.mjs'
 import {guideLight} from './studio.mjs'
 import {avatarBadge} from './characters.mjs'
 import {stage} from './world.mjs'
@@ -226,36 +227,29 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="pool-notice" class="sports-shot-notice" role="status" hidden></div><div id="table-result" hidden></div></div>
    <div class="table-status" id="table-status" role="status"></div>
    <div class="table-controls"><div class="table-cameras"><button data-view="top" aria-pressed="true">Cenital</button><button data-view="side" aria-pressed="false">3D</button><button id="turn-left" aria-label="Girar cámara">↺</button><button id="turn-right" aria-label="Girar cámara a la derecha">↻</button><button id="pool-reset" aria-label="Centrar cámara" title="Centrar cámara">◎</button><button id="pool-place" hidden>Colocar blanca</button><button id="pool-help" aria-label="Cómo jugar">?</button></div>
-   ${precisionField({name:"Dirección",id:"table-direction",output:"table-angle",min:-180,max:180,step:0.2,value:0,text:"0°",wrap:true})}
-   ${precisionField({name:"Potencia",id:"table-power",output:"table-power-label",min:4,max:100,step:1,value:95,text:"95%"})}
-   <button id="table-shoot" class="btn btn-primary">Golpear</button></div>
+   ${flickPanel('Toca para apuntar y desliza ↑ para tirar')}</div>
  </section>`;
  const $=q=>root.querySelector(q),cv=$('canvas'),keys=new AbortController();
  game=poolScene(cv,$('.pool-numbers'),s);
  const turn=()=>s.pool.ids[s.pool.turn]===s.me&&s.phase==='pool'&&!s.pool.shot&&!busy;
- const fine=bindPrecision(root,()=>turn()&&!placing);
+
  const name=id=>id==='pool-bot'?'Máquina':s.players.find(p=>p.id===id)?.name||'Rival';
- const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v));const degrees=Math.round(angle/rad*10)/10;$('#table-direction').value=degrees;$('#table-angle').textContent=degrees.toLocaleString('es-CL')+'°'};
+ const aim=v=>{angle=Math.atan2(Math.sin(v),Math.cos(v))}
  const submit=async a=>{if(!turn())return;busy=true;try{await send({type:'pool',seq:s.pool.seq,...a})}catch(e){toast(e.message)}finally{busy=false}};
  $('#table-exit').onclick=onExit;
- $('#table-direction').oninput=e=>aim(+e.target.value*rad);
- $('#table-power').oninput=e=>{power=+e.target.value/100;$('#table-power-label').textContent=e.target.value+'%'};
- $('#table-shoot').onclick=()=>{placing=false;Audio.sfx('stroke');submit({kind:'shoot',angle,power})};
+ function shoot(){if(!turn()||placing)return;Audio.sfx('stroke');submit({kind:'shoot',angle,power})}
  $('#pool-help').onclick=()=>{toast(s.pool.variant==='quick'?'Emboca 4 de 7 bolas para ganar. Evita la blanca. Si embocas sin falta, repites turno.':'Bola 8: después de romper, emboca una lisa o rayada para elegir grupo. Mete las 7 de tu grupo y después la negra. Falta: bola en mano.');};
  $('#pool-place').onclick=()=>{placing=!placing;$('#pool-place').textContent=placing?'Cancelar':'Colocar blanca'};
  root.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>{game.mode(btn.dataset.view);root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))});
  $('#turn-left').onclick=()=>game.orbit(-32);$('#turn-right').onclick=()=>game.orbit(32);$('#pool-reset').onclick=()=>game.reset();
- let gesture;
- cv.onpointerdown=e=>{if(gesture||e.button!==0)return;cv.setPointerCapture(e.pointerId);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,drag:false}};
- cv.onpointermove=e=>{if(gesture?.id!==e.pointerId)return;if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.drag=true;if(gesture.drag){game.orbit(e.clientX-gesture.last);gesture.last=e.clientX}};
- cv.onpointerup=e=>{
-   if(gesture?.id!==e.pointerId)return;const tap=!gesture.drag;gesture=null;
-   if(!tap||!turn())return;const p=game.position(e);if(!p)return;
+ bindFlick(cv,root,{ready:turn,signal:keys.signal,tap(e){
+   const p=game.position(e);if(!p)return
    if(placing){if(!legalCue(s.pool.balls,p.x,p.y)){toast('Ese espacio está ocupado.');return}placing=false;$('#pool-place').textContent='Colocar blanca';submit({kind:'place',...p});return}
    const b=s.pool.balls[0];if(Math.hypot(p.x-b.x,p.y-b.y)>5)aim(Math.atan2(p.y-b.y,p.x-b.x))
- };
- cv.onpointercancel=cv.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null};
- window.addEventListener('keydown',e=>{if(/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft'){if(turn())aim(angle-.2*rad);}else if(e.key==='ArrowRight'){if(turn())aim(angle+.2*rad);}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const el=$('#table-power');if(turn()){el.value=Math.max(4,Math.min(100,+el.value+(e.key==='ArrowUp'?1:-1)));el.dispatchEvent(new Event('input',{bubbles:true}));}}else if(e.code==='Space'&&!e.repeat)$('#table-shoot').click();else return;e.preventDefault()},{signal:keys.signal});
+ },move:f=>{if(!placing)power=f.power},release(f){
+   if(!placing&&f.shot&&f.dy< -18){power=f.power;shoot()}
+ }})
+ window.addEventListener('keydown',e=>{if(turn()&&!placing)shotKeys(e,shoot,d=>aim(angle+d*.004),d=>power=Math.max(.04,Math.min(1,power+d)))},{signal:keys.signal})
  function update(state){
    s=state;const g=s.pool;
    if(lastSeq!==g.seq){
@@ -268,7 +262,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
      if(g.shot)previousShot=g.shot;
      else if(previousShot){const potted=(previousShot.potted||[]).filter(n=>n!==0);const scratched=(previousShot.potted||[]).includes(0),el=$('#pool-notice');clearTimeout(noticeTimer);
        if(potted.length||scratched){el.textContent=scratched?'Falta · bola blanca':potted.length===1?'¡Bola embocada!':'¡'+potted.length+' bolas embocadas!';el.dataset.tone=scratched?'bad':'good';el.hidden=false;Audio.sfx(scratched?'wrong':'hole');noticeTimer=setTimeout(()=>el.hidden=true,1700);}previousShot=null;}
-     if(g.shots===1&&!g.shot&&power===.95){power=.55;$('#table-power').value=55;$('#table-power-label').textContent='55%'}
+     if(g.shots===1&&!g.shot&&power===.95)power=.55
    }
    if(s.phase==='results'){
      const el=$('#table-result');
@@ -279,9 +273,9 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    if(stopped)return;raf=requestAnimationFrame(frame);if(document.hidden||ms-last<(game.webgl?16:50))return;last=ms;
    const g=s.pool,t=now(),mine=turn();$('#table-clock').textContent=s.phase==='results'?'✓':g.shot?'●':Math.max(0,Math.ceil((s.deadline-t)/1000))+' s';
    $('#table-status').textContent=s.phase==='results'?g.reason:g.shot?'Bolas en movimiento…':placing?'Toca un lugar libre de la mesa':(mine?'Tu turno · ':name(g.ids[g.turn])+' · ')+g.reason;
-   $('#table-shoot').disabled=!mine||placing;$('#pool-place').hidden=!mine||!g.ballInHand;$('#table-direction').disabled=!mine;$('#table-power').disabled=!mine;fine.update(mine&&!placing);
+   $('#pool-place').hidden=!mine||!g.ballInHand
    game.draw(g,t,angle,power,mine&&!placing,reduced);
  }
  update(s);raf=requestAnimationFrame(frame);
- return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();fine.destroy();clearTimeout(noticeTimer);game.destroy()}}
+ return {update,destroy(){stopped=true;cancelAnimationFrame(raf);keys.abort();clearTimeout(noticeTimer);game.destroy()}}
 }

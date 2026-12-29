@@ -1,18 +1,19 @@
+import {RUSH_IDS,isRush,rushLimit} from './rush-meta.mjs'
 import { MODES } from './catalog.mjs'
 import {toolsHomeHTML} from './tools-view.mjs'
 import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 import {readProgress} from './progress.mjs'
 
-const order = ['hockey','formula','snake','partes','galeria','blind','football','motor','domino','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
+const order = [...RUSH_IDS,'hockey','formula','snake','partes','galeria','blind','football','motor','domino','ludo','race','golf','pool','bowling','trivia','duel','duel-online','impostor','bingo','cruci','memory','party','reaction','bachillerato','numbers','karaoke','stroop','words','balance','sequence']
 const names = {impostor:'El Impostor',golf:'Minigolf 3D',bingo:'Bingo',cruci:'Cruci Quiz',bachillerato:'Bachillerato',karaoke:'Karaoke'}
 const filters = {
   all:['Todos',order],
   online:['En línea',order.filter(id=>id!=='duel'&&!MODES.find(m=>m.id===id)?.soloOnly)],
   sports:['Deportes',['hockey','formula','football','motor','race','golf','bowling','pool']],
-  party:['Para la fiesta',['hockey','galeria','partes','snake','blind','football','motor','domino','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
-  mind:['Ingenio',['partes','blind','domino','ludo','trivia','cruci','numbers','words','balance','sequence']],
-  quick:['Agilidad',['hockey','blind','snake','formula','football','motor','race','memory','reaction','stroop']],
+  party:['Para la fiesta',[...RUSH_IDS,'hockey','galeria','partes','snake','blind','football','motor','domino','ludo','race','duel','duel-online','party','impostor','bingo','golf','pool','bowling','bachillerato','karaoke']],
+  mind:['Ingenio',['odd','tower','partes','blind','domino','ludo','trivia','cruci','numbers','words','balance','sequence']],
+  quick:['Agilidad',[...RUSH_IDS.filter(id=>id!=='vote'),'hockey','blind','snake','formula','football','motor','race','memory','reaction','stroop']],
   fav:['Favoritos',[]]
 }
 export function favorites() {
@@ -26,7 +27,7 @@ export function favorite(id) {
 }
 
 export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id)+'.webp'
-const aliases={domino:'dominó chancho doble fichas mesa puntos',hockey:'hockey de mesa air tejo disco aire dos jugadores',blind:'teclado ciego escribir mecanografia qwerty palabras frases rapidez',formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
+const aliases={bomb:'bomba patata caliente pasar supervivencia',crown:'corona persecucion atrapar rey',floor:'piso plataforma lava baldosas caer',fruit:'cortar fruta ninja deslizar combos',tower:'torre apilar bloques',odd:'diferencia distinto emoji buscar intruso',vote:'amigos votar preguntas fiesta',cross:'ranita rana cruzar calle carretera rio',domino:'dominó chancho doble fichas mesa puntos',hockey:'hockey de mesa air tejo disco aire dos jugadores',blind:'teclado ciego escribir mecanografia qwerty palabras frases rapidez',formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
 const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 function title(id){return names[id]||(id==='duel'?'Duelo en mesa':MODES.find(m=>m.id===id).name)}
 export function filteredGames(filter,term=''){
@@ -61,7 +62,7 @@ function cards(list,recent=[]) {
   return `<div class="shelf">${list.map(id=>{
     const m=id==='duel'?{name:'Duelo en mesa',minutes:'1–3 min'}:MODES.find(x=>x.id===id)
     const name=names[id]||m.name
-    const players=['ludo','domino'].includes(id)?'1–4':['duel','duel-online'].includes(id)?'2':['pool','snake','hockey'].includes(id)?'1–2':m.soloOnly?'1':id==='galeria'?'2–30':id==='impostor'?'3–30':'1–30'
+    const players=isRush(id)?'1–'+rushLimit(id):['ludo','domino'].includes(id)?'1–4':['duel','duel-online'].includes(id)?'2':['pool','snake','hockey'].includes(id)?'1–2':m.soloOnly?'1':id==='galeria'?'2–30':id==='impostor'?'3–30':'1–30'
     return `<article class="tile">
       <button class="tile-body" data-game="${id}">
         <span class="cover"><img src="${coverPath(id)}" alt="" width="560" height="372" loading="${order.indexOf(id)<4?'eager':'lazy'}">${id==='duel'?'<span class="duel-tag">LOCAL</span>':id==='duel-online'?'<span class="duel-tag">ONLINE</span>':''}</span>
@@ -98,7 +99,7 @@ export function homeHTML(all,filter) {
   const record=storage.get('gq-cup',null)
   const today=record?.day===cupDay()?record:null
   const top=favorites(),recent=recentGames(readProgress())
-  const featured=[...new Set([...recent,...order])].slice(0,4)
+  const featured=[...new Set([...recent,...order.filter(id=>!isRush(id))])].slice(0,4)
   return `<section class="cup-hero">
     <div class="twinkles" aria-hidden="true">${[1,2,3,4,5].map(()=>'<i></i>').join('')}</div>
     <div class="cup-copy">
@@ -112,6 +113,8 @@ export function homeHTML(all,filter) {
     </div>
   </section>
   ${toolsHomeHTML()}
+  <div class="shelf-title"><h2>${icon('zap')} Minijuegos exprés</h2><button data-filter="quick">Ver todos</button></div>
+  ${cards(RUSH_IDS)}
   <div class="shelf-title"><h2>${icon('gamepad')} ${recent.length?'Para ti':'Juegos destacados'}</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
   ${cards(featured,recent)}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}

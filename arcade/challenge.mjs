@@ -3,7 +3,7 @@ import {validSettings} from './engine.mjs'
 import {esc} from './ui.mjs'
 import {cleanShareURL,sharePayload} from './share.mjs'
 const timed=['motor','golf','race']
-const seeded=['blind','trivia','numbers','words','memory','stroop','sequence','balance','reaction','party']
+const seeded=['fruit','tower','odd','cross','blind','trivia','numbers','words','memory','stroop','sequence','balance','reaction','party']
 const label=id=>id==='duel'?'Duelo en mesa':MODES.find(g=>g.id===id)?.name
 export function challengeURL(url,id,match,points){
  const u=cleanShareURL(url)

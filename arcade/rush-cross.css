@@ -1,0 +1,22 @@
+.cross-game{--cross-ink:#20394a;max-width:730px;width:100%;margin:0 auto;color:var(--cross-ink);display:grid;gap:10px}
+.cross-overview{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;background:#f6fbec;border:2px solid #d7e5c5;border-radius:16px;padding:10px 14px}
+.cross-overview>div:not(.cross-progress){display:grid;gap:2px;min-width:0}
+.cross-overview span{font-size:10px;letter-spacing:.08em;color:#507157;font-weight:900;white-space:nowrap}
+.cross-overview strong{font-size:16px;white-space:nowrap}
+.cross-progress{height:19px;background:#d5e6cc;border:2px solid #bdd3ac;border-radius:20px;overflow:hidden}
+.cross-progress i{height:100%;display:block;width:0;background:linear-gradient(90deg,#43d2a3,#9feb69);border-radius:20px;transition:width .2s}
+.cross-stage{position:relative;overflow:hidden;isolation:isolate;border-radius:20px;background:#9ed68e;border:4px solid #eaf6d9;box-shadow:0 10px 0 #33915f35,0 13px 28px #234f3d29}
+.cross-stage canvas{display:block;width:100%;height:auto;aspect-ratio:720/610;max-height:65dvh;touch-action:none;cursor:grab;object-fit:contain}
+.cross-message{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#173a41e8;color:#fff9dc;font-weight:800;text-align:center;padding:9px 16px;border-radius:14px;font-size:clamp(12px,2.8vw,16px);pointer-events:none;box-shadow:0 4px 8px #102d4a3c}
+.cross-message[hidden]{display:none}
+.cross-legend{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:9px;white-space:nowrap;color:white;font-size:10px;background:#24443fb8;padding:5px 9px;border-radius:12px;pointer-events:none}
+.cross-controls{display:flex;align-items:center;justify-content:center;gap:10px;background:#eaf6dc;padding:12px;border:2px solid #d3e8bf;border-radius:18px}
+.cross-controls button{min-width:62px;min-height:58px;touch-action:none;border:0;border-radius:15px;background:linear-gradient(180deg,#61dcaa,#27976f);box-shadow:0 5px 0 #186949,0 6px 9px #1b4e2e24;color:#fff;font-size:26px;font-weight:900;cursor:pointer}
+.cross-controls button:active{transform:translateY(3px);box-shadow:0 2px 0 #186949}
+.cross-controls button:disabled{opacity:.48;cursor:not-allowed}
+.cross-pad{display:grid;gap:7px}
+.cross-info{padding-left:8px;display:grid;gap:4px;font-size:14px;max-width:200px}
+.cross-info small{line-height:1.3;color:#41604b;font-size:12px}
+.cross-info span{font-size:12px;font-weight:700;color:#266849}
+@media(max-width:440px){.cross-game{gap:8px}.cross-controls{gap:7px;flex-wrap:wrap;padding:8px}.cross-controls button{min-width:58px;min-height:46px;font-size:22px;border-radius:12px}.cross-pad{gap:5px}.cross-info{max-width:130px;font-size:12px;padding-left:4px}.cross-info small{font-size:10px}.cross-overview{gap:7px;padding:7px 10px}.cross-overview strong{font-size:14px}.cross-progress{height:15px}}
+@media(prefers-reduced-motion:reduce){.cross-progress i{transition:none}}

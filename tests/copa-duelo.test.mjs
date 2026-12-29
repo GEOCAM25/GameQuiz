@@ -11,7 +11,7 @@ test('Copa completa · las cuatro clasificaciones guardadas recuperan el mismo p
      const track=circuit(spec),g=cupGrid(track,level,i)
      for(let step=0;step<18000&&!g.finish;step++){
        const road=track.at(g.d)
-       drive(track,g,{assist:true,gas:true,steer:clamp(road.curve*g.v*g.v*.007,-1,1),boost:Math.abs(road.curve)<.002},1/90)
+       drive(track,g,{assist:true,gas:true,steer:clamp((track.at(g.d+g.v*.07).curve-.011*g.x-.225*g.yaw)*Math.max(.007*g.v*g.v,13.34),-1,1),boost:Math.abs(road.curve)<.002},1/90)
      }
      assert.ok(g.finish);const order=raceOrder(g)
      assert.equal(order.indexOf(5)+1,position(g))

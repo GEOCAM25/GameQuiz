@@ -1,3 +1,5 @@
+import {startRush,tickRush,rushAction,rushPublic,leaveRush} from './rush.mjs'
+import {isRush,rushLimit} from './rush-meta.mjs'
 import {startDomino,tickDomino,dominoAction,dominoPublic,leaveDomino} from './domino.mjs'
 import {startGallery,tickGallery,galleryAction,galleryPublic,galleryLeft} from './art-game.mjs'
 import {startBlind,tickBlind,blindAction,blindPublic} from './blind.mjs'
@@ -25,7 +27,7 @@ function choices(answer,rng){const a=new Set([answer]);for(let n=1;a.size<4;n++)
 export function triviaKey(prompt){let h=2166136261;for(const c of normalize(prompt).replace(/[^a-z0-9 ]/g,'')){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)}
 export function cleanTriviaRecent(values){return Array.isArray(values)?[...new Set(values.filter(x=>typeof x==='string'&&/^[a-z0-9]{1,7}$/.test(x)))].slice(-600):[]}
 export function mergeTriviaRecent(...groups){const seen=new Set();for(const values of groups)for(const id of cleanTriviaRecent(values)){seen.delete(id);seen.add(id)}return [...seen].slice(-600)}
-export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true,recent=[]}={}){
+export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true,recent=[],motorStart=0}={}){
  const rng=seeded(seed),hard=difficulty==='hard',easy=difficulty==='easy';
  const baseBank=category==='english'?ENGLISH:category==='learn'?LEARN:bank;
  const raw=mode==='trivia'?[...baseBank,...(EXTRA[category]||[])]:baseBank;
@@ -60,7 +62,7 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
   if(kind==='ludo')return {...base,prompt:'Ludo'};
-  if(kind==='motor')return {...base,track:i%circuits.length,prompt:circuits[i%circuits.length].name,explanation:'Elige un cristal por carril. Pulso suma 1 s al rival más cercano hasta 65 m por delante. Escudo bloquea el ataque. Derrapa para recargar nitro.'};
+  if(kind==='motor')return {...base,track:(i+motorStart)%circuits.length,prompt:circuits[(i+motorStart)%circuits.length].name,explanation:'Elige un cristal por carril. Pulso suma 1 s al rival más cercano hasta 65 m por delante. Escudo bloquea el ataque. Derrapa para recargar nitro.'};
   if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
@@ -98,6 +100,7 @@ export function addPlayer(room,{id,name,avatar,look,vehicle,profilePublic=null},
  if(profilePublic){name=profilePublic.name;look=profilePublic.look;}
  name=String(name||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,20);
  if(!name)throw new Error('Escribe tu nombre para entrar.');
+ if(isRush(room.settings.mode)&&room.players.length>=rushLimit(room.settings.mode))throw Error('Este minijuego admite hasta '+rushLimit(room.settings.mode)+' jugadores.');
  if(room.settings.mode==='domino'&&room.players.length>=4)throw Error('Dominó admite hasta cuatro jugadores.');
  if(room.settings.mode==='pool'&&room.players.length>=2)throw Error('Pool admite dos jugadores.');
  if(room.settings.mode==='duel-online'&&room.players.length>=2)throw Error('El duelo online admite solo dos jugadores.');
@@ -112,6 +115,7 @@ export function addPlayer(room,{id,name,avatar,look,vehicle,profilePublic=null},
 }
 export function begin(room,now=Date.now(),bank=[],recent=[]){
  if(!['lobby','results'].includes(room.phase))throw new Error('Ya hay una partida en curso.');
+ if(isRush(room.settings.mode))return startRush(room,now);
  if(room.settings.mode==='galeria')return startGallery(room,now)
  if(room.settings.mode==='blind'){startBlind(room,now,seeded(room.seed));return;}
  if(room.settings.mode==='football'){startFootball(room,now);return;}
@@ -144,7 +148,7 @@ export function nextRound(room,now=Date.now()){
  if(room.settings.mode==='bingo'){startBingo(room,now,seeded(room.seed));return;}
  if(room.settings.mode==='bachillerato'){room.bach=null;room.phase='bach-ready';room.startedAt=room.deadline=0;return;}
  if(room.settings.mode==='impostor'){startImpostor(room,now,seeded(room.seed+room.index*17));return;}
- room.phase='countdown';room.startedAt=now+(room.settings.mode==='race'?3000:room.code==='SOLO'?(room.index===0||room.settings.mode==='motor'?1800:0):3000);
+ room.phase='countdown';room.startedAt=now+(room.settings.mode==='motor'?6000:room.settings.mode==='race'?3000:room.code==='SOLO'?(room.index===0?1800:0):3000);
  if(room.startedAt===now)room.phase='playing';
  const q=room.rounds[room.index];
  if(q.kind==='race'&&room.raceTourney){
@@ -215,6 +219,7 @@ export function tickPause(room,now){
  room.pause=null;return false;
 }
 export function tick(room,now=Date.now()){
+ if(room.phase==='rush')return tickRush(room,now);
  if(room.phase.startsWith('art-'))return tickGallery(room,now)
  if(room.phase==='blind'){tickBlind(room,now);return;}
  if(room.phase==='football'){tickFootball(room,now);return;}
@@ -242,15 +247,15 @@ export function tick(room,now=Date.now()){
 }
 export function snapshot(room,playerId,now=Date.now()){
  const q=room.rounds[room.index];let question=null;
- if(q&&(['playing','reveal'].includes(room.phase)||q.kind==='race'&&room.phase==='countdown')){
+ if(q&&(['playing','reveal'].includes(room.phase)||['motor','race'].includes(q.kind)&&room.phase==='countdown')){
   const {answer,explanation,study,...safe}=q;
   question={...safe,study:study&& ((room.pause?.at??now)<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
   if(room.phase==='reveal')Object.assign(question,{answer,explanation,study});
  }
- return {gallery:room.settings.mode==='galeria'?galleryPublic(room,playerId):null,blind:room.settings.mode==='blind'?blindPublic(room,playerId):null,football:room.settings.mode==='football'?footballPublic(room,playerId):null,race:room.settings.mode==='race'&&room.raceTourney?racePublic(room,playerId):null,matchId:[room.code,room.createdAt,room.rounds[0]?.id||room.seed,room.settings.mode].join(':'),pause:room.pause||null,canPause:!room.pause&&!(room.pauseUsed||[]).includes(playerId),code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,domino:room.settings.mode==='domino'?dominoPublic(room,playerId):null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
+ return {rush:isRush(room.settings.mode)?rushPublic(room,playerId,now):null,gallery:room.settings.mode==='galeria'?galleryPublic(room,playerId):null,blind:room.settings.mode==='blind'?blindPublic(room,playerId):null,football:room.settings.mode==='football'?footballPublic(room,playerId):null,race:room.settings.mode==='race'&&room.raceTourney?racePublic(room,playerId):null,matchId:[room.code,room.createdAt,room.rounds[0]?.id||room.seed,room.settings.mode].join(':'),pause:room.pause||null,canPause:!room.pause&&!(room.pauseUsed||[]).includes(playerId),code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,domino:room.settings.mode==='domino'?dominoPublic(room,playerId):null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
 }
 export function validSettings(input={}){
- const s={};if([6,9,10].includes(+input.dominoMax))s.dominoMax=+input.dominoMax;if([2,3,4].includes(+input.dominoSeats))s.dominoSeats=+input.dominoSeats;if(['rounds','race'].includes(input.blindVariant))s.blindVariant=input.blindVariant;if([0,1,2,3,4,5].includes(+input.footballSize))s.footballSize=+input.footballSize;if([90,180,300].includes(+input.footballTime))s.footballTime=+input.footballTime;if(['normal','quick'].includes(input.bowlingVariant))s.bowlingVariant=input.bowlingVariant;if(['normal','quick'].includes(input.poolVariant))s.poolVariant=input.poolVariant;if([3,5,7].includes(+input.duelGoal))s.duelGoal=+input.duelGoal;if(['mix','numbers','sequence','stroop','trivia'].includes(input.duelTheme))s.duelTheme=input.duelTheme;if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&!m.soloOnly))s.mode=input.mode;
+ const s={};if(input.mode==='motor'&&circuits[+input.motorStart])s.motorStart=+input.motorStart;if([6,9,10].includes(+input.dominoMax))s.dominoMax=+input.dominoMax;if([2,3,4].includes(+input.dominoSeats))s.dominoSeats=+input.dominoSeats;if(['rounds','race'].includes(input.blindVariant))s.blindVariant=input.blindVariant;if([0,1,2,3,4,5].includes(+input.footballSize))s.footballSize=+input.footballSize;if([90,180,300].includes(+input.footballTime))s.footballTime=+input.footballTime;if(['normal','quick'].includes(input.bowlingVariant))s.bowlingVariant=input.bowlingVariant;if(['normal','quick'].includes(input.poolVariant))s.poolVariant=input.poolVariant;if([3,5,7].includes(+input.duelGoal))s.duelGoal=+input.duelGoal;if(['mix','numbers','sequence','stroop','trivia'].includes(input.duelTheme))s.duelTheme=input.duelTheme;if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&!m.soloOnly))s.mode=input.mode;
  if([6,8,10,15,20,30].includes(+input.count))s.count=+input.count;
  if([15,25,40,60].includes(+input.time))s.time=+input.time;
  if(['easy','normal','hard'].includes(input.difficulty))s.difficulty=input.difficulty;
@@ -296,6 +301,7 @@ function settleRace(room,now,beforeFrame=null){
 function award(room,p,result){const priorStreak=p.streak,priorBestStreak=p.bestStreak;p.streak=result.correct?p.streak+1:0;p.bestStreak=Math.max(p.bestStreak,p.streak);if(result.correct)p.correct++;p.score+=result.points;room.answers[p.id]={...result,playerId:p.id,priorStreak,priorBestStreak};return room.answers[p.id];}
 function finishSpy(room,winner,now,reason){const s=room.impostor;s.outcome={winner,reason};for(const p of room.players){const spy=s.impostors.includes(p.id),won=spy?winner==='impostors':winner==='detectives',voteRight=!spy&&s.impostors.includes(s.votes[p.id]),bonus=voteRight&&winner!=='cancelled'?200:0;award(room,p,{value:s.votes[p.id]||'Sin voto',correct:won,points:(won?800:0)+bonus,basePoints:won?800:0,speedBonus:0,streakBonus:bonus,elapsed:now-room.startedAt});}room.phase='reveal';room.history.push({id:room.rounds[room.index].id,prompt:room.rounds[room.index].prompt,kind:'impostor',answer:s.word,explanation:reason,answers:structuredClone(room.answers)});room.deadline=room.settings.study?0:now+12000;}
 export function gameAction(room,p,a,now=Date.now()){
+ if(a.type==='rush')return rushAction(room,p,a,now);
  if(['pause','resume'].includes(a.type))return pauseAction(room,p,a,now);
  if(a.type==='art')return galleryAction(room,p,a,now)
  if(a.type==='blind')return blindAction(room,p,a,now);
@@ -346,5 +352,5 @@ export function gameAction(room,p,a,now=Date.now()){
 function finishBingo(room,now){room.phase='results';room.deadline=0;room.history=[{id:room.rounds[0].id,prompt:'Bingo del club',kind:'bingo',answer:'Ganador: '+room.players.find(p=>p.id===room.bingo.winner)?.name,explanation:'300 puntos para la primera línea; 1000 para el primer cartón completo. Los números marcados se verifican contra las bolitas sorteadas.',answers:Object.fromEntries(room.players.map(p=>[p.id,{playerId:p.id,points:p.score,correct:p.id===room.bingo.winner}]))}];}
 function scoreBach(room,now){if(room.phase!=='bach-review')return;const rows=calculateBach(room);room.bach.scoreRows=rows;for(const row of rows){const p=room.players.find(p=>p.id===row.id);award(room,p,{value:row.cells.map(c=>c.value).join(' · '),correct:row.total>0,points:row.total,basePoints:row.cells.reduce((n,c)=>n+c.base,0),speedBonus:0,streakBonus:row.cells.reduce((n,c)=>n+c.bonus,0),elapsed:now-room.startedAt});}room.phase='bach-score';room.deadline=0;room.history.push({id:room.rounds[room.index].id,prompt:'Bachillerato · letra '+room.bach.letter,kind:'bachillerato',answer:'100 por respuesta válida; 50 repetida; bono único de 10 si alguien no respondió.',explanation:'Puntaje de esta ronda: revisado por el grupo. Las casillas vacías, «No sé», con otra inicial o rechazadas por mayoría suman 0.',answers:structuredClone(room.answers)});}
 
-export function playerLeft(room,now=Date.now()){if(room.settings.mode==='galeria')return galleryLeft(room,now)
+export function playerLeft(room,now=Date.now()){if(room.phase==='rush')return leaveRush(room,now);if(room.settings.mode==='galeria')return galleryLeft(room,now)
  if(room.phase==='blind')return tickBlind(room,now);if(room.settings.mode==='football')return footballLeft(room,now);if(room.settings.mode==='race'&&room.raceTourney&&room.phase==='playing'){settleRace(room,now);return;}if(room.settings.mode==='bowling')return tickBowling(room,now);if(room.settings.mode==='pool')return leavePool(room);if(room.settings.mode==='domino')return leaveDomino(room,now);if(room.settings.mode==='duel-online')return leaveOnlineDuel(room);if(room.phase==='ludo')return leftLudo(room,now);if(!room.phase.startsWith('spy-'))return;finishSpy(room,'cancelled',now,'Una persona salió. Esta ronda se anula sin sumar puntos; los puntos anteriores se conservan.');if(room.players.length<3)room.phase='results';}

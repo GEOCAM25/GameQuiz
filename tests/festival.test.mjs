@@ -4,16 +4,17 @@ import {tracks,circuit,drive,grid,position,clamp} from '../arcade/formula.mjs'
 import {freshSnake,turnSnake,advanceSnake} from '../arcade/snake.mjs'
 import {startGallery,galleryAction,galleryPublic,tickGallery,validArt} from '../arcade/art-game.mjs'
 
-test('GP · tres vueltas, rivales, frenado y trazadas en ambos circuitos',()=>{
+test('GP · tres vueltas, rivales, frenado y trazadas y choques en los cuatro circuitos',()=>{
  for(const spec of tracks){
    const track=circuit(spec)
    const run=pilot=>{
      const g=grid(track)
      assert.equal(position(g),6)
      for(let i=0;i<15000&&!g.finish;i++){
-       const steer=pilot?clamp(track.at(g.d).curve*g.v*g.v*.007,-1,1):0
+       const steer=pilot?clamp((track.at(g.d+g.v*.07).curve-.011*g.x-.225*g.yaw)*Math.max(.007*g.v*g.v,13.34),-1,1):0
        drive(track,g,{gas:true,steer,assist:true},1/90)
      }
+     if(!pilot){assert.ok(g.wall&&g.collisions>0&&g.off);assert.equal(g.v,0);assert.equal(g.finish,false);return g}
      assert.equal(g.finish,true)
      assert.equal(g.laps.length,3)
      assert.ok(g.laps.every(t=>t>10))

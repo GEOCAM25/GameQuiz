@@ -17,7 +17,9 @@ export const powers={
 const courses=[
  [[110,0],[56,46],[32,46],[64,-22],[48,13],[118,13],[60,-44],[50,-6],[40,28],[140,28],[62,-35],[39,-4],[48,42],[50,42],[64,-23],[48,8],[46,0],[116,0]],
  [[88,0],[44,-41],[57,25],[48,-24],[55,36],[120,36],[70,-45],[30,-45],[44,4],[39,41],[60,-27],[106,-27],[42,11],[35,-23],[44,28],[52,-31],[54,18],[142,18],[60,-44],[43,0],[105,0]],
- [[78,0],[48,48],[65,-38],[37,7],[39,-34],[80,-34],[52,28],[38,-14],[50,42],[61,-33],[148,-33],[45,15],[48,-41],[52,24],[34,-16],[42,34],[96,34],[64,-49],[42,-4],[39,41],[62,-38],[48,13],[40,0],[124,0]]
+ [[78,0],[48,48],[65,-38],[37,7],[39,-34],[80,-34],[52,28],[38,-14],[50,42],[61,-33],[148,-33],[45,15],[48,-41],[52,24],[34,-16],[42,34],[96,34],[64,-49],[42,-4],[39,41],[62,-38],[48,13],[40,0],[124,0]],
+ [[105,0],[92,-52],[63,-52],[86,14],[62,35],[110,35],[68,-17],[66,-39],[135,-39],[72,12],[53,35],[92,-32],[70,0],[160,0]],
+ [[205,0],[90,30],[82,30],[113,-24],[168,-24],[74,5],[67,28],[220,28],[96,-22],[127,-22],[105,0],[165,0]]
 ]
 function route(sections,zone){
  let x=0,z=0,angle=0
@@ -72,7 +74,9 @@ function route(sections,zone){
 export const circuits=[
  {name:'Costa Esmeralda',sky:'#00afff',land:'#00d6c3',accent:'#ff5063'},
  {name:'Cañón del Sol',sky:'#ff918c',land:'#e79056',accent:'#ff9637'},
- {name:'Bahía Neón',sky:'#6731c4',land:'#34276d',accent:'#f750bd'}
+ {name:'Bahía Neón',sky:'#6731c4',land:'#34276d',accent:'#f750bd'},
+ {name:'Bosque Austral',sky:'#98c7d6',land:'#418a65',accent:'#ffcd4b'},
+ {name:'Autopista del Pacífico',sky:'#6faadc',land:'#49755f',accent:'#16d5bb'}
 ].map((c,zone)=>({...c,zone,...route(courses[zone],zone)}))
 export function pose(c,d,side=0){
  const i=Math.max(0,Math.min(c.length-1,Math.floor(d))),t=d-i,a=c.points[i],b=c.points[i+1]
@@ -80,7 +84,7 @@ export function pose(c,d,side=0){
  return {x:a.x+(b.x-a.x)*t+Math.cos(angle)*side,z:a.z+(b.z-a.z)*t+Math.sin(angle)*side,angle}
 }
 export function driver(i=0,vehicle='sport'){
- return {vehicle:model(vehicle).id,f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,speed:.66,held:null,effect:null,left:0,used:0,saves:0,burst:0,cursor:0,shots:[],boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
+ return {vehicle:model(vehicle).id,f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,yaw:0,wall:0,speed:0,held:null,effect:null,left:0,used:0,saves:0,burst:0,cursor:0,shots:[],boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
 }
 function reward(p,amount){
  p.streak++;p.best=Math.max(p.streak,p.best)
@@ -104,12 +108,23 @@ export function drive(p,c,k){
  }
  if(p.hit)p.hit--
  if(p.boost)p.boost--
+ if(p.wall){
+   if(steer!==-p.wall){p.speed=0;p.dx=0;return}
+   p.wall=0;p.yaw=steer*.16;p.speed=.32
+ }
  const top=fast?2.91:Math.max(flying?2.08:0,p.boost?car.nitro*1.31:car.top*1.36)
- p.speed+=Math.min(fast ? .19 : car.accel*1.88,(top-p.speed)*.12)
+ p.speed+=Math.min(p.f<=8?.15:fast ? .19 : car.accel*1.88,(top-p.speed)*.12)
  const bend=c.points[Math.floor(p.z)].curve
  if(p.air>0)p.air--
  p.y=flying?Math.min(2.45,(87-p.left)*.29,p.left*.29):.012*p.air*(28-p.air)
- p.dx=p.dx*.73+steer*car.steer*(p.air ? .84 : 1.33)-bend*Math.min(2.15,p.speed)**2*car.grip*(p.air||flying||fast ? .08 : .49)
+ // Heading relative to the asphalt. At neutral the car follows its
+ // tangent, so the moving road frame turns underneath it.
+ const steering=steer*car.steer*(p.air?.38:.87)*Math.min(1,p.speed*1.8)
+ const turn=pose(c,p.z+Math.min(p.speed,c.length-p.z)).angle-pose(c,p.z).angle
+ const prevYaw=p.yaw
+ p.yaw=Math.max(-.73,Math.min(.73,p.yaw+steering-turn))
+ if(steer||Math.abs(bend)<.001)p.yaw*=steer?.88:.80
+ p.dx=Math.sin((prevYaw+p.yaw)/2)*p.speed
  p.x+=p.dx
  // Reward holding the inside line while countering the outward drift.
  if(!p.air&&!flying&&!p.hit&&Math.abs(bend)>.011&&steer*bend>0&&Math.abs(p.x)<5.7){
@@ -117,11 +132,15 @@ export function drive(p,c,k){
  }else if(Math.abs(bend)<.007||p.hit)p.drift=0
  if(Math.abs(p.x)>5.96){
    p.x=Math.sign(p.x)*5.96
-   if(!p.hit&&!safe&&!fast&&!flying){p.speed*=car.damage;p.hit=15;p.miss++;p.boost=p.streak=0}
-   p.dx=-Math.sign(p.x)*.19
+   const side=Math.sign(p.x)
+   if(!safe&&!flying){
+     p.speed*=car.damage;p.hit=16;p.miss++;p.boost=p.streak=0
+     if(steer!==-side){p.wall=side;p.speed=0}
+   }
+   p.yaw=-side*.15;p.dx=0
  }
  const prev=p.z
- p.z+=p.speed
+ p.z+=p.speed*Math.cos(p.yaw)
  p.charge=Math.min(100,p.charge+.26)
  while(p.cursor<c.items.length&&c.items[p.cursor].z<=p.z){
    const item=c.items[p.cursor++]
@@ -140,7 +159,7 @@ export function drive(p,c,k){
      if(safe||fast||p.effect==='pulse'){
        p.saves++;p.burst=13;reward(p,16);continue
      }
-     p.hit=19;p.miss++;p.speed=Math.max(.39,p.speed*car.damage);p.boost=p.streak=0;p.dx=p.x>=item.x ? .22 : -.22
+     p.hit=19;p.miss++;p.speed=Math.max(.39,p.speed*car.damage);p.boost=p.streak=0;p.yaw=p.x>=item.x ? .16 : -.16
    }
  }
  if(p.z>=c.length){p.z=c.length;p.finish=p.f}
@@ -162,7 +181,8 @@ export function autoDrive(p,c,i){
  let target=[-2,2,0][i]
  const near=c.items.find(a=>a.type!=='gem'&&a.z>p.z&&a.z<p.z+40)
  if(near&&i<2)target=near.type!=='block'?near.x:near.x===0?-4:0
- const d=target-p.x-p.dx*2.2+bend*19
+ if(p.wall)return 1-p.wall
+ const d=target-p.x-p.yaw*6.8+bend*p.speed*37
  const straight=c.spans.some(s=>!s.dir&&p.z>=s.at&&p.z+39<s.end)
  return (Math.abs(d)<.24?1:d>0?2:0)+(p.held&&!p.effect&&p.f%17===0?6:p.charge===100&&p.f>32+i*67&&i!==2&&(straight||i===1)?3:0)
 }

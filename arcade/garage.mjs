@@ -1,5 +1,5 @@
 import {stage} from './world.mjs'
-import {vehicles,model,powers} from './motor.mjs'
+import {vehicles,model,powers,circuits} from './motor.mjs'
 import {storage} from './ui.mjs'
 
 export function buildVehicle(w,id,color,detail=true){
@@ -233,6 +233,7 @@ export function garageUI(){
    <div class="garage-stage"><canvas aria-label="Vista previa del vehículo en 3D"></canvas><button type="button" data-dir="-1" aria-label="Vehículo anterior">‹</button><button type="button" data-dir="1" aria-label="Vehículo siguiente">›</button></div>
    <div class="vehicle-title" aria-live="polite"></div>
    <div class="garage-list">${vehicles.map(v=>`<button type="button" data-car="${v.id}">${v.kind}</button>`).join('')}</div>
+   <label class="field">Primera pista<select name="motorStart">${circuits.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('')}</select></label>
    <details class="guide9"><summary>Guía de cristales</summary>
      ${Object.values(powers).map(f=>`<div><b style="color:${f.color}">${f.icon} ${f.name}</b> ${f.tip}</div>`).join('')}
      <small>Pulso recarga el nitro y suma 1 s al rival de delante si está a 65 m o menos y sin escudo. En sala se aplica al final de la pista. Máximo 3 s por piloto.</small>
