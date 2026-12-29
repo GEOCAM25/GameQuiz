@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
+import {secretSantaAPI,createMemorySecretSantaDB,createSQLiteSecretSantaDB} from './hosting/secret-santa.mjs';
 import {profileAPI,publicProfile,isReservedProfileName,createMemoryProfileDB,createSQLiteProfileDB} from './hosting/profiles.mjs';
 import {applyAction} from './hosting/actions.mjs';
 import {createMatch,addPlayer,tick,snapshot,validSettings,playerLeft} from './arcade/engine.mjs';
@@ -15,7 +16,7 @@ const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset
 const id=()=>randomBytes(24).toString('base64url');
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>codes[randomInt(codes.length)]).join('');
-export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMemoryProfileDB()}={}){
+export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMemoryProfileDB(),secretSantaDB=createMemorySecretSantaDB()}={}){
  const rooms=new Map(),sessions=new Map(),limits=new Map(),banks=new Map();
  function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));}
  function limited(key,max,span){const n=clock(),l=limits.get(key)||{n:0,t:n};if(n-l.t>span){l.t=n;l.n=0;}l.n++;limits.set(key,l);return l.n>max;}
@@ -30,6 +31,15 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
   try{
    const url=new URL(req.url,'http://localhost'),route=url.pathname;
    if(route.startsWith('/api/')){
+    if(route.startsWith('/api/secret-santa/')){
+      const parts=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>16384)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
+      const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+      // Do not trust caller-provided proxy headers on the standalone Node server.
+      headers.set('CF-Connecting-IP',req.socket.remoteAddress||'local');
+      const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(parts)})});
+      const out=await secretSantaAPI(request,secretSantaDB,clock);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+    }
     if(route.startsWith('/api/profile/')){
       const parts=[];let size=0;
       for await(const chunk of req){size+=chunk.length;if(size>1536*1024)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
@@ -39,7 +49,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'11.5.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'11.6.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -98,7 +108,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
    let pathname;try{pathname=decodeURIComponent(route);}catch{return json(res,400,{error:'Ruta inválida.'});}
    // Only public assets, never server source, SQL, tests, credentials, backups or arbitrary files.
    if(pathname.includes('\0')||pathname.split('/').some(s=>s.startsWith('.')||s==='..'))return json(res,404,{error:'No encontrado.'});
-   const publicRoot=['/','/index.html','/classic.html','/invitacion.html','/manifest.json','/sw.js'];
+   const publicRoot=['/','/index.html','/classic.html','/invitacion.html','/amigo-secreto.html','/manifest.json','/sw.js'];
    if(!publicRoot.includes(pathname)&&!/^\/(arcade|js|css|icons|data|audio|music)\//.test(pathname))return json(res,404,{error:'No encontrado.'});
    const file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
    if(!file.startsWith(ROOT+path.sep))return json(res,404,{error:'No encontrado.'});
@@ -119,7 +129,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
  });
  const interval=setInterval(()=>{
   const now=clock();for(const room of rooms.values()){
-   const before=room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;
+   const before=room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;tick(room,now);let changed=before!==room.phase+':'+room.index+':'+room.blind?.seq+':'+room.ludo?.seq+':'+room.pool?.seq+':'+room.domino?.seq+':'+room.bowling?.seq+':'+room.football?.seq+':'+room.pause?.by+':'+room.pause?.resumeAt+':'+room.raceTourney?.seq+':'+Object.keys(room.answers).length;
    for(const p of room.players){if(p.connected&&now-p.lastSeen>12000){p.connected=false;changed=true;}}
    const host=room.players.find(p=>p.id===room.hostId);
    if(host&&!host.connected&&now-host.lastSeen>18000){const next=room.players.find(p=>p.connected);if(next){room.hostId=next.id;changed=true;}}
@@ -136,7 +146,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
  return {server,rooms,sessions,close:async()=>{clearInterval(interval);clearInterval(pulse);for(const s of sessions.values())s.stream?.end();server.closeAllConnections();await new Promise(r=>server.close(r));}};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const port=Number(process.env.PORT)||3000;const profileSQL=new DatabaseSync(process.env.GAMEQUIZ_PROFILES_DB||path.join(ROOT,'.gamequiz-profiles.sqlite'));const {server}=createGameServer({profileDB:createSQLiteProfileDB(profileSQL)});
+ const port=Number(process.env.PORT)||3000;const profileSQL=new DatabaseSync(process.env.GAMEQUIZ_PROFILES_DB||path.join(ROOT,'.gamequiz-profiles.sqlite'));const {server}=createGameServer({profileDB:createSQLiteProfileDB(profileSQL),secretSantaDB:createSQLiteSecretSantaDB(profileSQL)});
  server.on('close',()=>profileSQL.close());
  server.listen(port,'0.0.0.0',()=>{
   console.log(`\n  GAME QUIZ 5 · listo para jugar\n  En este equipo: http://localhost:${port}\n`);

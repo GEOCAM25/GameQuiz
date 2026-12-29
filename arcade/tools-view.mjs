@@ -1,3 +1,5 @@
+import {renderDiceTool} from './dice-tool.mjs';
+import {renderSecretSanta} from './secret-santa.mjs';
 import {renderInviteCreator} from './invite-editor.mjs';
 import {encodeQR,qrByteLength,qrContrast,drawQR,MAX_QR_BYTES} from './qr-tool.mjs';
 import {icon,toast} from './ui.mjs';
@@ -5,13 +7,16 @@ import {icon,toast} from './ui.mjs';
 const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
 
 export function toolsHomeHTML(){
- return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Crea códigos QR e invitaciones interactivas para tus fiestas.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
+ return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Códigos QR, invitaciones, amigo secreto y dados para tus reuniones.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
 }
 
-function toolsTabs(selected){return `<div class="tools-tabs" role="group" aria-label="Elegir herramienta"><button type="button" class="tools-tab" data-tool="qr" aria-pressed="${selected==='qr'}"><span aria-hidden="true">▦</span> Códigos QR</button><button type="button" class="tools-tab" data-tool="invitacion" aria-pressed="${selected==='invitacion'}"><span aria-hidden="true">💌</span> Invitaciones</button></div>`}
+const toolOptions=[['qr','▦','Códigos QR'],['invitacion','💌','Invitaciones'],['amigo-secreto','🎁','Amigo secreto'],['dados','🎲','Dados']];
+function toolsTabs(selected){return `<div class="tools-tabs" role="group" aria-label="Elegir herramienta">${toolOptions.map(([id,glyph,label])=>`<button type="button" class="tools-tab" data-tool="${id}" aria-pressed="${selected===id}"><span aria-hidden="true">${glyph}</span> ${label}</button>`).join('')}</div>`}
 const toolsHeader='<header class="tools-heading"><div><span class="tool-kicker">UTILIDADES · GAMEQUIZ</span><h1>Herramientas</h1><p>Un espacio para las cosas útiles de todos los días.</p></div></header>';
 export function renderTools(root,selected='qr'){
+ if(!toolOptions.some(([id])=>id===selected))selected='qr';
  const bindTabs=()=>root.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>renderTools(root,b.dataset.tool));
+ if(selected==='dados'||selected==='amigo-secreto'){root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}<div id="extra-tool-root"></div></div>`;bindTabs();const slot=root.querySelector('#extra-tool-root');if(selected==='dados')renderDiceTool(slot);else renderSecretSanta(slot);return}
  if(selected==='invitacion'){root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}<div id="invite-editor-root"></div></div>`;bindTabs();renderInviteCreator(root.querySelector('#invite-editor-root'));return}
  root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}
 

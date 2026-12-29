@@ -55,7 +55,7 @@ export function upsertProgress(row,store=storage){
  return {row,firstCompletion};
 }
 
-function roomIdentity(s){const oneRound=['football','pool','bowling','ludo','bingo'].includes(s.settings.mode);return String(s.matchId||[s.code,s.settings.mode,oneRound?s.startedAt:s.history?.[0]?.id||s.question?.id||s.startedAt].join(':'))+':'+s.me;}
+function roomIdentity(s){const oneRound=['football','pool','domino','bowling','ludo','bingo'].includes(s.settings.mode);return String(s.matchId||[s.code,s.settings.mode,oneRound?s.startedAt:s.history?.[0]?.id||s.question?.id||s.startedAt].join(':'))+':'+s.me;}
 export function roomProgress(state,now=Date.now()){
  if(state?.settings?.mode==='galeria'&&(!state.gallery?.submitted||!state.gallery?.rank?.some(x=>x.count)))return null;
  if(!state?.settings||state.settings.practice||state.settings.mode==='karaoke'||state.phase==='lobby')return null;
@@ -74,6 +74,10 @@ export function roomProgress(state,now=Date.now()){
   const st=g.stats;score=st.goals*200+st.assists*100+(completed?(g.winner===null?100:g.winner===st.team?300:0):0);correct=st.goals;
   detail=g.score.join('–')+' · '+st.goals+' goles · '+st.assists+' asistencias';
   if(completed)win=g.winner===null?null:g.winner===st.team;
+ }else if(mode==='domino'){
+  const g=state.domino,seat=g?.seats?.find(x=>x.id===state.me);if(!seat)return null;
+  acted=g.turns>0||completed;total=completed?1:0;detail=(seat.played||0)+' fichas puestas · doble '+g.max;
+  if(completed)win=g.winner===null?null:g.winner===state.me;
  }else if(mode==='pool'){
   const g=state.pool,seat=g?.ids?.indexOf(state.me);if(!g||seat<0)return null;
   acted=g.shots>0;total=completed?1:0;detail=g.points?.[seat]+' bolas embocadas';
@@ -105,8 +109,8 @@ export function roomProgress(state,now=Date.now()){
   else if(completed&&kind==='solo'&&state.total>0&&correct===state.total)win=true;
  }
  if(!acted&&!completed&&!state.myAnswer)return null;
- const key7=[mode,state.total,state.settings.difficulty,state.settings.category,state.settings.time,state.settings.variant,mode==='motor'?'v9-'+p.vehicle:mode==='blind'?state.blind?.variant:''].join('|');
- return {id:roomIdentity(state),key7,date:now,startedAt:n(state.startedAt),mode,cup:!!state.settings.day,kind,score,correct,total,streak,completed,final:state.phase==='results',revision:mode==='blind'?state.blind?.seq:mode==='football'?(state.football?.stats?.goals||0)+(state.football?.stats?.assists||0)+(completed?10000:0):state.version,win,detail,accuracy:quizModes.has(mode)};
+ const key7=[mode,state.total,state.settings.difficulty,state.settings.category,state.settings.time,state.settings.variant,mode==='motor'?'v9-'+p.vehicle:mode==='blind'?state.blind?.variant:mode==='domino'?'doble-'+state.domino?.max:''].join('|');
+ return {id:roomIdentity(state),key7,date:now,startedAt:n(state.startedAt),mode,cup:!!state.settings.day,kind,score,correct,total,streak,completed,final:state.phase==='results',revision:mode==='domino'?state.domino?.seq:mode==='blind'?state.blind?.seq:mode==='football'?(state.football?.stats?.goals||0)+(state.football?.stats?.assists||0)+(completed?10000:0):state.version,win,detail,accuracy:quizModes.has(mode)};
 }
 export function recordRoomProgress(state,store=storage,now=Date.now()){return upsertProgress(roomProgress(state,now),store);}
 export function recordTableDuel(row,store=storage){return upsertProgress(duelRow(row,store.get('gq3-profile',{})),store);}
