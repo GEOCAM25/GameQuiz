@@ -22,6 +22,12 @@ secret=secret.replace(/<script type="importmap" id="secret-santa-import-map">.*?
 secret=secret.replace(/(arcade\/(?:secret-santa-recipient\.mjs|secret-santa\.css))(?:\?v=[^"]+)?"/g,'$1?v='+version+'"')
 secret=secret.replace(/(<script type="module" src="arcade\/secret-santa-recipient\.mjs)/,'<script type="importmap" id="secret-santa-import-map">'+JSON.stringify({imports})+'</script>\n$1')
 writeFileSync('amigo-secreto.html',secret)
+let qrText=readFileSync('texto-qr.html','utf8')
+qrText=qrText.replace(/<script type="importmap" id="qr-text-import-map">.*?<\/script>\s*/g,'')
+qrText=qrText.replace(/(arcade\/(?:qr-text-page\.mjs|qr-text-page\.css))(?:\?v=[^"]+)?"/g,'$1?v='+version+'"')
+qrText=qrText.replace(/(<script type="module" src="arcade\/qr-text-page\.mjs)/,'<script type="importmap" id="qr-text-import-map">'+JSON.stringify({imports})+'</script>\n$1')
+writeFileSync('texto-qr.html',qrText)
+
 
 
 let classic=readFileSync('classic.html','utf8');classic=classic.replace(/(arcade\/classic-share\.mjs)(?:\?v=[^"]+)?"/, '$1?v='+version+'"');writeFileSync('classic.html',classic)
@@ -35,7 +41,7 @@ function staticFiles(dir){
   return entry.isDirectory()?staticFiles(path):entry.isFile()&&allowedTypes.has(extname(path))?[path]:[]
  })
 }
-const assets=['index.html','classic.html','invitacion.html','amigo-secreto.html','manifest.json',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
+const assets=['index.html','classic.html','invitacion.html','amigo-secreto.html','texto-qr.html','manifest.json',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
 let sw=readFileSync('sw.js','utf8')
 sw=sw.replace(/const ASSETS=(\[[^\n]*\]);/,()=> 'const ASSETS='+JSON.stringify(assets)+';')
 sw=sw.replace(/const ASSET_VERSION='[^']+';/,"const ASSET_VERSION='"+version+"';")

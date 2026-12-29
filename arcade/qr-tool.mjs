@@ -42,3 +42,55 @@ export function drawQR(canvas,qr,foreground='#111111',background='#ffffff',minPi
  for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))ctx.fillRect((x+border)*scale,(y+border)*scale,scale,scale);
  return {size,border,scale};
 }
+
+// Text-copy QR encodes its contents in the fragment, which is not sent to the
+// server when the recipient opens the page. Preserve exact UTF-8 text.
+export function qrTextPageURL(base){
+ const url=new URL('texto-qr.html',base);
+ if(!['http:','https:'].includes(url.protocol))throw Error('Abre GameQuiz desde su dirección web para crear este código.');
+ url.hash='';url.search='';
+ return url;
+}
+const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+export function qrCopyTextLimit(base){
+ const prefix=qrByteLength(qrTextPageURL(base).href+'#t=');
+ return Math.max(0,Math.floor((MAX_QR_BYTES-prefix)*3/4));
+}
+export function qrPayload(mode,content,base){
+ const text=String(content??'');
+ if(!text.trim())throw Error('Escribe un enlace o texto.');
+ if(qrByteLength(text)>MAX_QR_BYTES)throw Error('Usa hasta 1.200 bytes.');
+ if(mode==='text')return {payload:text,copy:text};
+ if(mode==='url'){
+  const next=text.trim();
+  let url;
+  try{url=new URL(next)}catch{throw Error('Escribe una dirección web completa, por ejemplo https://ejemplo.cl.')}
+  if(!/^https?:\/\//i.test(next)||!['http:','https:'].includes(url.protocol)||!url.hostname)throw Error('Usa un enlace web que comience con https:// o http://.');
+  if(qrByteLength(url.href)>MAX_QR_BYTES)throw Error('La dirección web es demasiado larga.');
+  return {payload:url.href,copy:url.href};
+ }
+ if(mode==='copy'){
+  const limit=qrCopyTextLimit(base);
+  if(qrByteLength(text)>limit)throw Error('Este modo admite hasta '+limit+' bytes de texto.');
+  const url=qrTextPageURL(base);url.hash='t='+base64url(new TextEncoder().encode(text));
+  if(qrByteLength(url.href)>MAX_QR_BYTES)throw Error('El texto es demasiado largo para este código.');
+  return {payload:url.href,copy:text};
+ }
+ throw Error('Elige un tipo de código QR.');
+}
+export function decodeQrText(hash){
+ const match=/^#t=([A-Za-z0-9_-]+)$/.exec(String(hash??''));
+ if(!match||match[1].length>MAX_QR_BYTES||match[1].length%4===1)throw Error('Este enlace de texto no es válido.');
+ try{
+  const encoded=match[1];
+  const bytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+  if(base64url(bytes)!==encoded)throw Error('invalid');
+  const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  if(!text.trim()||bytes.length>MAX_QR_BYTES)throw Error('invalid');
+  return text;
+ }catch{throw Error('Este enlace de texto no es válido.')}
+}
+export async function copyQrText(text,clipboard){
+ if(!clipboard?.writeText)return false;
+ try{await clipboard.writeText(text);return true}catch{return false}
+}

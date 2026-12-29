@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {INVITE_TEMPLATES,REVEALS,DEMO_INVITE,normalizeInvite,inviteLink,decodeInvitation,inviteDate,inviteDetails} from '../arcade/invite-card.mjs';
+import {INVITE_TEMPLATES,INVITE_EVENTS,REVEALS,DEMO_INVITE,normalizeInvite,inviteLink,decodeInvitation,inviteDate,inviteDetails,invitePhrase} from '../arcade/invite-card.mjs';
 
-test('las ocho plantillas y las cuatro experiencias funcionan con enlaces autocontenidos',()=>{
- assert.equal(INVITE_TEMPLATES.length,8);assert.equal(REVEALS.length,4);
+test('las quince plantillas y las cuatro experiencias funcionan con enlaces autocontenidos',()=>{
+ assert.equal(INVITE_TEMPLATES.length,15);assert.equal(REVEALS.length,4);
  for(const template of INVITE_TEMPLATES)for(const reveal of REVEALS){
   const d={...DEMO_INVITE,name:'Ángela 👑',address:'Calle Ñandú 42, La Florida',message:'¡Ven! 🥳\nCon cariño & alegría',template:template.id,reveal:reveal.id};
   for(const base of ['https://geocam25.github.io/GameQuiz/?herramienta=invitacion','https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site/']){
@@ -35,4 +35,26 @@ test('la página de invitado es independiente y se sirve y cachea con la misma v
  assert.doesNotMatch(page,/<script type="module" src="arcade\/app\.mjs/); // standalone entry, not a game/profile page
  for(const path of ['invitacion.html','arcade/invite-card.mjs','arcade/invite-recipient.mjs','arcade/invite-editor.mjs','arcade/invitaciones.css'])assert.ok(sw.includes(path));
  if(existsSync('scripts/build.mjs'))assert.match(readFileSync('scripts/build.mjs','utf8'),/invitacion\.html/);assert.match(server,/invitacion\.html/);
+});
+
+test('las diez ocasiones comparten tarjeta y experiencia sin pedir edad salvo cumpleaños',()=>{
+ assert.equal(INVITE_EVENTS.length,10);
+ for(const event of INVITE_EVENTS){
+  const data={...DEMO_INVITE,event:event.id,title:event.id==='custom'?'Inauguración':'',name:event.example,template:event.templates[0]};
+  const url=new URL(inviteLink(data,'https://example.com/GameQuiz/'));
+  const decoded=decodeInvitation(url.hash);
+  assert.equal(decoded.event,event.id);
+  assert.equal(decoded.age,event.id==='birthday'?'25':'');
+  assert.equal(decoded.template,event.templates[0]);
+  assert.ok(inviteDetails(decoded).includes(invitePhrase(decoded)));
+  assert.ok(event.templates.every(id=>INVITE_TEMPLATES.some(t=>t.id===id)));
+ }
+ assert.throws(()=>normalizeInvite({...DEMO_INVITE,event:'custom',title:''}),/nombre del evento/);
+});
+test('los enlaces de cumpleaños de la versión anterior siguen funcionando',()=>{
+ const {event,title,...old}=DEMO_INVITE;
+ const token=Buffer.from(JSON.stringify(old)).toString('base64url');
+ const decoded=decodeInvitation('#i='+token);
+ assert.equal(decoded.event,'birthday');assert.equal(decoded.age,'25');assert.equal(decoded.name,old.name);
+ assert.match(invitePhrase(decoded),/al cumpleaños de/);
 });

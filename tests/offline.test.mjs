@@ -34,6 +34,7 @@ function harness(scope='https://example.com/GameQuiz/'){
   if(path.endsWith('/index.html'))return new Response(readFileSync('index.html','utf8'))
   if(path.endsWith('/invitacion.html'))return new Response(readFileSync('invitacion.html','utf8'))
   if(path.endsWith('/amigo-secreto.html'))return new Response(readFileSync('amigo-secreto.html','utf8'))
+  if(path.endsWith('/texto-qr.html'))return new Response(readFileSync('texto-qr.html','utf8'))
   return new Response(path)
  }})
  const event=name=>{let promise;handlers[name]({waitUntil(p){promise=p}});return promise}

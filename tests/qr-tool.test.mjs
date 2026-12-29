@@ -42,3 +42,46 @@ test('Herramientas está fuera del catálogo y se incluye en caché offline y na
  assert.match(index,/data-nav="tools"/);assert.match(app,/target==='tools'/);assert.doesNotMatch(catalog,/id:\s*['"]qr['"]/);
  for(const path of ['arcade/tools-view.mjs','arcade/qr-tool.mjs','arcade/qr-vendor.mjs','arcade/tools.css'])assert.ok(sw.includes(path));
 });
+
+import {qrPayload,qrCopyTextLimit,decodeQrText,copyQrText} from '../arcade/qr-tool.mjs';
+import {renderQrTextPage} from '../arcade/qr-text-page.mjs';
+const base='https://geocam25.github.io/GameQuiz/?v=11.7.0';
+test('QR texto puro conserva el original y enlaces web válidos abren la dirección normalizada',()=>{
+ const text='  ¡Hola!\nÑandú 🐍 #?  ';
+ assert.deepEqual(qrPayload('text',text,base),{payload:text,copy:text});
+ const expected='https://ejemplo.cl/%C3%B1?palabra=hola#fin';
+ assert.deepEqual(qrPayload('url','  https://ejemplo.cl/ñ?palabra=hola#fin ',base),{payload:expected,copy:expected});
+ for(const invalid of ['texto','javascript:alert(1)','http:foo','ftp://example.com','https://'])assert.throws(()=>qrPayload('url',invalid,base),/dirección|enlace/);
+});
+test('QR texto para copiar conserva Unicode, espacios, BOM y caracteres especiales sin enviar texto al servidor',()=>{
+ for(const text of ['  ¡Hola!\nÑandú 🐍 #?  ','\uFEFFTexto con BOM','<script>alert(1)</script>','你好 — ❤️','línea\r\n2']){
+  const result=qrPayload('copy',text,base),url=new URL(result.payload);
+  assert.equal(url.origin,'https://geocam25.github.io');assert.equal(url.pathname,'/GameQuiz/texto-qr.html');assert.equal(url.search,'');
+  assert.match(url.hash,/^#t=[A-Za-z0-9_-]+$/);
+  assert.equal(decodeQrText(url.hash),text);assert.equal(result.copy,text);
+  assert.equal(encodeQR(result.payload).getModule(0,0),true);
+ }
+});
+test('QR texto para copiar aplica límites reales del enlace y rechaza fragmentos inválidos',()=>{
+ const limit=qrCopyTextLimit(base);
+ assert.ok(limit>800&&limit<MAX_QR_BYTES);
+ assert.ok(qrByteLength(qrPayload('copy','a'.repeat(limit),base).payload)<=MAX_QR_BYTES);
+ assert.throws(()=>qrPayload('copy','a'.repeat(limit+1),base),/hasta/);
+ assert.throws(()=>qrPayload('copy','ñ'.repeat(Math.floor(limit/2)+1),base),/hasta/);
+ for(const hash of ['', '#t=', '#t=abc=', '#t=abc!', '#t=a', '#t=_w','#t=YQ0', '#t=YQ'.padEnd(1500,'a')]){
+  if(hash==='#t=YQ0'){assert.equal(decodeQrText(hash),'a\r');continue}
+  assert.throws(()=>decodeQrText(hash),/no es válido/);
+ }
+});
+test('Página de texto no copia automáticamente y respeta texto literal al copiar o seleccionar',async()=>{
+ const nodes=Object.fromEntries(['content','message','button','status','invalid'].map(x=>['#qr-copy-'+x,{hidden:true,value:'',textContent:''}]));
+ let selected=false,copied=null;Object.assign(nodes['#qr-copy-message'],{focus(){},select(){selected=true},setSelectionRange(a,b){assert.equal(a,0);assert.equal(b,this.value.length)}});
+ const doc={querySelector:selector=>nodes[selector]},text=' <b>Texto</b> & ñ\n ',hash=new URL(qrPayload('copy',text,base).payload).hash;
+ assert.equal(renderQrTextPage(doc,hash,{async writeText(value){copied=value}}),true);
+ assert.equal(copied,null);assert.equal(nodes['#qr-copy-message'].value,text);assert.equal(nodes['#qr-copy-content'].hidden,false);
+ await nodes['#qr-copy-button'].onclick();assert.equal(copied,text);assert.match(nodes['#qr-copy-status'].textContent,/copiado/);
+ renderQrTextPage(doc,hash,{async writeText(){throw Error('denied')}});
+ await nodes['#qr-copy-button'].onclick();assert.equal(selected,true);assert.match(nodes['#qr-copy-status'].textContent,/seleccionado/);
+ assert.equal(renderQrTextPage(doc,'#mal',null),false);assert.equal(nodes['#qr-copy-content'].hidden,true);assert.equal(nodes['#qr-copy-message'].value,'');
+ assert.equal(await copyQrText(text,null),false);
+});
