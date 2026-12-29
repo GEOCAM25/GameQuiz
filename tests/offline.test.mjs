@@ -32,6 +32,7 @@ function harness(scope='https://example.com/GameQuiz/'){
   if(failures.has(path)&&failures.get(path)>0){failures.set(path,failures.get(path)-1);throw Error('transient')}
   if(broken.has(path))return new Response('Missing',{status:404})
   if(path.endsWith('/index.html'))return new Response(readFileSync('index.html','utf8'))
+  if(path.endsWith('/invitacion.html'))return new Response(readFileSync('invitacion.html','utf8'))
   return new Response(path)
  }})
  const event=name=>{let promise;handlers[name]({waitUntil(p){promise=p}});return promise}
@@ -57,7 +58,7 @@ test('tras abrir una vez en Pages, el inicio con cualquier enlace y los juegos l
  assert.equal(h.claimed,true)
  h.offline()
  const priorCalls=h.calls.length
- for(const route of ['','?v=99.0.0','index.html?room=ARENA','index.html?challenge=demo','arcade/app.mjs?v='+version,'arcade/pool.mjs?v='+version,'arcade/media/golf.webp','arcade/reference/photos/moai.webp','data/trivia.json','data/cruci-chile.json']){
+ for(const route of ['','?v=99.0.0','index.html?room=ARENA','index.html?challenge=demo','invitacion.html#i=demo','arcade/invite-recipient.mjs?v='+version,'arcade/app.mjs?v='+version,'arcade/pool.mjs?v='+version,'arcade/media/golf.webp','arcade/reference/photos/moai.webp','data/trivia.json','data/cruci-chile.json']){
   const result=await h.dispatch(route)
   assert.equal(result.status,200,route)
   if(route===''||route.startsWith('?')||route.startsWith('index.html'))assert.match(await result.text(),/gamequiz-import-map/)

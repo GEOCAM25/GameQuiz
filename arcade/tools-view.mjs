@@ -1,14 +1,20 @@
+import {renderInviteCreator} from './invite-editor.mjs';
 import {encodeQR,qrByteLength,qrContrast,drawQR,MAX_QR_BYTES} from './qr-tool.mjs';
 import {icon,toast} from './ui.mjs';
 
 const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
 
 export function toolsHomeHTML(){
- return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Crea códigos QR para compartir enlaces y textos.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
+ return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Crea códigos QR e invitaciones interactivas para tus fiestas.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
 }
 
-export function renderTools(root){
- root.innerHTML=`<div class="tools-shell"><header class="tools-heading"><div><span class="tool-kicker">UTILIDADES · GAMEQUIZ</span><h1>Herramientas</h1><p>Un espacio para las cosas útiles de todos los días.</p></div><span class="tool-offline">✓ Funciona sin internet</span></header>
+function toolsTabs(selected){return `<div class="tools-tabs" role="group" aria-label="Elegir herramienta"><button type="button" class="tools-tab" data-tool="qr" aria-pressed="${selected==='qr'}"><span aria-hidden="true">▦</span> Códigos QR</button><button type="button" class="tools-tab" data-tool="invitacion" aria-pressed="${selected==='invitacion'}"><span aria-hidden="true">💌</span> Invitaciones</button></div>`}
+const toolsHeader='<header class="tools-heading"><div><span class="tool-kicker">UTILIDADES · GAMEQUIZ</span><h1>Herramientas</h1><p>Un espacio para las cosas útiles de todos los días.</p></div></header>';
+export function renderTools(root,selected='qr'){
+ const bindTabs=()=>root.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>renderTools(root,b.dataset.tool));
+ if(selected==='invitacion'){root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}<div id="invite-editor-root"></div></div>`;bindTabs();renderInviteCreator(root.querySelector('#invite-editor-root'));return}
+ root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}
+
  <section class="qr-tool-card" aria-labelledby="qr-title">
  <div class="qr-tool-title"><span class="tool-qr-icon">${qrGlyph}</span><div><h2 id="qr-title">Generador de código QR</h2><p>Crea tu código, personalízalo y compártelo.</p></div></div>
  <div class="qr-workspace">
@@ -39,6 +45,7 @@ export function renderTools(root){
    <p class="qr-hint">El código no caduca. Escanéalo con la cámara para comprobarlo antes de imprimir o compartir.</p>
  </div>
  </div></section></div>`;
+ bindTabs();
  const q=id=>root.querySelector('#'+id),input=q('qr-content'),fg=q('qr-fg'),bg=q('qr-bg'),canvas=q('qr-canvas'),form=q('qr-form'),generate=q('qr-generate'),copy=q('qr-copy'),download=q('qr-download'),share=q('qr-share');
  let image=null,encoded=null,revision=0,contrastGood=true;
  const setStatus=message=>{q('qr-error').textContent=message;q('qr-error').hidden=!message;};

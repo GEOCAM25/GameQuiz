@@ -12,6 +12,12 @@ html=html.replace(/(<script type="module" src="arcade\/app\.mjs)(?:\?v=[^"]+)?"/
 html=html.replace(/(<link rel="stylesheet" href="arcade\/[^"?]+\.css)(?:\?v=[^"]+)?"/g,'$1?v='+version+'"')
 html=html.replace(/(  <script type="module" src="arcade\/app\.mjs)/,'  <script type="importmap" id="gamequiz-import-map">'+JSON.stringify({imports})+'</script>\n$1')
 writeFileSync('index.html',html)
+let invitation=readFileSync('invitacion.html','utf8')
+invitation=invitation.replace(/<script type="importmap" id="invitation-import-map">.*?<\/script>\s*/g,'')
+invitation=invitation.replace(/(arcade\/(?:invite-recipient\.mjs|invitaciones\.css))(?:\?v=[^"]+)?"/g,'$1?v='+version+'"')
+invitation=invitation.replace(/(<script type="module" src="arcade\/invite-recipient\.mjs)/,'<script type="importmap" id="invitation-import-map">'+JSON.stringify({imports})+'</script>\n$1')
+writeFileSync('invitacion.html',invitation)
+
 let classic=readFileSync('classic.html','utf8');classic=classic.replace(/(arcade\/classic-share\.mjs)(?:\?v=[^"]+)?"/, '$1?v='+version+'"');writeFileSync('classic.html',classic)
 // Match the bundled first-party static files. In particular all trivia
 // reference photographs are now ready offline, even if never opened before.
@@ -23,7 +29,7 @@ function staticFiles(dir){
   return entry.isDirectory()?staticFiles(path):entry.isFile()&&allowedTypes.has(extname(path))?[path]:[]
  })
 }
-const assets=['index.html','classic.html','manifest.json',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
+const assets=['index.html','classic.html','invitacion.html','manifest.json',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
 let sw=readFileSync('sw.js','utf8')
 sw=sw.replace(/const ASSETS=(\[[^\n]*\]);/,()=> 'const ASSETS='+JSON.stringify(assets)+';')
 sw=sw.replace(/const ASSET_VERSION='[^']+';/,"const ASSET_VERSION='"+version+"';")

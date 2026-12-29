@@ -39,7 +39,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'11.4.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'11.5.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -98,7 +98,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
    let pathname;try{pathname=decodeURIComponent(route);}catch{return json(res,400,{error:'Ruta inválida.'});}
    // Only public assets, never server source, SQL, tests, credentials, backups or arbitrary files.
    if(pathname.includes('\0')||pathname.split('/').some(s=>s.startsWith('.')||s==='..'))return json(res,404,{error:'No encontrado.'});
-   const publicRoot=['/','/index.html','/classic.html','/manifest.json','/sw.js'];
+   const publicRoot=['/','/index.html','/classic.html','/invitacion.html','/manifest.json','/sw.js'];
    if(!publicRoot.includes(pathname)&&!/^\/(arcade|js|css|icons|data|audio|music)\//.test(pathname))return json(res,404,{error:'No encontrado.'});
    const file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
    if(!file.startsWith(ROOT+path.sep))return json(res,404,{error:'No encontrado.'});
