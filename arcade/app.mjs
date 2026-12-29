@@ -1,3 +1,4 @@
+import {renderTools} from './tools-view.mjs';
 import {gpView} from './formula-view.mjs'
 import {snakeView} from './snake-view.mjs'
 import {passGallery,partsView,galleryView} from './art-view.mjs'
@@ -116,7 +117,7 @@ function roomError(el,err,modeId,code){
 }
 function navActive(target){document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===target));}
 function navigate(target){if(!room)groupChat.update(null);if(room){confirmLeave(()=>navigate(target));return;}view=target;delete document.body.dataset.game;navActive(target);document.body.classList.remove('in-match');
- if(target!=='games')filter='all';if(target==='home'||target==='games')home(target==='games');else if(target==='multi')multi();else if(target==='karaoke'){cleanup();karaoke=createKaraoke(main,{onExit:()=>navigate('home'),onGroup:()=>setup('karaoke','online')});}else if(target==='progress')progress();else help();window.scrollTo({top:0,behavior:'instant'});}
+ if(target!=='games')filter='all';if(target==='home'||target==='games')home(target==='games');else if(target==='multi')multi();else if(target==='karaoke'){cleanup();karaoke=createKaraoke(main,{onExit:()=>navigate('home'),onGroup:()=>setup('karaoke','online')});}else if(target==='progress')progress();else if(target==='tools'){cleanup();renderTools(main);}else help();window.scrollTo({top:0,behavior:'instant'});}
 function home(all=false,term='') {
  page(homeHTML(all,filter))
  if(all)bindSearch(main,filter,term)
@@ -533,6 +534,7 @@ else if(choice==='restore'){if(await restoreSaved(saved)&&invite)clearInvite();}
 else if(choice==='offline'&&saved?.token){connection('Sin conexión · puedes jugar en solitario. Tu sala queda guardada para volver a entrar con señal.');}
 else if(choice==='join')joinDialog(invite,clearInvite);
 const challenge=parseChallenge(location.href)
+if(!room&&!invite&&new URLSearchParams(location.search).get('herramienta')==='qr'){navigate('tools');return;}
 if(!room&&!invite&&challenge){
  const {id,config}=challenge
  if(config.target==null)setup(id)

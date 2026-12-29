@@ -1,4 +1,5 @@
 import { MODES } from './catalog.mjs'
+import {toolsHomeHTML} from './tools-view.mjs'
 import { icon, storage } from './ui.mjs'
 import { cupDay, medal } from './cup.mjs'
 import {progressStatsHTML,readProgress} from './progress.mjs'
@@ -112,6 +113,7 @@ export function homeHTML(all,filter) {
   </section>
   <div class="shelf-title"><h2>${icon('chart')} Tu progreso</h2><button data-nav="progress">Ver detalle ${icon('arrow')}</button></div>
   ${progressStatsHTML(undefined,true)}
+  ${toolsHomeHTML()}
   <div class="shelf-title"><h2>${icon('gamepad')} ${recent.length?'Para ti':'Juegos destacados'}</h2><button data-nav="games">Ver todos ${icon('grid')}</button></div>
   ${cards(featured,recent)}
   ${top.length?`<div class="shelf-title"><h2>${icon('heart')} Tus favoritos</h2></div>${cards(top.slice(0,4))}`:''}

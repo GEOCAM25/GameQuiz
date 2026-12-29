@@ -1,0 +1,96 @@
+import {encodeQR,qrByteLength,qrContrast,drawQR,MAX_QR_BYTES} from './qr-tool.mjs';
+import {icon,toast} from './ui.mjs';
+
+const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
+
+export function toolsHomeHTML(){
+ return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Crea códigos QR para compartir enlaces y textos.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
+}
+
+export function renderTools(root){
+ root.innerHTML=`<div class="tools-shell"><header class="tools-heading"><div><span class="tool-kicker">UTILIDADES · GAMEQUIZ</span><h1>Herramientas</h1><p>Un espacio para las cosas útiles de todos los días.</p></div><span class="tool-offline">✓ Funciona sin internet</span></header>
+ <section class="qr-tool-card" aria-labelledby="qr-title">
+ <div class="qr-tool-title"><span class="tool-qr-icon">${qrGlyph}</span><div><h2 id="qr-title">Generador de código QR</h2><p>Crea tu código, personalízalo y compártelo.</p></div></div>
+ <div class="qr-workspace">
+ <form class="qr-editor" id="qr-form">
+   <label for="qr-content" class="qr-label">Enlace o texto</label>
+   <textarea id="qr-content" rows="4" class="input qr-input" placeholder="Pega un enlace o escribe un texto…" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="1200"></textarea>
+   <div class="qr-meta"><span>Tu contenido no se envía a ningún servidor.</span><span id="qr-count">0 / ${MAX_QR_BYTES} bytes</span></div>
+   <div class="qr-colors">
+    <label class="qr-color"><span><b>Color del código</b><output id="qr-fg-value">#111111</output></span><input id="qr-fg" type="color" value="#111111" aria-label="Color del código"></label>
+    <label class="qr-color"><span><b>Fondo</b><output id="qr-bg-value">#FFFFFF</output></span><input id="qr-bg" type="color" value="#ffffff" aria-label="Fondo"></label>
+   </div>
+   <div class="qr-color-options"><button type="button" class="qr-preset" data-qr-colors="#111111,#ffffff" aria-label="Negro sobre blanco" style="--qfg:#111111;--qbg:#ffffff"></button><button type="button" class="qr-preset" data-qr-colors="#4826a8,#f4f0ff" aria-label="Morado sobre lila" style="--qfg:#4826a8;--qbg:#f4f0ff"></button><button type="button" class="qr-preset" data-qr-colors="#12473f,#ecfcf2" aria-label="Verde sobre menta" style="--qfg:#12473f;--qbg:#ecfcf2"></button><button type="button" class="qr-preset" data-qr-colors="#17345c,#eef6ff" aria-label="Azul sobre celeste" style="--qfg:#17345c;--qbg:#eef6ff"></button><button type="button" class="qr-text-button" id="qr-reset">Restablecer colores</button></div>
+   <p class="qr-contrast" id="qr-contrast" role="status">✓ Buen contraste</p>
+   <button type="submit" class="btn btn-primary full" id="qr-generate" disabled>${icon('sparkles')} Generar código QR</button>
+   <button type="button" class="qr-text-button qr-clear" id="qr-clear">Limpiar todo</button>
+   <p class="qr-error" id="qr-error" role="alert" hidden></p>
+ </form>
+ <div class="qr-result">
+   <div class="qr-preview">
+    <div class="qr-placeholder" id="qr-placeholder"><span>${qrGlyph}</span><strong>Tu código aparecerá aquí</strong><p>Escribe un enlace o texto para empezar.</p></div>
+    <canvas id="qr-canvas" role="img" aria-label="Código QR generado" hidden></canvas>
+    <p class="qr-ready" id="qr-ready" aria-live="polite" hidden></p>
+   </div>
+   <div class="qr-actions">
+     <button class="btn btn-outline" type="button" id="qr-copy" disabled>Copiar contenido</button><button class="btn btn-primary" type="button" id="qr-download" disabled>Descargar PNG</button>
+     <button class="btn btn-outline qr-share" type="button" id="qr-share" disabled>Compartir imagen</button>
+   </div>
+   <p class="qr-hint">El código no caduca. Escanéalo con la cámara para comprobarlo antes de imprimir o compartir.</p>
+ </div>
+ </div></section></div>`;
+ const q=id=>root.querySelector('#'+id),input=q('qr-content'),fg=q('qr-fg'),bg=q('qr-bg'),canvas=q('qr-canvas'),form=q('qr-form'),generate=q('qr-generate'),copy=q('qr-copy'),download=q('qr-download'),share=q('qr-share');
+ let image=null,encoded=null,revision=0,contrastGood=true;
+ const setStatus=message=>{q('qr-error').textContent=message;q('qr-error').hidden=!message;};
+ const clearImage=()=>{
+  revision++;image=null;encoded=null;canvas.hidden=true;q('qr-placeholder').hidden=false;q('qr-ready').hidden=true;
+  copy.disabled=download.disabled=share.disabled=true;
+ };
+ const validate=()=>{
+  const bytes=qrByteLength(input.value);
+  q('qr-count').textContent=bytes+' / '+MAX_QR_BYTES+' bytes';
+  q('qr-fg-value').textContent=fg.value.toUpperCase();q('qr-bg-value').textContent=bg.value.toUpperCase();
+  contrastGood=qrContrast(fg.value,bg.value).valid;
+  q('qr-contrast').textContent=contrastGood?'✓ Buen contraste':'Usa un código más oscuro y un fondo más claro.';
+  q('qr-contrast').classList.toggle('warning',!contrastGood);
+  generate.disabled=!input.value.trim()||bytes>MAX_QR_BYTES||!contrastGood;
+  setStatus(bytes>MAX_QR_BYTES?'Reduce el texto a 1.200 bytes.':'');
+ };
+ const changed=()=>{clearImage();validate()};
+ input.addEventListener('input',changed);fg.addEventListener('input',changed);bg.addEventListener('input',changed);
+ root.querySelectorAll('[data-qr-colors]').forEach(button=>button.onclick=()=>{[fg.value,bg.value]=button.dataset.qrColors.split(',');changed()});
+ q('qr-reset').onclick=()=>{fg.value='#111111';bg.value='#ffffff';changed()};
+ q('qr-clear').onclick=()=>{input.value='';fg.value='#111111';bg.value='#ffffff';changed();input.focus()};
+ form.onsubmit=e=>{
+  e.preventDefault();if(generate.disabled)return;
+  try{
+   const text=input.value,qr=encodeQR(text);clearImage();const current=revision;
+   const {size}=drawQR(canvas,qr,fg.value,bg.value);
+   encoded=text;canvas.hidden=false;q('qr-placeholder').hidden=true;q('qr-ready').hidden=false;q('qr-ready').textContent='✓ Código listo · preparando imagen';
+   copy.disabled=false;copy.textContent=/^https?:\/\//i.test(text.trim())?'Copiar enlace':'Copiar contenido';
+   canvas.toBlob(blob=>{
+    if(current!==revision||!root.contains(canvas))return;
+    if(!blob){setStatus('No se pudo preparar el PNG. Intenta generar nuevamente.');return}
+    image=blob;download.disabled=share.disabled=false;q('qr-ready').textContent='✓ Listo para escanear · PNG de '+size+' × '+size;
+   },'image/png');
+  }catch(err){setStatus(err.message||'No se pudo generar el código.')}
+ };
+ copy.onclick=async()=>{
+  if(encoded==null)return;
+  try{if(!navigator.clipboard?.writeText)throw Error('clipboard');await navigator.clipboard.writeText(encoded);toast('Contenido copiado');}
+  catch{input.focus();input.select();toast('Texto seleccionado. Mantén presionado para copiarlo.')}
+ };
+ function savePNG(){
+  if(!image)return;
+  const url=URL.createObjectURL(image),a=document.createElement('a');a.href=url;a.download='GameQuiz-codigo-QR.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ download.onclick=savePNG;
+ share.onclick=async()=>{
+  if(!image)return;
+  const file=new File([image],'GameQuiz-codigo-QR.png',{type:'image/png'});
+  try{if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title:'Código QR · GameQuiz',files:[file]});return;}}
+  catch(err){if(err.name==='AbortError')return;}
+  savePNG();toast('PNG descargado. Puedes compartirlo desde tus archivos.');
+ };
+ validate();
+}
