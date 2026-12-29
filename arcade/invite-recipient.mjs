@@ -1,4 +1,4 @@
-import {decodeInvitation,inviteDate,inviteDetails,invitePhrase,drawInvitation,templateFor,pngBlob,downloadInvite,copyInvite} from './invite-card.mjs';
+import {decodeInvitation,inviteDate,inviteDetails,invitePhrase,drawInvitation,templateFor,pngBlob,downloadInvite,copyInvite,downloadCalendar} from './invite-card.mjs';
 import {esc} from './ui.mjs';
 const root=document.querySelector('#invitation-root');
 const creator='index.html?herramienta=invitacion';
@@ -23,10 +23,18 @@ function renderReveal(d){
  const exp=document.querySelector('#inv-experience');let revealed=false;
  const finish=()=>{if(revealed||!root.contains(exp))return;revealed=true;showInvitation(d);revealConfetti()};
  document.querySelector('#inv-skip').onclick=finish;
- if(d.reveal==='scratch')scratch(exp,finish);
+ if(d.reveal==='direct')finish();
+ else if(d.reveal==='gift')gift(exp,finish);
+ else if(d.reveal==='scratch')scratch(exp,finish);
  else if(d.reveal==='balloons')balloons(exp,finish);
  else if(d.reveal==='memory')memory(exp,finish);
  else envelope(exp,finish);
+}
+function gift(root,finish){
+ root.innerHTML='<div class="inv-gift-stage"><button class="inv-gift-box" type="button" aria-label="Abrir regalo sorpresa"><span class="inv-gift-glow"></span><span class="inv-gift-base"></span><span class="inv-gift-lid"><i></i></span><span class="inv-gift-star">★</span></button></div><button class="recipient-cta" id="open-gift">Abrir regalo</button>';
+ const box=root.querySelector('.inv-gift-box'),btn=root.querySelector('#open-gift');
+ const open=()=>{if(box.disabled)return;box.disabled=btn.disabled=true;box.classList.add('opening');setTimeout(finish,matchMedia('(prefers-reduced-motion: reduce)').matches?0:900)};
+ box.onclick=btn.onclick=open;
 }
 function envelope(root,finish){
  root.innerHTML=`<div class="envelope-scene"><button type="button" class="inv-envelope" id="open-envelope" aria-label="Abrir carta de invitación"><div class="envelope-paper"><span>¡Sorpresa!</span><b>Para ti</b></div><div class="envelope-back"></div><div class="envelope-flap"></div><span class="envelope-seal">♥</span></button></div><button class="recipient-cta" id="open-letter">Abrir mi carta</button>`;
@@ -70,7 +78,7 @@ function showInvitation(d){
  root.innerHTML=`<section class="recipient-panel recipient-open"><div class="recipient-brand">GAMEQUIZ · CELEBRACIONES</div><p class="recipient-kicker">¡Sorpresa revelada!</p><h1>¡Te esperamos!</h1><p class="recipient-lead">Estás invitado <strong>${esc(invitePhrase(d))}</strong>.</p>
  <canvas id="recipient-card" role="img" aria-label="Tarjeta de invitación de ${esc(d.name)}"></canvas>
  <section class="recipient-details"><h2>Detalles del evento</h2><div><span>📅</span><p><b>Fecha</b><br>${esc(inviteDate(d))}</p></div><div><span>🕒</span><p><b>Hora</b><br>${esc(d.time)} h</p></div><div><span>📍</span><p><b>Dirección</b><br>${esc(d.address)}</p></div>${d.message?`<div><span>💌</span><p><b>Mensaje</b><br>${esc(d.message)}</p></div>`:''}</section>
- <div class="recipient-actions"><button class="recipient-cta" id="received-save" disabled>Descargar invitación (PNG)</button><button class="recipient-secondary" id="received-copy">Copiar detalles</button><button class="recipient-secondary" id="received-address">Copiar dirección</button><a class="recipient-secondary" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.address)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a><button class="recipient-secondary" id="received-image-copy" disabled>Copiar imagen</button><button class="recipient-secondary" id="received-share" disabled>Compartir imagen</button></div>
+ <div class="recipient-actions"><button class="recipient-cta" id="received-save" disabled>Descargar invitación (PNG)</button><button class="recipient-secondary" id="received-copy">Copiar detalles</button><button class="recipient-secondary" id="received-calendar">Añadir al calendario</button><button class="recipient-secondary" id="received-address">Copiar dirección</button><a class="recipient-secondary" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.address)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a><button class="recipient-secondary" id="received-image-copy" disabled>Copiar imagen</button><button class="recipient-secondary" id="received-share" disabled>Compartir imagen</button></div>
  <p id="received-status" class="recipient-status" role="status"></p>
  <a class="recipient-create" href="${creator}">Crea tu propia invitación gratis</a><div class="recipient-copy-fallback" hidden><label>Selecciona y copia<textarea readonly id="received-copytext"></textarea></label></div></section>`;
  window.scrollTo({top:0,behavior:'instant'});
@@ -79,6 +87,7 @@ function showInvitation(d){
  save.onclick=()=>{if(blob)downloadInvite(blob)};
  imageCopy.onclick=async()=>{if(!blob)return;try{if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('clipboard');await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);status.textContent='✓ Imagen copiada';}catch{downloadInvite(blob);status.textContent='Tu navegador no permite copiar imágenes. Descargamos el PNG.'}};
  async function copy(text){if(await copyInvite(text)){status.textContent='✓ Copiado';return;}root.querySelector('.recipient-copy-fallback').hidden=false;const t=root.querySelector('#received-copytext');t.value=text;t.focus();t.select();status.textContent='Selecciona y copia el texto.'}
+ root.querySelector('#received-calendar').onclick=()=>downloadCalendar(d);
  root.querySelector('#received-copy').onclick=()=>copy(inviteDetails(d));root.querySelector('#received-address').onclick=()=>copy(d.address);
  share.onclick=async()=>{if(!blob)return;try{const file=new File([blob],'GameQuiz-invitacion.png',{type:'image/png'});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title:'Invitación · GameQuiz',files:[file]});return}}catch(err){if(err.name==='AbortError')return}downloadInvite(blob);status.textContent='Imagen descargada para compartir.'};
 }

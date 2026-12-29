@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {INVITE_TEMPLATES,INVITE_EVENTS,REVEALS,DEMO_INVITE,normalizeInvite,inviteLink,decodeInvitation,inviteDate,inviteDetails,invitePhrase} from '../arcade/invite-card.mjs';
+import {INVITE_TEMPLATES,INVITE_EVENTS,REVEALS,DEMO_INVITE,normalizeInvite,inviteLink,decodeInvitation,inviteDate,inviteDetails,invitePhrase,inviteCalendar} from '../arcade/invite-card.mjs';
 
-test('las quince plantillas y las cuatro experiencias funcionan con enlaces autocontenidos',()=>{
- assert.equal(INVITE_TEMPLATES.length,15);assert.equal(REVEALS.length,4);
+test('las 18 plantillas y seis experiencias funcionan con enlaces autocontenidos',()=>{
+ assert.equal(INVITE_TEMPLATES.length,18);assert.equal(REVEALS.length,6);
  for(const template of INVITE_TEMPLATES)for(const reveal of REVEALS){
   const d={...DEMO_INVITE,name:'Ángela 👑',address:'Calle Ñandú 42, La Florida',message:'¡Ven! 🥳\nCon cariño & alegría',template:template.id,reveal:reveal.id};
   for(const base of ['https://geocam25.github.io/GameQuiz/?herramienta=invitacion','https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site/']){
@@ -57,4 +57,23 @@ test('los enlaces de cumpleaños de la versión anterior siguen funcionando',()=
  const decoded=decodeInvitation('#i='+token);
  assert.equal(decoded.event,'birthday');assert.equal(decoded.age,'25');assert.equal(decoded.name,old.name);
  assert.match(invitePhrase(decoded),/al cumpleaños de/);
+});
+
+test('el calendario local mantiene fecha y hora y escapa valores de forma segura',()=>{
+ const d={...DEMO_INVITE,name:'Ana, José; equipo',address:'Calle Ñandú 8, Santiago',message:'Hola\nBEGIN:VEVENT\n'+('🎈'.repeat(50))};
+ const ics=inviteCalendar(d,new Date('2026-12-29T12:30:00Z'));
+ assert.ok(ics.includes('DTSTART:20270123T180000\r\n'));
+ assert.ok(ics.includes('DTSTAMP:20261229T123000Z'));
+ assert.equal(ics.split('\r\n').filter(l=>l==='BEGIN:VEVENT').length,1);
+ assert.ok(ics.includes('SUMMARY:Cumpleaños · Ana\\, José\\; equipo'));
+ assert.ok(ics.includes('LOCATION:Calle Ñandú 8\\, Santiago'));
+ assert.ok(ics.includes('Hola\\nBEGIN:VEVENT\\n'));
+ for(const l of ics.split('\r\n'))assert.ok(Buffer.byteLength(l)<=75);
+ assert.equal(ics.split('\r\n').find(l=>l.startsWith('UID:')),inviteCalendar(d).split('\r\n').find(l=>l.startsWith('UID:')));
+});
+test('QR de invitación genera una matriz escaneable con el enlace completo',async()=>{
+ const {encodeQR,qrGeometry}=await import('../arcade/qr-tool.mjs');
+ const link=inviteLink({...DEMO_INVITE,reveal:'gift',template:'deco'},'https://example.com/GameQuiz/');
+ const qr=encodeQR(link);assert.ok(qr.size>21);assert.equal(qrGeometry(qr).border,4);
+ assert.equal(decodeInvitation(new URL(link).hash).reveal,'gift');
 });

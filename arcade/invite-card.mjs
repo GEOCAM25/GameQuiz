@@ -15,24 +15,27 @@ export const INVITE_TEMPLATES=[
  {id:'grad',name:'Gran logro',detail:'Birretes y celebración dorada',bg:'#142a48',end:'#22395f',ink:'#fdf8e9',accent:'#ecc277',secondary:'#75b7c5',motif:'grad',font:'Georgia'},
  {id:'sunset',name:'Atardecer',detail:'Arcos cálidos y toque moderno',bg:'#ffe8d5',end:'#f8c4ad',ink:'#613b40',accent:'#b45f45',secondary:'#ecaa63',motif:'sunset',font:'Georgia'},
  {id:'minimal',name:'Editorial moderno',detail:'Diseño limpio, tipografía y formas',bg:'#f8f5ef',end:'#dce5ef',ink:'#252a44',accent:'#655bd1',secondary:'#a3b6e6',motif:'minimal',font:'Arial'},
+ {id:'ticket',name:'Entrada VIP',detail:'Boleto de festival retro',bg:'#ffeacb',end:'#f6b46f',ink:'#332b42',accent:'#b43b45',secondary:'#1b777a',motif:'ticket',font:'Arial'},
+ {id:'deco',name:'Gran gala',detail:'Art déco esmeralda y oro',bg:'#073832',end:'#102b35',ink:'#fdf2d3',accent:'#e6c786',secondary:'#8bc9a9',motif:'deco',font:'Georgia'},
+ {id:'blue',name:'Acuarela azul',detail:'Flores suaves y porcelana',bg:'#f5faff',end:'#d5e8f7',ink:'#284c74',accent:'#3b719e',secondary:'#8ec2df',motif:'blue',font:'Georgia'},
  {id:'winter',name:'Navidad mágica',detail:'Pinos, frutos rojos y dorado',bg:'#123f37',end:'#245648',ink:'#fdf5e0',accent:'#f4c46a',secondary:'#ed7b84',motif:'winter',font:'Georgia'}
 
 ];
 export const INVITE_EVENTS=[
- {id:'birthday',name:'Cumpleaños',heading:'Cumpleaños de',phrase:'al cumpleaños de',label:'Nombre del cumpleañero/a',example:'Sofía',accent:'¡Celebremos juntos!',templates:['fiesta','candy','space','gamer','disco','gold']},
- {id:'wedding',name:'Matrimonio',heading:'Matrimonio de',phrase:'al matrimonio de',label:'Nombres de la pareja',example:'Valentina y Daniel',accent:'¡Celebremos el amor!',templates:['rose','linen','gold','garden','sunset','minimal']},
- {id:'baby',name:'Baby shower',heading:'Baby shower de',phrase:'al baby shower de',label:'Nombre del bebé o familia',example:'Emma',accent:'¡Una vida llena de amor!',templates:['baby','candy','garden','rose','linen','fiesta']},
+ {id:'birthday',name:'Cumpleaños',heading:'Cumpleaños de',phrase:'al cumpleaños de',label:'Nombre del cumpleañero/a',example:'Sofía',accent:'¡Celebremos juntos!',templates:['fiesta','candy','space','gamer','disco','gold','ticket']},
+ {id:'wedding',name:'Matrimonio',heading:'Matrimonio de',phrase:'al matrimonio de',label:'Nombres de la pareja',example:'Valentina y Daniel',accent:'¡Celebremos el amor!',templates:['rose','linen','gold','garden','sunset','minimal','deco']},
+ {id:'baby',name:'Baby shower',heading:'Baby shower de',phrase:'al baby shower de',label:'Nombre del bebé o familia',example:'Emma',accent:'¡Una vida llena de amor!',templates:['baby','candy','garden','rose','linen','fiesta','blue']},
  {id:'graduation',name:'Graduación',heading:'Graduación de',phrase:'a la graduación de',label:'Nombre de quien se gradúa',example:'Nicolás',accent:'¡Lo lograste!',templates:['grad','gold','minimal','disco','sunset','fiesta']},
- {id:'anniversary',name:'Aniversario',heading:'Aniversario de',phrase:'al aniversario de',label:'Nombres o grupo',example:'Camila y José',accent:'¡Por más recuerdos juntos!',templates:['rose','gold','linen','garden','sunset','minimal']},
- {id:'party',name:'Fiesta / reunión',heading:'Fiesta de',phrase:'a la fiesta de',label:'Anfitrión o grupo',example:'Amigos del club',accent:'¡Juntos la pasamos mejor!',templates:['disco','ocean','sunset','fiesta','gamer','minimal']},
- {id:'baptism',name:'Bautizo',heading:'Bautizo de',phrase:'al bautizo de',label:'Nombre del niño/a',example:'Mateo',accent:'¡Un día lleno de alegría!',templates:['baby','linen','garden','rose','gold','candy']},
+ {id:'anniversary',name:'Aniversario',heading:'Aniversario de',phrase:'al aniversario de',label:'Nombres o grupo',example:'Camila y José',accent:'¡Por más recuerdos juntos!',templates:['rose','gold','linen','garden','sunset','minimal','deco']},
+ {id:'party',name:'Fiesta / reunión',heading:'Fiesta de',phrase:'a la fiesta de',label:'Anfitrión o grupo',example:'Amigos del club',accent:'¡Juntos la pasamos mejor!',templates:['disco','ocean','sunset','fiesta','gamer','minimal','ticket']},
+ {id:'baptism',name:'Bautizo',heading:'Bautizo de',phrase:'al bautizo de',label:'Nombre del niño/a',example:'Mateo',accent:'¡Un día lleno de alegría!',templates:['baby','linen','garden','rose','gold','candy','blue']},
  {id:'christmas',name:'Navidad / Año Nuevo',heading:'Celebración de',phrase:'a la celebración de',label:'Familia o anfitrión',example:'Familia González',accent:'¡Felices fiestas!',templates:['winter','gold','linen','disco','grad','fiesta']},
  {id:'work',name:'Evento de trabajo',heading:'Encuentro de',phrase:'al encuentro de',label:'Equipo u organización',example:'Equipo de trabajo',accent:'¡Compartamos un gran momento!',templates:['minimal','grad','gold','linen','sunset','ocean']},
  {id:'custom',name:'Otro evento',heading:'Celebración de',phrase:'a la celebración de',label:'Anfitrión o persona',example:'Tu nombre',accent:'¡Te esperamos!',templates:['minimal','rose','garden','gold','sunset','fiesta']}
 ];
 export const eventFor=id=>INVITE_EVENTS.find(e=>e.id===id)||INVITE_EVENTS[0];
 export const invitePhrase=d=>{const e=eventFor(d.event);return d.event==='custom'&&d.title?'a '+d.title+' de '+d.name:e.phrase+' '+d.name;};
-export const REVEALS=[{id:'letter',name:'Carta sorpresa',icon:'💌',desc:'Abre el sobre animado'},{id:'scratch',name:'Raspa y gana',icon:'✨',desc:'Raspa para descubrirla'},{id:'balloons',name:'Explota globos',icon:'🎈',desc:'Toca 6 globos'},{id:'memory',name:'Encuentra parejas',icon:'🎁',desc:'Une 3 pares de tarjetas'}];
+export const REVEALS=[{id:'letter',name:'Carta sorpresa',icon:'💌',desc:'Abre el sobre animado'},{id:'scratch',name:'Raspa y gana',icon:'✨',desc:'Raspa para descubrirla'},{id:'balloons',name:'Explota globos',icon:'🎈',desc:'Toca 6 globos'},{id:'memory',name:'Encuentra parejas',icon:'🎴',desc:'Une 3 pares de tarjetas'},{id:'gift',name:'Regalo sorpresa',icon:'🎁',desc:'Abre la caja y descubre la tarjeta'},{id:'direct',name:'Tarjeta directa',icon:'💌',desc:'Muestra la invitación al instante'}];
 export const DEMO_INVITE={v:1,event:'birthday',title:'',name:'Sofía',age:'25',date:'2027-01-23',time:'18:00',address:'Av. Los Jardines 120, Santiago',message:'¡Celebremos juntos! Ven a compartir una tarde llena de risas, música y buenos momentos.',template:'fiesta',reveal:'letter'};
 const cap=(x,n)=>String(x??'').trim().slice(0,n);
 export function normalizeInvite(input,{strict=true}={}){
@@ -89,7 +92,7 @@ function capIcon(ctx,x,y,scale,c,b){
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(-84,-8);ctx.lineTo(0,-44);ctx.lineTo(84,-8);ctx.lineTo(0,30);ctx.closePath();ctx.fill();ctx.fillStyle=b;ctx.beginPath();ctx.moveTo(-43,15);ctx.lineTo(-43,43);ctx.quadraticCurveTo(0,67,43,43);ctx.lineTo(43,15);ctx.lineTo(0,36);ctx.closePath();ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(82,-8);ctx.lineTo(82,51);ctx.stroke();ctx.fillStyle=c;ctx.fillRect(78,46,8,20);ctx.restore();
 }
 function decor(ctx,t){
- const dark=['gold','space','game','disco','grad','winter'].includes(t.motif),c=t.accent,b=t.secondary;
+ const dark=['gold','space','game','disco','grad','winter','deco'].includes(t.motif),c=t.accent,b=t.secondary;
  // Seeded decorations are deterministic so preview and exported invitation match.
  let seed=1137;const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let i=0;i<(['rose','leaves','minimal','sunset'].includes(t.motif)?24:66);i++){const x=20+rnd()*860,y=25+rnd()*1300;if(x>115&&x<785&&y>230&&y<1140)continue;ctx.save();ctx.globalAlpha=.25+rnd()*.5;ctx.translate(x,y);ctx.rotate(rnd()*Math.PI);if(dark||t.motif==='disco')star(ctx,0,0,5+rnd()*10,i%2?b:c,4);else{ctx.fillStyle=i%2?b:c;ctx.fillRect(-3,-7,6,16)}ctx.restore();}
@@ -121,6 +124,25 @@ function decor(ctx,t){
  else if(t.motif==='minimal'){
   ellipse(ctx,110,125,180,152,'#aebcec60');ellipse(ctx,20,0,108,120,'#ddd2f0');ellipse(ctx,820,1220,170,142,'#b7a1ed50');ellipse(ctx,865,1130,80,100,'#d6bbd950');ctx.strokeStyle=c;ctx.lineWidth=4;ctx.beginPath();ctx.arc(83,120,116,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(784,1208,101,0,Math.PI*2);ctx.stroke();ctx.fillStyle=c;ctx.fillRect(55,42,8,128);ctx.fillRect(837,1180,8,128);
  }
+ else if(t.motif==='ticket'){
+  ctx.strokeStyle=c;ctx.lineWidth=5;roundRect(ctx,28,28,844,1294,20);ctx.stroke();
+  ctx.setLineDash([14,14]);ctx.beginPath();ctx.moveTo(35,180);ctx.lineTo(865,180);ctx.moveTo(35,1170);ctx.lineTo(865,1170);ctx.stroke();ctx.setLineDash([]);
+  for(const x of [72,828])for(const y of [180,1170])ellipse(ctx,x,y,24,24,t.bg);
+  for(let i=0;i<38;i++){ctx.fillStyle=i%3?b:c;ctx.fillRect(224+i*12,1250,i%3?5:9,52)}
+  ctx.fillStyle=c;ctx.font='bold 44px Arial';ctx.textAlign='center';ctx.fillText('★  ENTRADA ESPECIAL  ★',450,115);
+ }
+ else if(t.motif==='deco'){
+  ctx.strokeStyle=c;ctx.lineWidth=4;for(let i=0;i<4;i++){ctx.strokeRect(24+i*13,24+i*13,852-i*26,1302-i*26)}
+  for(const [x,y,sign] of [[450,180,1],[450,1220,-1]]){ctx.save();ctx.translate(x,y);ctx.scale(1,sign);for(let i=0;i<9;i++){const a=(i-4)*.23;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.sin(a)*270,-Math.cos(a)*(sign===1?120:75));ctx.stroke()}ctx.restore()}
+  for(const x of [54,846])for(let y=300;y<1100;y+=160){ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.strokeRect(-14,-14,28,28);ctx.restore()}
+ }
+ else if(t.motif==='blue'){
+  for(const [x,y,rot] of [[80,120,1.0],[820,120,-1.0],[80,1220,2.5],[820,1220,-2.5]]){
+   branch(ctx,x,y,rot,'#709caa','#a5c7cd');for(let j=0;j<3;j++){ctx.globalAlpha=.21;ellipse(ctx,x+(j-1)*32,y+(j-1)*25,79-j*15,73-j*12,b);ctx.globalAlpha=1}
+   flower(ctx,x,y,45,c,'#f7e9cc');flower(ctx,x+(x<450?62:-62),y+40,30,b,'#fff');
+  }
+  ctx.strokeStyle='#799dbb';ctx.lineWidth=2;roundRect(ctx,35,35,830,1280,74);ctx.stroke();
+ }
  else if(t.motif==='winter'){
   for(const [x,y,rot] of [[70,175,.3],[160,98,1.25],[830,178,-.4],[740,98,-1.1],[65,1170,2.6],[835,1170,-2.7]])branch(ctx,x,y,rot,'#75ad83','#418566');
   for(const [x,y] of [[85,133],[815,143],[85,1210],[815,1210]]){ellipse(ctx,x,y,18,18,b);ellipse(ctx,x+22,y+13,16,16,'#c94654');star(ctx,x+30,y-28,18,c,4)}
@@ -142,13 +164,16 @@ export function drawInvitation(canvas,input,width=900){
  canvas.width=width;canvas.height=Math.round(width*1.5);
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('No se pudo crear la imagen.');
  ctx.scale(width/900,width/900);const grad=ctx.createLinearGradient(0,0,900,1350);grad.addColorStop(0,t.bg);grad.addColorStop(1,t.end);ctx.fillStyle=grad;ctx.fillRect(0,0,900,1350);decor(ctx,t);
- const dark=['gold','space','game','disco','grad','winter'].includes(t.motif);
- ctx.save();ctx.shadowColor=dark?'#05051655':'#56384222';ctx.shadowBlur=28;ctx.shadowOffsetY=10;capsule(ctx,78,207,744,923,t.motif==='minimal'?9:44,dark?'#080d2ab0':'#ffffffdc');ctx.restore();
- const line=dark?'#ffffff30':'#6b496725';ctx.strokeStyle=line;ctx.lineWidth=2;roundRect(ctx,94,223,712,891,t.motif==='minimal'?8:36);ctx.stroke();
+ const dark=['gold','space','game','disco','grad','winter','deco'].includes(t.motif);
+ ctx.save();ctx.shadowColor=dark?'#05051655':'#56384222';ctx.shadowBlur=28;ctx.shadowOffsetY=10;if(t.motif==='deco'){ctx.fillStyle='#0a2929';ctx.beginPath();ctx.moveTo(450,204);ctx.lineTo(824,284);ctx.lineTo(824,1040);ctx.lineTo(450,1130);ctx.lineTo(76,1040);ctx.lineTo(76,284);ctx.closePath();ctx.fill();}
+ else if(t.motif==='ticket'){capsule(ctx,70,205,760,930,14,'#fff9e7');for(let i=0;i<8;i++){ellipse(ctx,70,270+i*112,14,14,t.end);ellipse(ctx,830,270+i*112,14,14,t.end)}}
+ else if(t.motif==='blue'){capsule(ctx,78,207,744,923,100,'#ffffffed')}
+ else capsule(ctx,78,207,744,923,t.motif==='minimal'?9:44,dark?'#080d2ab0':'#ffffffdc');ctx.restore();
+ const line=dark?'#ffffff30':'#6b496725';ctx.strokeStyle=line;ctx.lineWidth=2;if(t.motif!=='deco'){roundRect(ctx,94,223,712,891,t.motif==='minimal'||t.motif==='ticket'?8:t.motif==='blue'?84:36);ctx.stroke();}
  const font=t.font;
  fitText(ctx,'¡ESTÁS INVITADO!',{y:298,width:630,maxLines:1,size:32,min:24,color:t.accent,font:'Arial',weight:'800'});
- fitText(ctx,d.event==='custom'&&d.title?d.title:event.heading,{y:365,width:654,maxLines:2,size:51,min:27,color:t.ink,font,weight:'400',lineHeight:1.02});
- fitText(ctx,d.name.replace(/\s+/g,' ')||event.example,{y:476,width:660,maxLines:2,size:94,min:28,color:t.ink,font,weight:'800',lineHeight:1.03});
+ fitText(ctx,d.event==='custom'&&d.title?d.title:event.heading,{y:355,width:654,maxLines:2,size:48,min:27,color:t.ink,font,weight:'400',lineHeight:1.02});
+ fitText(ctx,d.name.replace(/\s+/g,' ')||event.example,{y:476,width:660,maxLines:2,size:84,min:28,color:t.ink,font,weight:'800',lineHeight:1.03});
  fitText(ctx,d.event==='birthday'&&d.age?'¡'+d.age+' vueltas al sol!':event.accent,{y:582,width:655,maxLines:2,size:38,min:23,color:t.accent,font,weight:'700'});
  ctx.strokeStyle=line;ctx.beginPath();ctx.moveTo(180,632);ctx.lineTo(720,632);ctx.stroke();
  fitText(ctx,inviteDate(d),{y:684,width:665,maxLines:2,size:41,min:26,color:t.ink,font:'Arial'});
@@ -156,9 +181,24 @@ export function drawInvitation(canvas,input,width=900){
  fitText(ctx,'DÓNDE NOS VEMOS',{y:806,width:610,maxLines:1,size:24,color:t.accent,font:'Arial',weight:'800'});
  fitText(ctx,d.address.replace(/\s+/g,' ')||'Dirección de la fiesta',{y:870,width:656,maxLines:4,size:36,min:18,color:t.ink,font:'Arial',lineHeight:1.14});
  fitText(ctx,d.message.replace(/\s+/g,' ')||'¡No faltes! Te esperamos para celebrar.',{y:1008,width:655,maxLines:6,size:33,min:18,color:t.ink,font,lineHeight:1.15,weight:'400'});
- fitText(ctx,'¡NOS VEMOS!',{y:1170,width:640,maxLines:1,size:35,min:26,color:t.ink,font:'Arial',weight:'800'});
+ fitText(ctx,'¡NOS VEMOS!',{y:t.motif==='ticket'?1210:1170,width:640,maxLines:1,size:35,min:26,color:t.ink,font:'Arial',weight:'800'});
  return canvas;
 }
 export function pngBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('No se pudo crear el PNG.')),'image/png'))}
 export function downloadInvite(blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='GameQuiz-invitacion.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export async function copyInvite(text){if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text);return true}catch{}}return false;}
+
+// Floating local time follows the date/hour entered by the host without
+// silently shifting it into the recipient's timezone.
+export function inviteCalendar(data,now=new Date()){
+ const d=normalizeInvite(data),date=d.date.replaceAll('-',''),time=d.time.replace(':','')+'00';
+ const escape=v=>String(v).replaceAll('\\','\\\\').replace(/\r\n|\r|\n/g,'\\n').replaceAll(';','\\;').replaceAll(',','\\,');
+ const summary=(d.event==='custom'?d.title:eventFor(d.event).name)+' · '+d.name;
+ const uid=new TextEncoder().encode(JSON.stringify(d)).reduce((hash,b)=>Math.imul(hash^b,16777619)>>>0,2166136261).toString(16)+'-'+date+'@gamequiz.local';
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GameQuiz//Invitaciones//ES','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+now.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z'),'DTSTART:'+date+'T'+time,'SUMMARY:'+escape(summary),'LOCATION:'+escape(d.address),'DESCRIPTION:'+escape(inviteDetails(d)),'END:VEVENT','END:VCALENDAR'];
+ function fold(line){let out='',count=0;for(const ch of line){const n=new TextEncoder().encode(ch).length;if(count+n>75){out+='\r\n ';count=1}out+=ch;count+=n}return out}
+ return lines.map(fold).join('\r\n')+'\r\n';
+}
+export function downloadCalendar(data){
+ const url=URL.createObjectURL(new Blob([inviteCalendar(data)],{type:'text/calendar;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='GameQuiz-evento.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
