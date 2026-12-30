@@ -49,3 +49,12 @@ test('Golf: orbit and zoom do not alter a shot, reset centers on hole, invalid t
  const [x,y]=project(camera,b.x,b.y,r);assert.equal(pickGolfAngle(T,camera,r,x,y,b),null);
  assert.deepEqual(simulateShot(c,b,a,power),expected);
 });
+
+import {modernGolfRoute} from '../arcade/golf-modern.mjs';
+test('Modern Golf overview adapts orientation; 12 courses and all 4 viewports preserve exact world picking',()=>{
+ let picks=0;for(const c of modernGolfRoute({golfHoles:12}))for(const mode of ['ball','field','top'])for(const aspect of [.56,.8,1.7,2.8]){
+  const [low,wide]=make(),v=golfView(c);selectGolfView(v,mode);const b={x:c.start[0],y:c.start[1]},cam=configureGolfCamera(T,v,low,wide,aspect,world(b.x,b.y)),r={left:8,top:10,width:600*aspect,height:600};
+  if(mode!=='ball')for(const x of [30,770])for(const y of [30,390]){const p=world(x,y).project(cam);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1)}
+  for(const [x,y] of [[b.x+30,b.y-12],[b.x,b.y+20],c.hole]){const [cx,cy,p]=project(cam,x,y,r);if(Math.abs(p.x)>=.99||Math.abs(p.y)>=.99||Math.abs(p.z)>1)continue;const a=pickGolfAngle(T,cam,r,cx,cy,b);assert.notEqual(a,null);assert.ok(Math.abs(normalizeAngle(a-Math.atan2(y-b.y,x-b.x)))<1e-6);picks++}
+ }assert.ok(picks>250)
+});

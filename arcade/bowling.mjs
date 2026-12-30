@@ -1,3 +1,4 @@
+import {startModernBowling,tickModernBowling,modernBowlAction,modernBowlPublic} from './bowling-modern.mjs'
 // Fixed-step rolling ball and mutually colliding pins. Only shot controls enter the server.
 export const PIN_LAYOUT=Array.from({length:10},(_,i)=>{
  let row=0;while((row+1)*(row+2)/2<=i)row++;
@@ -97,12 +98,14 @@ export function settleBowlLane(lane,shot,now){
  lane.deadline=lane.done?0:now+75000;
 }
 export function startBowling(room,now){
+ if(room.settings.bowlingRules===2)return startModernBowling(room,now);
  const total=room.settings.bowlingVariant==='quick'?3:10;
  room.bowling={total,seq:0,lanes:Object.fromEntries(room.players.map(p=>[p.id,newBowlingLane(now,total)]))};
  room.phase='bowling';room.index=0;room.rounds=[{id:room.code+'-bowling-'+room.seed,kind:'bowling',prompt:'Bowling 3D'}];room.history=[];room.answers={};room.startedAt=now;room.deadline=0;
  for(const p of room.players){p.score=0;p.correct=0;p.streak=0;p.bestStreak=0}
 }
 export function tickBowling(room,now){
+ if(room.bowling?.rules===2)return tickModernBowling(room,now);
  if(room.phase!=='bowling')return;
  const g=room.bowling;
  for(const p of room.players){
@@ -116,12 +119,14 @@ export function tickBowling(room,now){
  }
 }
 export function bowlAction(room,p,a,now){
+ if(room.bowling?.rules===2)return modernBowlAction(room,p,a,now);
  if(room.settings.mode!=='bowling'||room.phase!=='bowling')throw Error('No hay una partida de bowling activa.');
  tickBowling(room,now);const g=room.bowling,lane=g.lanes[p.id];
  if(room.phase!=='bowling'||!lane||lane.done||lane.shot||a.seq!==lane.seq)throw Error('Espera al siguiente lanzamiento.');
  const shot=simulateBowl(lane.standing,a);lane.shot={...shot,at:now,readyAt:now+shot.duration};lane.seq++;g.seq++;
 }
 export function bowlingPublic(room,me){
+ if(room.bowling?.rules===2)return modernBowlPublic(room,me);
  const g=room.bowling;if(!g)return null;
  return {total:g.total,lane:g.lanes[me],seq:g.seq,board:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,score:bowlingScore(g.lanes[p.id]?.frames||[],g.total).score,done:!!g.lanes[p.id]?.done,index:g.lanes[p.id]?.index??0}))};
 }

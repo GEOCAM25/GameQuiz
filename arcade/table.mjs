@@ -1,3 +1,4 @@
+import {LUDO_PAWNS,LUDO_PAWNS_LOW} from './ludo-pawns.mjs'
 import {stage} from './world.mjs'
 import {safeSquares,square,goal} from './ludo.mjs'
 export const colors=['#fb385e','#00ba89','#ffae14','#267bff']
@@ -5,20 +6,22 @@ const dark=['#af1b4d','#028468','#df6b0c','#2346b9']
 const quarter=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]
 function rotate(x,y,n){while(n--)[x,y]=[14-y,x];return [x-7,y-7]}
 const path=Array.from({length:52},(_,i)=>rotate(...quarter[i%13],Math.floor(i/13)))
-function point(color,d,i){
+export function ludoBoardPoint(color,d,i){
  if(d<0)return rotate(1.42+i%2*2.16,1.42+Math.floor(i/2)*2.16,color)
  if(d===goal)return rotate(6,7,color)
  if(d>50)return rotate(d-50,7,color)
  return path[square({color},d)]
 }
-export function table(canvas,layer,reduced){
+export function table(canvas,layer,reduced,options={}){
+ const modern=options.rules===2,theme=modern?options.theme||'club':'club';
  const w=stage(canvas,'#cdd3ff',true)
  const {camera,group,disc,box,orb,shape,T,fixed}=w
  const perspective=new T.PerspectiveCamera(42,1,.1,180)
  const corners=[];for(const x of [-8.16,8.16])for(const y of [-1.1,2.1])for(const z of [-8.16,8.16])corners.push(new T.Vector3(x,y,z))
  const direction=new T.Vector3(.29,.60,1).normalize(),target=new T.Vector3(0,.3,0)
  canvas.style.background='transparent'
- const white='#fffef7',ink='#25245a',gold='#ffcd34'
+ const white=theme==='wood'?'#fff1d7':theme==='neon'?'#e4eaff':'#fffef7',ink='#25245a',gold=theme==='neon'?'#5ff0e5':'#ffcd34'
+ const frame=theme==='wood'?['#39231d','#6c4129','#533326','#af764a','#ead2aa','#b28b65']:theme==='neon'?['#10162c','#23354e','#181d40','#39558c','#90bdf8','#384d75']:['#130d3b','#302064','#211957','#6c55ed','#dfdcff','#b1b5db'];
  function slab(c,x,y,z,width,h,depth,r,parent=fixed){
    box(c,x,y,z,width-2*r,h,depth,parent)
    for(const i of [-1,1]){
@@ -27,21 +30,24 @@ export function table(canvas,layer,reduced){
      for(const k of [-1,1])disc(c,side,y,z+k*(depth/2-r),r,h,r,parent)
    }
  }
- slab('#130d3b',0,-.81,0,15.88,.34,15.88,.62)
- slab('#302064',0,-.65,0,16.18,.16,16.18,.62)
- slab('#211957',0,-.49,0,16.18,.35,16.18,.62)
- slab('#6c55ed',0,-.25,0,16.2,.34,16.2,.6)
- slab('#dfdcff',0,-.08,0,15.88,.24,15.88,.49)
- slab('#b1b5db',0,.05,0,15.2,.1,15.2,.32)
+ slab(frame[0],0,-.81,0,15.88,.34,15.88,.62)
+ slab(frame[1],0,-.65,0,16.18,.16,16.18,.62)
+ slab(frame[2],0,-.49,0,16.18,.35,16.18,.62)
+ slab(frame[3],0,-.25,0,16.2,.34,16.2,.6)
+ slab(frame[4],0,-.08,0,15.88,.24,15.88,.49)
+ slab(frame[5],0,.05,0,15.2,.1,15.2,.32)
  // Inlaid accents around the cabinet, safely outside playable cells.
  for(const side of [-1,1]){
-   box('#ffd877',0,.045,side*7.78,13.05,.035,.045)
-   box('#ffd877',side*7.78,.045,0,.045,.035,13.05)
+   box(gold,0,.045,side*7.78,13.05,.035,.045)
+   box(gold,side*7.78,.045,0,.045,.035,13.05)
    for(const other of [-1,1]){
      const x=side*7.63,z=other*7.63
      disc('#301e77',x,.055,z,.16,.06,.16)
      disc('#ffe28b',x,.09,z,.105,.035,.105)
    }
+ }
+ if(modern)for(const side of [-1,1]){
+  for(let j=-5;j<=5;j++){const pos=j*1.2;if(Math.abs(pos)<1.6)continue;box(theme==='wood'?'#cd9f67':theme==='neon'?'#6defff':'#9185ff',pos,.087,side*7.62,.42,.051,.09);box(theme==='wood'?'#cd9f67':theme==='neon'?'#6defff':'#9185ff',side*7.62,.087,pos,.09,.051,.42)}
  }
  const flags=[]
  for(let k=0;k<4;k++){
@@ -50,7 +56,7 @@ export function table(canvas,layer,reduced){
    slab(c,x,.29,z,5.91,.14,5.91,.32)
    slab(white,x,.37,z,4.62,.13,4.62,.58)
    for(let i=0;i<4;i++){
-     const [px,pz]=point(k,-1,i)
+     const [px,pz]=ludoBoardPoint(k,-1,i)
      disc(c,px,.45,pz,.86,.06,.86)
      disc('#e6e4fa',px,.49,pz,.72,.036,.72)
      disc('#d3d2ef',px,.51,pz,.58,.025,.58)
@@ -90,18 +96,19 @@ export function table(canvas,layer,reduced){
    orb('#fff193',.36*Math.cos(a),1.03,.36*Math.sin(a),.084,.084,.084)
  }
  w.batch()
+ const pawnAssets=modern?(w.webgl?LUDO_PAWNS:LUDO_PAWNS_LOW).map((m,k)=>{const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(m.position,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(m.normal,3));geometry.setIndex(m.index);geometry.computeBoundingSphere();return {geometry,material:new T.MeshStandardMaterial({color:colors[k],roughness:.30,metalness:.07})}}):[];
  function pawn(k){
    const g=group(),base=group(0,0,0,g),shade=group(),c=colors[k]
    disc('#9998bc',.052,0,.057,.464,.014,.416,shade)
    disc(dark[k],0,.087,0,.416,.175,.416,base)
    disc(c,0,.18,0,.4,.102,.4,base)
    disc(white,0,.226,0,.357,.055,.357,base)
-   shape('cone',c,0,.54,0,.372,.77,.372,base)
-   disc(c,0,.53,0,.22,.43,.22,base)
-   orb(c,0,.88,0,.397,.398,.402,base)
+   if(modern){const {geometry,material}=pawnAssets[k];base.add(new T.Mesh(geometry,material))}
+   else{shape('cone',c,0,.54,0,.372,.77,.372,base);disc(c,0,.53,0,.22,.43,.22,base);orb(c,0,.88,0,.397,.398,.402,base)}
    orb('#fff6dd',-.16,1.18,-.1,.099,.074,.069,base)
    for(const side of [-1,1]){orb('#201b49',side*.136,1.025,.348,.052,.086,.048,base);orb('#fff8e4',side*.136-.012,1.056,.389,.018,.023,.014,base)}
    box('#201b49',0,.935,.39,.089,.024,.028,base)
+   if(modern){const marker=group(0,.255,-.375,base);if(k===0)disc(gold,0,0,0,.09,.035,.09,marker).rotation.x=Math.PI/2;else if(k===1)box(white,0,0,0,.16,.055,.035,marker);else if(k===2)box(white,0,0,0,.08,.08,.035,marker).rotation.z=Math.PI/4;else{box(white,0,0,0,.145,.045,.035,marker);box(white,0,0,0,.045,.145,.035,marker)}}
    const beacon=shape('cone',gold,0,1.8,0,.21,.37,.21,base)
    beacon.rotation.x=Math.PI
    return {g,base,shade,beacon}
@@ -129,16 +136,19 @@ export function table(canvas,layer,reduced){
    route.forEach((node,i)=>{
      node.visible=i<n
      if(!node.visible)return
-     const d=move.from+i+1,[x,z]=point(active,d,move.piece)
+     const d=move.from+i+1,[x,z]=ludoBoardPoint(active,d,move.piece)
      node.position.set(x,d>50?.4:.36,z)
      if(i===n-1)halo.position.set(x,.56,z)
    })
    halo.visible=!!n
    render()
  }
+ // Pooled barrier rings remain attached to the actual shared squares.
+ const barriers=modern?Array.from({length:16},()=>{const ring=group();ring.visible=false;for(let i=0;i<8;i++){const a=i*Math.PI/4;const bar=box(theme==='neon'?'#66ffff':'#ffdd72',Math.cos(a)*.43,0,Math.sin(a)*.43,.15,.12,.23,ring);bar.rotation.y=-a}return ring}):[];
  const models=new Map(),v=new T.Vector3()
  let raf=0,previous=new Map(),start=0,top=false,closed=false,last=-100,active=-1
- let fittedAspect=0,angle=0,fromAngle=0,toAngle=0,turnedAt=0
+ const initialAngle=modern&&Number.isInteger(options.startColor)?Math.PI-options.startColor*Math.PI/2:0;
+ let fittedAspect=0,angle=initialAngle,fromAngle=initialAngle,toAngle=initialAngle,turnedAt=0,viewMode='3d'
  function resize(aspect){
    if(!aspect||Math.abs(aspect-fittedAspect)<.0001)return
    fittedAspect=aspect
@@ -146,7 +156,7 @@ export function table(canvas,layer,reduced){
    // use the shorter viewport edge to frame the complete square.
    const half=8.55*Math.max(1,1/aspect)
    Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
-   direction.set(.29,.60,1).normalize().applyAxisAngle(new T.Vector3(0,1,0),angle)
+   direction.set(viewMode==='detail'?.20:.29,viewMode==='detail'?.35:.60,1).normalize().applyAxisAngle(new T.Vector3(0,1,0),angle)
    camera.up.set(-Math.sin(angle),0,-Math.cos(angle));camera.position.set(0,34,0)
    camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
    perspective.aspect=aspect;perspective.updateProjectionMatrix()
@@ -236,11 +246,12 @@ export function table(canvas,layer,reduced){
      seat.pieces.forEach((d,i)=>{
        const id=seat.color+'-'+i
        if(!models.has(id))models.set(id,pawn(seat.color))
-       const [x,z]=point(seat.color,d,i),key=x+','+z
+       const [x,z]=ludoBoardPoint(seat.color,d,i),key=x+','+z
        if(!cells.has(key))cells.set(key,[])
        cells.get(key).push({x,z,id,d,i,color:seat.color,lit:seat.color===active&&legal.includes(i)})
      })
    }
+   if(modern){let n=0;for(const list of cells.values()){if(!g.blockades)break;const shared=list.find(p=>p.d>=0&&p.d<=50&&!safeSquares.includes(square({color:p.color},p.d))&&list.filter(x=>x.color===p.color).length>=2);if(shared&&barriers[n]){const ring=barriers[n++];ring.visible=true;ring.position.set(shared.x,.39,shared.z)}}for(let i=n;i<barriers.length;i++)barriers[i].visible=false}
    for(const list of cells.values())list.forEach((p,j)=>{
      const {x,z,id,d,i,color}=p,n=list.length,old=previous.get(id)
      const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols)
@@ -253,7 +264,7 @@ export function table(canvas,layer,reduced){
        p.steps.push(interrupted?partial:old.at);
        if(interrupted&&Math.hypot(partial[0]-old.at[0],partial[2]-old.at[2])>.1)p.steps.push(old.at);
        p.long=d<0||old.d<0
-       if(!p.long)for(let q=old.d+1;q<d;q++){const [u,v]=point(color,q,i);p.steps.push([u,.32,v])}
+       if(!p.long)for(let q=old.d+1;q<d;q++){const [u,v]=ludoBoardPoint(color,q,i);p.steps.push([u,.32,v])}
        p.wait=(rolled?235:0)+(d<0?200:0)
        p.duration=p.long?355:Math.max(200,p.steps.length*98)
      }
@@ -271,5 +282,5 @@ export function table(canvas,layer,reduced){
  resizeWatch.observe(canvas)
  return {update,preview,rotate(){
    fromAngle=angle;toAngle+=Math.PI/2;turnedAt=performance.now();render()
- },toggle(){top=!top;render();return top},destroy(){closed=true;resizeWatch.disconnect();cancelAnimationFrame(raf);w.destroy()}}
+ },orient(color){if(!Number.isInteger(color)||color<0||color>3)return;let target=Math.PI-color*Math.PI/2;while(target-angle>Math.PI)target-=Math.PI*2;while(target-angle< -Math.PI)target+=Math.PI*2;fromAngle=angle;toAngle=target;turnedAt=performance.now();render()},setView(mode){if(!['3d','top','detail'].includes(mode))return viewMode;viewMode=mode;top=mode==='top';fittedAspect=0;render();return viewMode},toggle(){viewMode=top?'3d':'top';top=!top;fittedAspect=0;render();return top},destroy(){closed=true;resizeWatch.disconnect();cancelAnimationFrame(raf);for(const a of pawnAssets){a.geometry.dispose();a.material.dispose()}w.destroy()}}
 }

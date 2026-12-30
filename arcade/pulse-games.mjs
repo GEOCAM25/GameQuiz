@@ -1,3 +1,15 @@
+import {miniGame} from './pulse-mini.mjs'
+import {pulseFrio} from './pulse-frio.mjs';
+import {pulseTrivia} from './pulse-trivia.mjs';
+import {pulseParty} from './pulse-party.mjs';
+import {pulseBalance} from './pulse-balance.mjs';
+import {pulseStroop} from './pulse-stroop.mjs';
+import {pulseImpostor} from './pulse-impostor.mjs';
+import {pulseSlide,pulseRecycle,pulseSnake} from './pulse-extra.mjs'
+import {quickQuiz,pulseQuizIds,pulseMemory,pulseReaction} from './pulse-quick.mjs'
+import {pulseTool} from './pulse-tools.mjs'
+import {pulseTools} from './pulse-list.mjs'
+import {cakeState,cakeInfo,cakeBite,cakeUpgrade,cakeRestart} from './pulse-cake.mjs'
 import {Audio} from './audio.mjs'
 import {storage,toast} from './ui.mjs'
 import {consoleView} from './pulse-retro.mjs'
@@ -233,31 +245,37 @@ function runner(root,ctx,road){
  targets=road?[{d:-136,lane:0},{d:-295,lane:2}]:[{d:274,h:59}];paint();menu(road?'Turno de noche':'Fuga de neón','Empezar')
  return ()=>cancelAnimationFrame(frame)
 }
-function sweets(root){
- const {ui,c,cv,oval,rect,sky}=canvas(root)
- let {total=0,points=0,power=1}=storage.get('luna-v1',{}),stage=0
- function draw(){
-  stage=total<50?0:total<160?1:2
-  sky(['#432a87','#244fa5','#843975'][stage],'#fdafbd','#ffebaf')
-  for(let i=0;i<60;i++)oval(i*199%420,i*i*163%600,1.6,1.6,'#fff9')
-  const x=210,y=310
+function sweets(root,ctx){
+ const {ui,c,cv,coords,oval,rect,sky}=canvas(root)
+ cv.setAttribute('aria-label','Torta de azúcar. Toca la torta para ganar migas y completar la luna.')
+ let state=cakeState(storage.get('luna-v1',{})),floatTimer;
+ function draw(feedback=''){
+  const info=cakeInfo(state),stage=info.index,{total,points,power}=state;
+  sky(['#432a87','#244fa5','#843975','#244570'][stage],'#fdafbd','#ffebaf')
+  for(let i=0;i<60;i++)oval(i*199%420,i*i*163%600,1.5,1.5,'#fff9')
+  const x=210,y=300
   oval(x,y+125,126,22,'#5f227c55')
+  // Slice down to the last bite while leaving the background intact.
+  c.save();c.beginPath();c.moveTo(x,270)
+  c.arc(x,270,300,-Math.PI/2+info.fraction*tau,Math.PI*1.5);c.closePath();c.clip()
   oval(x,y,155,148,'#a64e39')
   for(let i=0;i<6;i++)oval(x,y-i*12+42,155,106,i%2?'#ffca74':'#ffe9c4')
-  const cream=['#f44b89','#37b5cf','#904bbf'][stage]
+  const cream=info.level.color
   oval(x,y-37,156,103,cream)
   for(let i=0;i<17;i++){const a=i*Math.PI/16;oval(x+145*Math.cos(a),y-32+Math.sin(a)*94,14,19+i%3*10,cream)}
-  oval(210,265,137,82,'#fff3e1')
-  for(let i=0;i<45;i++){const r=30+i*2;c.save();c.translate(x+r*Math.cos(2.4*i),265+r*.56*Math.sin(2.4*i));c.rotate(i);rect(-3,-7,6,14,['#ffc300','#fc5385','#683382','#51d6c2'][i%4],3);c.restore()}
-  for(let i=0;i<8;i++){const a=i*tau/8,X=x+105*Math.cos(a),Y=258+62*Math.sin(a);oval(X,Y,19,22,'#db2054');oval(X-5,Y-5,6,9,'#ff9675');oval(X,Y-20,14,6,'#39894d',.4)}
-  const cost=power*10
-  ui.innerHTML=`<div class="p-run"><small>LUNA ${stage+1} · ${['FRESA','GLACIAR','MORA'][stage]}</small><strong>${points} migas</strong><span>${stage===2?'¡Última luna descubierta!':(stage?160:50)-total+' para la próxima luna'}</span></div><div class="p-brush"><button>Morder +${power}</button><button ${points<cost?'disabled':''}>Doble fuerza · ${cost}</button></div>`
-  ui.querySelector('button').onclick=bite
-  ui.querySelectorAll('button')[1].onclick=()=>{if(points>=cost){points-=cost;power*=2;Audio.sfx('win');draw()}}
-  storage.set('luna-v1',{points,power,total})
+  oval(210,255,137,82,'#fff3e1')
+  for(let i=0;i<45;i++){const r=30+i*2;c.save();c.translate(x+r*Math.cos(2.4*i),255+r*.56*Math.sin(2.4*i));c.rotate(i);rect(-3,-7,6,14,['#ffc300','#fc5385','#683382','#51d6c2'][i%4],3);c.restore()}
+  for(let i=0;i<8;i++){const a=i*tau/8,X=x+105*Math.cos(a),Y=248+62*Math.sin(a);oval(X,Y,19,22,'#db2054');oval(X-5,Y-5,6,9,'#ff9675');oval(X,Y-20,14,6,'#39894d',.4)}
+  c.restore()
+  ui.innerHTML=`<div class="p-cake-top"><small>TORTA ${stage+1} / 4 · ${info.level.name.toUpperCase()}</small><strong>${points} <span>migas disponibles</span></strong><div class="p-cake-meter" aria-label="Progreso de la torta"><i style="width:${Math.round(info.fraction*100)}%"></i></div><span>${info.finished?'¡Completaste las cuatro tortas!':'Quedan '+Math.ceil(info.remaining/power)+' mordiscos para '+(stage===3?'ganar':'la próxima torta')}</span></div><div class="p-cake-float" role="status">${feedback}</div><div class="p-cake-bottom">${info.finished?'<b>🏆 ¡Torta espacial terminada!</b><button data-cake="restart">Jugar de nuevo</button>':'<p><strong>Toca la torta para comer.</strong> Usa tus migas para duplicar cada mordisco.</p><div><button data-cake="bite">🍰 Morder +'+power+'</button><button data-cake="upgrade" '+(!info.canUpgrade?'disabled':'')+'>'+ (power>=64?'Mordida máxima':'⚡ Doble mordida<br><small>'+info.cost+' migas</small>')+'</button></div>'}<small>Tu avance se guarda con cada toque.</small></div>`;
+  ui.querySelector('[data-cake="bite"]')?.addEventListener('click',bite);
+  ui.querySelector('[data-cake="upgrade"]')?.addEventListener('click',()=>{if(!info.canUpgrade)return;state=cakeUpgrade(state);Audio.sfx('win');draw('¡Mordida ×'+state.power+'!')});
+  ui.querySelector('[data-cake="restart"]')?.addEventListener('click',()=>{state=cakeRestart(state);draw('¡Otra partida!')});
+  storage.set('luna-v1',state)
+  clearTimeout(floatTimer);if(feedback)floatTimer=setTimeout(()=>{const f=ui.querySelector('.p-cake-float');if(f)f.textContent=''},1000)
  }
- function bite(){points+=power;total+=power;Audio.sfx('bite');cv.animate([{transform:'scale(.955)'},{transform:'scale(1)'}],{duration:160});draw()}
- cv.onclick=bite;draw()
+ function bite(){const before=cakeInfo(state);if(before.finished)return;Audio.unlock();state=cakeBite(state);const after=cakeInfo(state),gain=state.total-before.total;Audio.sfx(after.index!==before.index||after.finished?'win':'bite');if(!ctx.reduced)cv.animate([{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:130});draw(after.finished?'¡Misión completa!':after.index!==before.index?'¡Nueva torta de '+after.level.name+'!':'+'+gain+(gain===1?' miga':' migas'))}
+ cv.onclick=e=>{const [x,y]=coords(e);if(x>=30&&x<=390&&y>=140&&y<=455)bite()};draw();return ()=>{clearTimeout(floatTimer);cv.onclick=null}
 }
 function lucky(root){
  root.innerHTML='<div class="p-lucky"><h2>Tu oráculo</h2><div class="p-orb"><strong>Elige una pregunta y mezcla</strong></div><div class="p-nums"></div><button class="pulse-btn">Mezclar</button></div>'
@@ -299,10 +317,11 @@ function story(root,game){
 export function playPulse(root,game,ctx){
  const ac=new AbortController()
  ctx.signal=ac.signal
- const init={meadow:garden,aurora,neon:runner,road:(r,c)=>runner(r,c,true),cake:sweets,luck:lucky,
-  casefile:r=>story(r,game),central:r=>story(r,game),retro:consoleView,tv:r=>broadcast(r,game),radio:r=>broadcast(r,game)}
- if(!['tv','radio','retro'].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
- const stop=init[game](root,ctx)
+ const mini=(r,c)=>miniGame(game,canvas(r),c)
+ const init={hoops:mini,reef:mini,gems:mini,fireflies:mini,'maestro-frio':pulseFrio,'party-quick':pulseParty,'balance-quick':pulseBalance,'impostor-quick':pulseImpostor,meadow:garden,aurora,neon:runner,road:(r,c)=>runner(r,c,true),cake:sweets,luck:lucky,
+  casefile:r=>story(r,game),central:r=>story(r,game),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulseMemory,reaction:pulseReaction,snake:pulseSnake,'sliding-puzzle':pulseSlide,'eco-sort':pulseRecycle}
+ if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
+ const stop=game==='trivia'?pulseTrivia(root,ctx):game==='stroop'?pulseStroop(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)
  return {destroy(){ac.abort();stop?.()}}
 }
 

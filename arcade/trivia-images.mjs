@@ -1118,3 +1118,13 @@ export function triviaVisual(category,q,seed=0){
   // A neutral category illustration is preferable to giving away the answer.
   return {src:'arcade/reference/'+safe+'.svg',alt:'Ilustración temática de la categoría',credit:'',source:'',license:'',licenseUrl:''};
 }
+
+// Only choose a photo when a prompt actually mentions the depicted topic.
+// Never use irrelevant category imagery to suggest that a photo is a clue.
+const promptAliases={anatomy:['hueso','esqueleto','cráneo','columna vertebral'],astronaut:['astronauta','espacial','apollo','luna'],basket:['baloncesto','baloncesto','basquetbol','basketball'],bridge:['puente'],car:['automóvil','auto','coche','vehículo'],castle:['castillo','fortaleza'],cells:['célula','celular'],compass:['brújula','norte magnético','orientación'],desert:['desierto','atacama'],dino:['dinosaurio','dinosaurios','jurásico'],earth:['tierra','planeta tierra','globo terrestre'],flags:['bandera','banderas'],flower:['flor','flores','pétalo','pétalos'],forest:['bosque','árboles'],hospital:['hospital','cirugía','médico'],island:['isla','islas'],lighthouse:['faro'],map:['mapa'],moai:['moái','moais','moái','rapa nui'],mountain:['montaña','cordillera','andes','cerro'],patagonia:['patagonia','torres del paine'],rainforest:['selva','bosque tropical'],sailing:['velero','nave','barco','pirata'],science:['laboratorio','microscopio','experimento'],storm:['tormenta','relámpago','trueno'],telescope:['telescopio','observatorio'],theater:['teatro','escenario'],volcano:['volcán','volcanes','erupción'],worldmap:['continente','continentes','hemisferio','mapa mundial']};
+export function relevantTriviaVisual(category,q,seed=0){
+ const list=categories[category]||categories.trivia,txt=words(q?.q).join(' ');if(!txt)return null;
+ const matching=Object.entries(photos).filter(([key,v])=>{const aliases=[...(promptAliases[key]||[]),...words(v.alt).filter(w=>w.length>=5)];return aliases.some(a=>{const phrase=words(a).join(' ');return phrase&&(' '+txt+' ').includes(' '+phrase+' ')})&&!wouldReveal(q,v)});
+ // Prefer a relevant image within the actual topic when possible.
+ const inTopic=matching.filter(([key])=>list.includes(key)),candidates=inTopic.length?inTopic:matching;if(!candidates.length)return null;const i=((Math.trunc(Number(seed)||0)%candidates.length)+candidates.length)%candidates.length;return candidates[i][1];
+}

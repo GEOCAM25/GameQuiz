@@ -1,10 +1,18 @@
+import {modernHazard,RACE_RULES} from './race-modern.mjs'
+import {SALTO_MESHES} from './salto-obstacle-models.mjs'
+import {studioMaterial} from './studio.mjs'
 import {createAvatarFactory} from './avatar-model.mjs'
 import {stage} from './world.mjs'
 import {moving} from './race.mjs'
 
+const clampRace=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function course(canvas,level,players,me){
  const w=stage(canvas,level.sky),{camera,scene,box,orb,disc,group,shape,fixed}=w
- const {length,floor,side,accent}=level,anim=[]
+ const {length,floor,side,accent}=level,anim=[],modern=level.rules===RACE_RULES,customAssets=new Map(),customMaterials=new Map(),occluders=[];
+ const low=!w.webgl||players.length>14||Number(globalThis.navigator?.deviceMemory||8)<=4;
+ if(modern&&low)w.setQuality(.76);
+ function sculpt(name,color,x,y,z,sx,sy,sz,parent=fixed){const lod=low?'low':'high',key=name+':'+lod;let g=customAssets.get(key);if(!g){const d=SALTO_MESHES[name][lod];g=new w.T.BufferGeometry();g.setAttribute('position',new w.T.Float32BufferAttribute(d.position,3));g.setAttribute('normal',new w.T.Float32BufferAttribute(d.normal,3));g.setIndex(d.index);g.computeBoundingSphere();customAssets.set(key,g)}let m=customMaterials.get(color);if(!m){m=studioMaterial(w.T,{color,roughness:.38});customMaterials.set(color,m)}const mesh=new w.T.Mesh(g,m);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh}
+ const hazard=(kind,z,f,x=0)=>modern?modernHazard(kind,z,f,x,level):moving(kind,z,f)
  // The five courses share gameplay, not scenery. The side worlds are
  // deliberately outside the collision corridor, so they never hide a safe lane.
  const themed=level.name.includes('Puerto')?0:level.name.includes('menta')?1:level.name.includes('dulce')?2:level.name.includes('Molino')?3:4
@@ -52,40 +60,41 @@ export function course(canvas,level,players,me){
    for(let i of [-1,1])box(col,x+i*.42,.028,-z,1.1,.035,.16).rotation.y=-i*.5
  }
  function arch(z,col=contrast,finish=false){
+   const parent=modern?group():fixed;if(modern)occluders.push({z,object:parent,margin:1.6});
    const y=finish?6:5.7
    for(let i of [-1,1]){
-     box(side,i*6.55,2.7,-z,.82,5.5,1.2)
-     box(col,i*6.55,2.7,-z+ .65,.47,5.1,.14)
-     box(cream,i*6.55,.45,-z,1.2,.8,1.6)
-     orb(hot,i*6.55,y,-z,.62,.62,.62)
-     for(let j=0;j<4;j++)box(j%2?cream:col,i*6.55,1.15+j*1.05,-z+.73,.83,.15,.16)
+     box(side,i*6.55,2.7,-z,.82,5.5,1.2,parent)
+     box(col,i*6.55,2.7,-z+ .65,.47,5.1,.14,parent)
+     box(cream,i*6.55,.45,-z,1.2,.8,1.6,parent)
+     orb(hot,i*6.55,y,-z,.62,.62,.62,parent)
+     for(let j=0;j<4;j++)box(j%2?cream:col,i*6.55,1.15+j*1.05,-z+.73,.83,.15,.16,parent)
    }
-   box(base,0,y,-z,13.2,.55,1.1)
-   box(col,0,y+.33,-z,12.4,.23,.65)
-   for(let j=-5;j<=5;j++)box(j%2?cream:hot,j*1.03,y,-z+.57,.85,.2,.06)
-   orb(accent,0,y+.62,-z,.64,.44,.52)
+   box(base,0,y,-z,13.2,.55,1.1,parent)
+   box(col,0,y+.33,-z,12.4,.23,.65,parent)
+   for(let j=-5;j<=5;j++)box(j%2?cream:hot,j*1.03,y,-z+.57,.85,.2,.06,parent)
+   orb(accent,0,y+.62,-z,.64,.44,.52,parent)
  }
  arch(3,contrast)
  // Checkpoint rails and markings are decorative: match the real respawn lines.
- for(const [,z] of level.obstacles){
-   const cp=z-7
+ for(const cp of (modern?level.checkpoints:level.obstacles.map(([,z])=>z-7))){
    if(cp>5&&dry(cp)){
      for(let i of [-1,1]){
        box(cream,i*5.3,.026,-cp,.52,.035,.7)
-       box(contrast,i*5.3,.051,-cp,.34,.026,.45)
+       box(contrast,i*5.3,.051,-cp,.34,.026,.45);if(modern){disc('#f6eee0',i*5.7,.63,-cp,.065,1.2,.065);box('#99ffd8',i*5.45,1.11,-cp,.48,.27,.1)}
      }
    }
  }
  for(const [type,z,x] of level.obstacles){
    if(type!=='pad'&&dry(z-2.6)){for(const i of [-1,1]){box('#302b55',i*4.9,.028,-z+2.6,1.1,.04,.55);box(accent,i*4.9,.054,-z+2.6,.6,.024,.37)}}
    if(type==='gate'){
+     const parent=modern?group():fixed;if(modern)occluders.push({z,object:parent,margin:1.15});
      for(const i of [-1,1]){
-       const l=x+i*1.83,r=i*6,d=Math.abs(r-l),cx=(r+l)/2
-       box('#ed465f',cx,1.35,-z,d,2.7,1)
-       box('#ff9884',cx,2.65,-z,d,.2,1.08)
-       box('white',cx,1.25,-z+.52,d,.45,.03)
+       const half=modern?level.tuning.gate+.3:1.83,l=x+i*half,r=i*6,d=Math.abs(r-l),cx=(r+l)/2
+       box('#ed465f',cx,1.35,-z,d,2.7,1,parent)
+       box('#ff9884',cx,2.65,-z,d,.2,1.08,parent)
+       box('white',cx,1.25,-z+.52,d,.45,.03,parent)
      }
-     box('#36faac',x,.045,-z,3.6,.08,1.1)
+     box('#36faac',x,.045,-z,modern?(level.tuning.gate+.3)*2:3.6,.08,1.1)
      guide(z-1.6,x,'#e8ffbb');guide(z-3.1,x,'#9effc5')
    }
    if(type==='pad'){
@@ -93,23 +102,58 @@ export function course(canvas,level,players,me){
      for(let j=-1;j<=1;j++)for(let i of [-1,1])box('#fff553',x+i*.58,.15,-z+j,1.36,.06,.32).rotation.y=-i*.43
    }
    if(type==='bar'||type==='spin'){
-     const pole=type==='spin'?group(0,.7,-z):group(0,.48,-z,fixed)
+     const pole=type==='spin'?group(0,.7,-z):group(0,.48,-z,modern?scene:fixed);if(modern)occluders.push({z,object:pole,margin:type==='spin'?6.4:1.2})
      if(type==='spin'){
        for(let j=0;j<12;j++){const a=j*Math.PI/6;const mx=Math.cos(a)*4.9,mz=Math.sin(a)*4.9;if(dry(z-mz))box(j%2?'#ffdb73':'#f5ede3',mx,.033,-z+mz,.44,.04,.13).rotation.y=-a}
        disc('#462873',0,.42,0,.47,.95,.47,pole)
        orb('#ffb62e',0,.95,0,.48,.28,.48,pole)
-       anim.push(f=>pole.rotation.y=moving('spin',z,f))
+       anim.push(f=>pole.rotation.y=hazard('spin',z,f))
      }
      for(let j=-5;j<=5;j++)disc(j%2?'#ff3155':'#fff2e6',j,0,0,.36,1.01,.36,pole).rotation.z=Math.PI/2
      for(let i of [-1,1])orb('#e73860',i*5.55,0,0,.48,.48,.48,pole)
    }
+   if(modern&&type==='gateMove'){
+     const g=group(0,0,-z),walls=[-1,1].map(i=>({i,body:box('#ed4b76',0,1.4,0,1,2.8,1,g),lip:box('#ffca75',0,2.76,0,1,.2,1.1,g),stripe:box('#fff2e7',0,1.3,.52,1,.38,.05,g)})),lane=box('#91ffbb',0,.05,0,(level.tuning.gate+.3)*2,.08,1.15,g);occluders.push({z,object:g,margin:1.3})
+     const update=f=>{const cx=hazard('gateMove',z,f,x),h=level.tuning.gate+.3;lane.position.x=cx;for(const wall of walls){const edge=wall.i*6,l=cx+wall.i*h,width=Math.max(.07,Math.abs(edge-l)),at=(edge+l)/2;for(const m of [wall.body,wall.lip,wall.stripe]){m.position.x=at;m.scale.x=width}}}
+     update(0);anim.push(update)
+     for(const i of [-1,1]){box('#573d79',i*6.27,1.6,-z,.44,3.1,.64);orb('#ffd066',i*6.27,3.35,-z,.28,.28,.28)}
+     box('#fff1d2',0,3.45,0,12.5,.18,.48,g)
+   }
+   if(modern&&type==='double'){
+     for(const d of [0,2.15]){const pole=group(0,.44,-z-d);occluders.push({z:z+d,object:pole,margin:1.2});for(let j=-5;j<=5;j++)disc(j%2?'#ff935b':'#fff1df',j,0,0,.32,1.01,.32,pole).rotation.z=Math.PI/2;for(const i of [-1,1]){orb('#e94a72',i*5.55,0,0,.46,.46,.46,pole);box('#87569b',i*5.85,.28,0,.54,.56,.75,pole)}}
+     box('#ffd76c',0,.035,-z+1.6,11.8,.04,.33)
+   }
+   if(modern&&type==='spring'){
+     sculpt('pad','#20c99a',x,.13,-z,3.45,.25,2.9);sculpt('pad','#ffe099',x,.265,-z,2.9,.13,2.35)
+     for(let j=-1;j<=1;j++)for(const i of [-1,1])box('#168f7d',x+i*.5,.36,-z+j*.61,1.46,.035,.23).rotation.y=-i*.48
+     const pulse=disc('#faffb1',x,.10,-z,1.78,.025,1.45,scene);anim.push(f=>{const a=1+.04*Math.sin(f*.14+z);pulse.scale.x=1.78*a;pulse.scale.z=1.45*a})
+   }
+   if(modern&&type==='pendulum'){
+     const g=group(0,0,-z),pivot=3.65,bodyY=1.31;occluders.push({z,object:g,margin:1.6})
+     for(const i of [-1,1]){box('#66498a',i*6.29,1.9,0,.5,3.8,.74,g);box('#e9c6f9',i*6.29,.22,0,1.2,.42,1.1,g)}
+     box('#eec56b',0,pivot,0,12.9,.23,.52,g)
+     const ball=group(0,bodyY,0,g);sculpt('bumper','#f24e78',0,0,0,.92,.92,.92,ball);sculpt('belt','#fff1de',0,0,0,.94,.94,.94,ball)
+     orb('#ffc64f',0,.86,0,.17,.17,.17,ball)
+     const arm=box('#f2dfc9',0,2.48,0,.13,pivot-bodyY,.14,g)
+     anim.push(f=>{const cx=hazard('pendulum',z,f);ball.position.x=cx;ball.rotation.z=cx*.28;arm.position.x=cx/2;arm.scale.y=Math.hypot(cx,pivot-bodyY);arm.rotation.z=Math.atan2(cx,pivot-bodyY)})
+     box('#a94d92',0,.045,-z,11.6,.04,1.5)
+   }
+   if(modern&&type==='wind'){
+     box('#47c7db',0,.042,-z,11.7,.04,7.2)
+     const fan=group((x>0?-1:1)*6.95,.93,-z),rotor=group(0,0,0,fan)
+     disc('#42466d',0,0,0,.9,.28,.9,fan).rotation.x=Math.PI/2
+     for(let j=0;j<4;j++){const vane=group(0,0,.22,rotor);vane.rotation.z=j*Math.PI/2;sculpt('blade','#bdf7ee',.48,0,0,.95,.46,.16,vane)}
+     orb('#ffdb76',0,0,.35,.19,.19,.19,rotor)
+     anim.push(f=>rotor.rotation.z=f*.14*x)
+     for(let row=-2;row<=2;row++)for(let col=-1;col<=1;col++){const cx=col*3.3,zz=-z+row*1.28;for(const sign of [-1,1])box('#eafaf9',cx+x*.16,.068,zz+sign*.22,1.1,.035,.17).rotation.y=sign*x*.62}
+   }
    if(type==='slide'){
      box('#794687',0,.04,-z,11,.08,1.6)
-     const block=group(0,0,-z)
+     const block=group(0,0,-z);if(modern)occluders.push({z,object:block,margin:1.6})
      box('#ff395e',0,1.48,0,2.45,2.92,1.6,block)
      for(const i of [-1,1])box('white',0,1.5,.84,1.75,.34,.05,block).rotation.z=i*.78
      box('#ffbe4f',0,3,0,2.6,.23,1.82,block)
-     anim.push(f=>block.position.x=moving('slide',z,f))
+     anim.push(f=>block.position.x=hazard('slide',z,f))
    }
  }
  // Two unmistakable high-clearance landmarks along each route.
@@ -122,29 +166,30 @@ export function course(canvas,level,players,me){
    return -1
  }).filter(z=>z>0)
  for(const z of landmarks){
+   const landmark=modern?group():fixed;if(modern)occluders.push({z,object:landmark,margin:1.45});
    if(themed===0){
      for(let i of [-1,1]){
        disc(cream,i*7.1,3,-z,.14,6.4,.14)
        orb(hot,i*7.1,6.25,-z,.39,.39,.39)
      }
-     box(cream,0,6.16,-z,14.2,.12,.14)
-     for(let i=-6;i<=6;i++)shape('cone',i%2?hot:accent,i*1.06,5.91,-z,.38,.56,.075).rotation.z=Math.PI
+     box(cream,0,6.16,-z,14.2,.12,.14,landmark)
+     for(let i=-6;i<=6;i++)shape('cone',i%2?hot:accent,i*1.06,5.91,-z,.38,.56,.075,landmark).rotation.z=Math.PI
    }else if(themed===1){
      for(let j=0;j<=12;j++){
        const a=Math.PI*j/12
-       orb(j%3===0?cream:j%3===1?contrast:hot,7.3*Math.cos(a),4.5+2.2*Math.sin(a),-z,.78,.7,.58)
+       orb(j%3===0?cream:j%3===1?contrast:hot,7.3*Math.cos(a),4.5+2.2*Math.sin(a),-z,.78,.7,.58,landmark)
      }
      for(let i of [-1,1])shape('rock',base,i*7.25,2,-z,1,3.2,1.2)
    }else if(themed===2){
      arch(z,hot)
      for(let j=-4;j<=4;j++){
-       const sweet=group(j*1.22,6.35,-z,fixed)
+       const sweet=group(j*1.22,6.35,-z,landmark)
        orb(j%2?cream:hot,0,0,0,.42,.36,.3,sweet)
        for(let i of [-1,1])shape('cone',i>0?accent:contrast,i*.51,0,0,.29,.5,.25,sweet).rotation.z=i*Math.PI/2
      }
    }else if(themed===3){
      for(let i of [-1,1])for(let j=0;j<3;j++)shape('rock',j%2?soft:side,i*(7.25-.18*j),1.1+j*1.75,-z,1.22,1.48,1.4)
-     for(let j=-5;j<=5;j++)shape('rock',j%2?soft:side,j*1.22,6.1+Math.cos(j*.29)*.76,-z,.96,.86,1.37).rotation.z=j*.09
+     for(let j=-5;j<=5;j++)shape('rock',j%2?soft:side,j*1.22,6.1+Math.cos(j*.29)*.76,-z,.96,.86,1.37,landmark).rotation.z=j*.09
    }else{
      arch(z,contrast)
      for(let i of [-1,1]){
@@ -152,7 +197,7 @@ export function course(canvas,level,players,me){
        box(accent,i*6.2,5.42,-z,.75,.23,.9)
      }
      for(let j=-4;j<=4;j++){
-       const m=box(j%2?hot:contrast,j*1.25,6.2,-z+.45,1,.16,.1);m.rotation.z=j%2?.25:-.25
+       const m=box(j%2?hot:contrast,j*1.25,6.2,-z+.45,1,.16,.1,landmark);m.rotation.z=j%2?.25:-.25
      }
    }
    if(dry(z))for(let i of [-1,1])box(soft,i*4.85,.026,-z,1.05,.035,1.05).rotation.y=Math.PI/4
@@ -292,34 +337,35 @@ export function course(canvas,level,players,me){
  function robot(p,hero){
    const a=avatarFactory.build(p.look,{lod:hero?'high':'low'});scene.add(a.root);
    const shade=disc(side,0,.04,0,.48,.024,.39,a.root);
-   if(hero)shape('cone','#fff040',0,2.48,0,.19,.34,.19,a.root).rotation.z=Math.PI;
-   return {...a,shade};
+   const marker=hero?shape('cone','#fff040',0,2.48,0,.19,.34,.19,a.root):null;if(marker)marker.rotation.z=Math.PI;
+   return {...a,shade,marker};
  }
  const actors=new Map(players.map(p=>[p.id,robot(p,p.id===me)]))
- let raised=false,lift=0
+ let raised=false,lift=0,closeView=false,near=0
  function draw(run,others,reduce,starting=false,spectator=false,intro=0){
-   for(const move of anim)move(run.f)
+   for(const move of anim)move(run.f);for(const o of occluders)o.object.visible=run.z<=o.z+o.margin||run.z>o.z+14
    for(const [id,a] of actors){
      const p=id===me?(spectator?null:run):others.get(id)
      a.root.visible=!!p&&Math.abs(p.z-run.z)<48&&(starting||spectator||id===me||Math.abs(p.x-run.x)>.85||p.z-run.z>1.2||p.z-run.z< -3.5)
      if(!a.root.visible)continue
      const swing=p.y>0?.84:p.finish?0:Math.sin(p.f*.54)
-     a.root.position.set(p.x,0,-p.z)
+     a.root.position.set(p.x,0,-p.z);if(a.marker)a.marker.position.y=2.48+Math.max(0,p.y)
      const air=Math.max(0,Math.min(1,p.y))
-     a.body.position.y=p.y+(reduce?0:.10*Math.abs(swing)*(1-air))
-     a.body.rotation.x=p.finish||reduce?0:-.16+air*.13
-     a.body.rotation.z=reduce?0:swing*.065*(1-air)
+     a.body.position.y=p.y+(reduce?0:.10*Math.abs(swing)*(1-air)-(modern&&p.land?p.land*.018:0))
+     a.body.rotation.x=p.finish||reduce?0:modern&&p.fall?-.45-p.fall*.018:-.16+air*.13+(modern&&p.land?p.land*.025:0)
+     a.body.rotation.z=reduce?0:swing*.065*(1-air)+(modern?clampRace(p.vx||0,-.4,.4)*-.7+(p.fall ? .16 : 0):0)
      a.head.rotation.x=reduce?0:-.09*Math.abs(swing)+air*.14
      a.shade.scale.set(.48-air*.13,.024,.39-air*.1)
      a.body.rotation.y=p.finish?0:Math.PI
-     a.shade.visible=p.y>=0
+     a.shade.visible=p.y>=0;if(modern&&p.grace&&!reduce)a.shade.visible=p.y>=0&&p.f%6<4
      a.feet.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*swing*.79);a.arms.forEach((arm,i)=>{arm.rotation.x=(i?-1:1)*swing*.56;arm.rotation.z=air*(i?1:-1)*1.06})
    }
    lift=reduce?Number(raised):lift+(Number(raised)-lift)*.18
-   const glide=starting&&!reduce?intro:0,x=run.x*.83+glide*4
-   camera.position.set(x,6.05+glide*3.5+lift*3.8+(reduce?0:Math.max(0,run.y*.26)),(8.4+glide*7+lift*2.3)-run.z)
-   camera.lookAt(x-glide*4,.92,-run.z-6)
+   near=reduce?Number(closeView):near+(Number(closeView)-near)*.18;const portrait=modern?clampRace((.86-canvas.clientWidth/Math.max(1,canvas.clientHeight))/.36,0,1):0,glide=starting&&!reduce?intro:0,x=run.x*(.83-.38*portrait)+glide*4
+   if(modern){const fov=59+17*portrait;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}}
+   camera.position.set(x,6.05+portrait*2.35+glide*3.5+lift*3.8-near*1.25+(reduce?0:Math.max(0,run.y*(modern ? .65 : .26))),(8.4+portrait*3.25+glide*7+lift*2.3-near*2.05)-run.z)
+   camera.lookAt(x-glide*4,modern?1.15+Math.max(0,run.y*.48):.92,-run.z-(modern?5.5:6))
    w.draw()
  }
- return {draw,setElevated(value){raised=value},destroy(){avatarFactory.dispose();w.destroy()},webgl:w.webgl}
+ return {draw,setElevated(value){raised=value;closeView=false},setRaceView(value){raised=value==='high';closeView=value==='close'},destroy(){avatarFactory.dispose();w.destroy();for(const g of customAssets.values())g.dispose();for(const m of customMaterials.values())m.dispose()},webgl:w.webgl}
 }

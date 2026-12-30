@@ -1,3 +1,5 @@
+import {crossObstacleArt,CROSS_OBSTACLE_LABELS} from './cross-obstacle-art.mjs'
+import {crossStickDirection} from './cross-control.mjs'
 import {CROSS_ROUTES,CROSS_PACES,crossRaceRank,crossPreview} from './cross-modern.mjs'
 import {stick} from './stick.mjs'
 import {avatarThumbnail,characterFor} from './characters.mjs'
@@ -15,18 +17,18 @@ const districts=[
 ];
 const directions={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
 export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,target=null}={}){
- let g=initial,modern=g.crossRules===3,H=DEFAULT_H,dead=false,busy=false,lastSend=0,frame=0,lastEvent=-1,camera=0,gesture=null,held=null,queued=null,flash=null,zone=-1,watch=null,lastDraw=0,resizeObserver=null;
+ let g=initial,modern=g.crossRules===3,H=DEFAULT_H,dead=false,busy=false,lastSend=-Infinity,queuedUntil=0,frame=0,lastEvent=-1,camera=0,gesture=null,held=null,queued=null,flash=null,zone=-1,watch=null,lastDraw=0,resizeObserver=null;
  const pics=new Map(),display=new Map(),laneCache=new Map();
  root.innerHTML=`<section class="cross-game ${modern?'cross-modern':''}">
    <div class="cross-overview"><div><span>🏁 META</span><strong data-cross-progress>0 / ${CROSS_FINISH}</strong></div><div class="cross-progress"><i></i></div><div><span>POSICIÓN</span><strong data-cross-rank>—</strong></div>${modern?'<div class="cross-own-score"><span>PUNTOS</span><strong data-cross-score>0</strong></div>':''}${modern&&target!=null?'<div class="cross-mark-live" data-cross-mark></div>':''}</div>
-   <div class="cross-district"><strong data-cross-zone></strong><span data-cross-zone-tip></span><span data-cross-checkpoint></span>${modern?'<span data-cross-falls></span>':''}</div>
+   <div class="cross-district"><strong data-cross-zone></strong><span data-cross-zone-tip></span><span data-cross-checkpoint></span>${modern&&g.crossFair?'<span data-cross-position></span>':''}${modern?'<span data-cross-falls></span>':''}</div>
    ${modern?'<div class="cross-route-line"><b data-cross-route-label></b><span data-cross-hint></span><button type="button" data-cross-watch hidden>Ver rival</button></div>':''}
    <div class="cross-stage"><canvas width="${W}" height="${H}" aria-label="Camino de obstáculos de Cruza el caos"></canvas>
-   <div class="cross-message" data-cross-message role="status"></div><div class="cross-legend"><span>🚗 Tráfico</span><span>🪵 Troncos / balsas</span><span>🚩 Refugio</span></div></div>
+   <div class="cross-message" data-cross-message role="status"></div><div class="cross-legend"><span>⛔ Calle: esquiva</span><span>✅ Río: sube</span><span>🚩 Refugio</span></div></div>
    <div class="cross-controls">
     <div class="cross-stick" role="group" aria-label="Joystick de salto"></div>
-    <button type="button" data-cross-dir="up" aria-label="Avanzar">↑<small>Saltar</small></button>
-    <div class="cross-info"><b>Salta con cuidado</b><small>Mueve el círculo o desliza el dedo. Toca el mapa para avanzar.</small><span data-cross-misses></span></div>
+    <div class="cross-dpad" role="group" aria-label="Controles de dirección"><button type="button" data-cross-dir="up" aria-label="Avanzar">↑ <small>Saltar</small></button><button type="button" data-cross-dir="left" aria-label="Izquierda">←</button><button type="button" data-cross-dir="down" aria-label="Retroceder">↓</button><button type="button" data-cross-dir="right" aria-label="Derecha">→</button></div>
+    <div class="cross-info"><b>Salta con cuidado</b><small>Mantén el joystick o usa las flechas. Desliza en el mapa para saltar.</small><span data-cross-misses></span></div>
    </div>
   </section>`;
  const q=s=>root.querySelector(s),cv=q('canvas');let ctx=cv.getContext('2d');
@@ -38,7 +40,7 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   const players=[...g.players].filter(a=>!a.left).sort((a,b)=>b.score-a.score);
   const rank=modern?crossRaceRank(g.players,id,g.startAt):players.findIndex(a=>a.id===id)+1;
   q('[data-cross-progress]').textContent=p.best+' / '+CROSS_FINISH;
-  q('[data-cross-rank]').textContent=(rank||'—')+' / '+players.length;
+  q('[data-cross-rank]').textContent=(rank||'—')+' / '+players.length;const position=q('[data-cross-position]');if(position)position.textContent='🏆 '+(rank||'—')+'/'+players.length;
   if(modern){q('[data-cross-score]').textContent=p.score.toLocaleString('es-CL');const mark=q('[data-cross-mark]');if(mark){mark.textContent=p.score>=target?(p.score===target?'🎯 Marca igualada':'🎯 Marca superada'):'🎯 Faltan '+(target-p.score).toLocaleString('es-CL')+' pts';}q('[data-cross-falls]').textContent='💥 '+p.misses;const route=CROSS_ROUTES[g.route];q('[data-cross-route-label]').textContent=route.icon+' '+route.name+' · '+CROSS_PACES[g.pace].name;const btn=q('[data-cross-watch]'),active=g.players.filter(x=>!x.left&&x.id!==id&&x.finishAt==null);btn.hidden=p.finishAt==null||!active.length;if(watch&&!active.some(x=>x.id===watch))watch=null;btn.textContent=watch?(active.at(-1)?.id===watch?'Volver a meta':'Ver siguiente rival'):'Ver rival';}
   const d=crossDistrict(p.lane);
   if(zone!==d){zone=d;q('[data-cross-zone]').textContent=CROSS_DISTRICTS[d].icon+' '+CROSS_DISTRICTS[d].name;q('[data-cross-zone-tip]').textContent=CROSS_DISTRICTS[d].label;}
@@ -82,6 +84,7 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   for(const x of [LEFT-7,LEFT+CROSS_WIDTH*CELL+7]){
    oval(x,y+12,24,9,'#2b65456b');R(x-4,y-11,8,25,3,'#855439');if(modern&&g.route==='lagoon'){for(let j=0;j<5;j++){const a=(j-2)*.72;oval(x+Math.sin(a)*14,y-15-Math.cos(a)*5,15,5,theme.tree)}}else if(modern&&g.route==='festival'){R(x-7,y-27,14,25,5,theme.tree);oval(x,y-25,9,10,theme.flower);oval(x,y-24,5,6,theme.light)}else{oval(x,y-12,19,20,theme.tree);oval(x-6,y-19,15,16,theme.grass);oval(x+8,y-18,12,14,theme.edge);}
   }
+  if(g.crossFair&&lane.y===0){for(let i=0;i<24;i++){ctx.fillStyle=i%2?'#eef8df':'#23594c';ctx.fillRect(LEFT+i*(CROSS_WIDTH*CELL/24),top+4,CROSS_WIDTH*CELL/24,8);}R(W/2-70,top+11,140,21,8,'#17483f');ctx.fillStyle='#faffed';ctx.textAlign='center';ctx.font='900 14px system-ui';ctx.fillText('SALIDA',W/2,top+26);}
   if(lane.y!==0&&lane.type!=='finish'){
    // Checkpoint banners make safe islands unmistakable even on a phone.
    for(const x of [LEFT+35,LEFT+CROSS_WIDTH*CELL-35]){line(x,y-23,x,y+22,'#f7ecd5',3);ctx.fillStyle=theme.flower;ctx.beginPath();ctx.moveTo(x,y-23);ctx.lineTo(x+18,y-17);ctx.lineTo(x,y-10);ctx.fill();}
@@ -96,12 +99,14 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   for(let i=0;i<18;i++){const x=LEFT+i*38;ctx.fillStyle=i%2?'#e6dcc7':'#586477';ctx.fillRect(x,top+1,28,5);ctx.fillRect(x,top+LANE-6,28,5);}
   for(const x of [LEFT+14,LEFT+CROSS_WIDTH*CELL-14]){R(x-8,y-29,16,58,8,'#263347');for(let j=0;j<3;j++)oval(x,y-17+j*17,4,4,j===1?theme.light:'#8791a17a')}
   ctx.fillStyle='#fbea9695';for(let i=0;i<14;i++)ctx.fillRect(LEFT+i*48, y-1,26,3);
+  if(g.crossFair){for(let i=0;i<16;i++){ctx.fillStyle=i%2?'#e16566':'#f8ded0';ctx.fillRect(LEFT+i*42,top+1,32,4);ctx.fillRect(LEFT+i*42,top+LANE-5,32,4);}}
  }
  function roadway(lane,y,elapsed){
   const top=y-LANE*.5,theme=laneTheme(lane);cachedLane(lane,y,'road',roadBase);
   ctx.save();ctx.beginPath();ctx.rect(LEFT,top,CROSS_WIDTH*CELL,LANE);ctx.clip();
   for(const o of crossObstacles(lane,elapsed)){
    const x=LEFT+o.x*CELL,w=o.len*CELL;
+   if(g.crossFair){crossObstacleArt(ctx,lane,x,y,w);continue;}
    const bus=lane.vehicle==='bus',truck=lane.vehicle==='truck'||bus,taxi=lane.vehicle==='taxi',topCar=y-(truck?27:23),h=truck?54:46;
    ctx.save();ctx.shadowBlur=9;ctx.shadowColor='#121c2f9c';ctx.shadowOffsetY=5;R(x+4,topCar,w-8,h,9,lane.color);ctx.restore()
    const shade=ctx.createLinearGradient(x,topCar,x,topCar+h);shade.addColorStop(0,'#ffffff40');shade.addColorStop(1,'#10142545');R(x+6,topCar+2,w-12,h-4,8,shade)
@@ -121,8 +126,9 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
  }
  function riverBase(lane,y){
   const top=y-LANE*.5,theme=laneTheme(lane),grad=ctx.createLinearGradient(0,top,0,top+LANE);
-  grad.addColorStop(0,theme.waterDeep);grad.addColorStop(.6,theme.water);grad.addColorStop(1,theme.waterDeep);
+  grad.addColorStop(0,g.crossFair?'#125a94':theme.waterDeep);grad.addColorStop(.6,g.crossFair?'#19a6cd':theme.water);grad.addColorStop(1,g.crossFair?'#12638e':theme.waterDeep);
   ctx.fillStyle=grad;ctx.fillRect(LEFT,top,CROSS_WIDTH*CELL,LANE);
+  if(g.crossFair){ctx.fillStyle='#91eaff';ctx.fillRect(LEFT,top+1,CROSS_WIDTH*CELL,3);ctx.fillRect(LEFT,top+LANE-4,CROSS_WIDTH*CELL,3);}
  }
  function river(lane,y,elapsed){
   const top=y-LANE*.5;cachedLane(lane,y,'river',riverBase);
@@ -133,6 +139,7 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   ctx.save();ctx.beginPath();ctx.rect(LEFT,top,CROSS_WIDTH*CELL,LANE);ctx.clip();
   for(const o of crossObstacles(lane,elapsed)){
    const x=LEFT+o.x*CELL,w=o.len*CELL;
+   if(g.crossFair){crossObstacleArt(ctx,lane,x,y,w);continue;}
    oval(x+w*.5,y+20,w*.49,8,'#165b8c7d');
    if(lane.vehicle==='ferry'){R(x+2,y-25,w-4,50,14,'#defff5');R(x+6,y-21,w-12,42,11,'#53a6b5');R(x+w*.27,y-16,w*.46,32,9,'#eef8da');R(x+w*.34,y-12,w*.32,24,6,'#426777');for(const at of [x+14,x+w-14]){oval(at,y-15,6,6,'#ffe99e');oval(at,y+15,6,6,'#ffe99e')}continue;}
    if(lane.vehicle==='raft'){
@@ -168,7 +175,7 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   const d=display.get(p.id)||{x,py};
   if(!reduced&&Math.abs(d.py-py)<2&&!p.respawnAt){d.x=lerp(d.x,x,.35);d.py=lerp(d.py,py,.44)}else {d.x=x;d.py=py}
   display.set(p.id,d);
-  const crowded=modern&&!p.respawnAt&&g.players.filter(o=>!o.left&&o.finishAt==null&&o.id!==p.id&&Math.abs(o.x-p.x)<.22&&o.lane===p.lane).length>0;const shift=crowded&&p.id!==id?((i%5)-2)*8:0;
+  const crowded=modern&&!p.respawnAt&&g.players.filter(o=>!o.left&&o.finishAt==null&&o.id!==p.id&&Math.abs(o.x-p.x)<.22&&o.lane===p.lane).length>0;const shift=crowded&&p.id!==id?((i%5)-2)*23:0;
   const xx=LEFT+d.x*CELL+shift,yy=base-d.py*LANE+(modern&&p.finishAt!=null?18:0);
   if(yy<-54||yy>H+38)return;
   const mine=p.id===id,watched=modern&&watch===p.id,c=mine?'#ffdf59':watched?'#b5edff':palette[i%palette.length];
@@ -185,7 +192,7 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
   else {ctx.textAlign='center';ctx.font='bold '+(mine?31:24)+'px system-ui';ctx.fillText(characterFor(p.look).emoji||'🐸',xx,cy+10)}
   ctx.restore();ctx.strokeStyle=mine?'#fff9cc':c;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(xx,cy,r,0,Math.PI*2);ctx.stroke();
   if(mine||watched){ctx.fillStyle=mine?'#fff8c7':'#d4ffff';ctx.beginPath();ctx.moveTo(xx,cy-r-4);ctx.lineTo(xx-7,cy-r-13);ctx.lineTo(xx+7,cy-r-13);ctx.fill()}
-  if((!mine&&g.players.length<=8)||watched){ctx.font='bold 12px system-ui';const name=(p.name||'Rival').slice(0,watched?20:10),tw=ctx.measureText(name).width;R(xx-tw/2-5,cy+r+3,tw+10,17,6,'#263645d9');ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText(name,xx,cy+r+15)}
+  if((!mine&&g.players.length<=8)||watched){ctx.font='bold 12px system-ui';const name=(p.name||'Rival').slice(0,watched?20:10)+(p.bot?' · CPU':''),tw=ctx.measureText(name).width;R(xx-tw/2-5,cy+r+3,tw+10,17,6,'#263645d9');ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText(name,xx,cy+r+15)}
  }
  function resize(){if(!modern||dead)return;const stage=q('.cross-stage'),w=stage.clientWidth,h=stage.clientHeight;if(w<40||h<40)return;const proposed=clamp(Math.round(W*h/w),365,1100);if(Math.abs(proposed-H)>5){H=proposed;cv.height=H;camera=clamp((self()?.lane||0)-1.75,-.5,FMAX());}}
  function FMAX(){return CROSS_FINISH-Math.min(5.5,(H-95)/LANE)}
@@ -205,39 +212,64 @@ export function crossRushView(root,initial,{id,send,now=Date.now,reduced=false,t
    const y=base-lane.y*LANE;if(y<-LANE||y>H+LANE)continue;
    if(lane.type==='road')roadway(lane,y,elapsed);else if(lane.type==='river')river(lane,y,elapsed);else if(lane.type==='finish')goal(y);else if(modern)cachedLane(lane,y,'park',lawn);else lawn(lane,y,elapsed);
   }
-  if(modern&&readyMove()&&viewed===p){const next=crossPreview(g,p,queued||held?.dir||'up',t);if(next){const x=LEFT+next.x*CELL,y=base-next.lane*LANE;ctx.save();ctx.strokeStyle=next.safe?'#b8ffce':'#ffb770';ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.strokeRect(x-CELL*.36,y-LANE*.34,CELL*.72,LANE*.68);ctx.restore();const hint=q('[data-cross-hint]'),label=next.safe?'Próximo salto: libre':'Próximo salto: espera';if(hint.textContent!==label)hint.textContent=label;}}else if(modern)q('[data-cross-hint]').textContent=watch?'Viendo '+viewed.name:p.finishAt!=null?'Meta alcanzada':p.respawnAt?'Regresando al refugio':p.hop?'Saltando':'';
+  if(modern&&readyMove()&&viewed===p){const next=crossPreview(g,p,queued||held?.dir||'up',t);if(next){const x=LEFT+next.x*CELL,y=base-next.lane*LANE;ctx.save();ctx.strokeStyle=next.safe?'#b8ffce':'#ffb770';ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.strokeRect(x-CELL*.36,y-LANE*.34,CELL*.72,LANE*.68);ctx.restore();const hint=q('[data-cross-hint]'),lane=g.lanes[next.lane],hintKind=lane?.type==='river'?'Río · '+(CROSS_OBSTACLE_LABELS[lane.vehicle]||'plataforma'):lane?.type==='road'?'Calle · esquiva':lane?.type==='finish'?'Meta':'Refugio',label=g.crossFair?(next.safe?'✓ Libre · ':'⛔ Espera · ')+hintKind:next.safe?'Próximo salto: libre':'Próximo salto: espera';if(hint.textContent!==label)hint.textContent=label;}}else if(modern)q('[data-cross-hint]').textContent=watch?'Viendo '+viewed.name:p.finishAt!=null?'Meta alcanzada':p.respawnAt?'Regresando al refugio':p.hop?'Saltando':'';
   // All nearby avatars are visible; draw the local player last.
   if(modern){const groups=new Map();g.players.forEach((o,i)=>{if(o.id===id||o.id===watch||o.left||o.finishAt!=null)return;const k=o.hop?'hop-'+i:o.lane+':'+Math.round(o.x*5);const list=groups.get(k)||[];list.push([o,i]);groups.set(k,list)});for(const list of groups.values()){for(const [o,i] of list.slice(0,4))drawChar(o,i,base,t);if(list.length>4){const o=list[0][0],x=LEFT+o.x*CELL+40,y=base-o.lane*LANE-25;R(x-15,y-9,30,18,7,'#254655ee');ctx.fillStyle='#fff6bf';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('+'+(list.length-4),x,y+4)}}}else g.players.forEach((o,i)=>{if(o.id!==id)drawChar(o,i,base,t)});if(watch&&viewed!==p)drawChar(viewed,g.players.indexOf(viewed),base,t);else drawChar(p,g.players.indexOf(p),base,t);
   // Feedback is anchored to the actual accepted server incident, not input.
   if(flash&&!reduced){const age=t-flash.at;if(age>=0&&age<800){const k=age/800,xx=LEFT+flash.x*CELL,yy=base-flash.lane*LANE,color=flash.kind==='splash'?'#c9faff':flash.kind==='crash'?'#ffcf5a':'#f9ffbc';ctx.save();ctx.globalAlpha=1-k;ctx.strokeStyle=color;ctx.lineWidth=4-2*k;ctx.beginPath();ctx.arc(xx,yy,20+35*k,0,Math.PI*2);ctx.stroke();for(let i=0;i<9;i++){const a=i*Math.PI*2/9;oval(xx+Math.cos(a)*(18+52*k),yy+Math.sin(a)*(12+30*k),3+2*(1-k),3,color)}ctx.restore()}}
   ctx.restore();
   let msg='';
-  if(rawNow<g.startAt)msg='Prepárate';
+  if(rawNow<g.startAt)msg='Todos salen juntos · '+Math.ceil((g.startAt-rawNow)/1000);
+  else if(g.crossFair&&rawNow-g.startAt<700)msg='¡YA! Comienza la carrera';
   else if(p.finishAt!==null)msg=modern&&watch?'Viendo '+viewed.name:modern?'🏁 Meta alcanzada · '+((p.finishAt-g.startAt)/1000).toFixed(2)+' s':'🏁 ¡Cruzaste la meta!';
   else if(p.respawnAt)msg=p.lastEvent?.kind==='splash'?'¡Al agua! Vuelves al último refugio.':'¡Chocaste! Vuelves al último refugio.';
   else if(p.lastEvent?.kind==='checkpoint'&&t-p.lastEvent.at<1350)msg='🚩 Refugio guardado · '+p.checkpoint+'/'+CROSS_FINISH;
-  else if(p.lane===0&&!p.hop)msg='Mueve el círculo o salta';
+  else if(p.lane===0&&!p.hop)msg='Mantén el joystick o usa las flechas';
   const message=q('[data-cross-message]');
   if(message.textContent!==msg)message.textContent=msg;
   message.hidden=!msg;
-  const enabled=canMove();root.querySelectorAll('[data-cross-dir]').forEach(b=>{if(b.disabled===enabled)b.disabled=!enabled});
-  if(!enabled){held=null;queued=null;}else if(!busy&&(held||queued)&&(modern?readyMove():performance.now()-lastSend>=CROSS_HOP_MS+12)){const next=queued||held?.dir;queued=null;if(next)input(next);}
+  const enabled=canMove()&&!document.querySelector('dialog[open]');root.querySelectorAll('[data-cross-dir]').forEach(b=>{if(b.disabled===enabled)b.disabled=!enabled});
+  if(!enabled){
+   if(g.finished||p.finishAt!=null||p.left||document.querySelector('dialog[open]'))held=null
+   queued=null
+  }else{
+   if(queued&&rawNow>queuedUntil)queued=null
+   const repeat=held&&rawNow>=held.repeatAt
+   if(!busy&&(queued||repeat)&&(modern?readyMove():performance.now()-lastSend>=CROSS_HOP_MS+12)){
+    input(queued||held.dir)
+   }
+  }
  }
  async function input(dir){
-  if(!canMove())return;
-  if(busy||(modern?!readyMove():performance.now()-lastSend<CROSS_HOP_MS+12)){queued=dir;return}
+  if(!canMove()||document.querySelector('dialog[open]'))return;
+  if(busy||(modern?!readyMove():performance.now()-lastSend<CROSS_HOP_MS+12)){queued=dir;queuedUntil=now()+450;return}
+  queued=null
+  if(held)held.repeatAt=Math.max(held.repeatAt,now()+250)
   lastSend=performance.now();busy=true;
   try{await send({kind:'move',dir,...(modern?{seq:self().moveSeq}:{})});if(!modern)Audio.sfx('jump')}catch{if(modern)queued=null}finally{busy=false}
  }
  const handlers=new AbortController(),opts={signal:handlers.signal};
- stick(q('.cross-stick'),handlers.signal,(x,y)=>{
-  if(!x&&!y){if(held?.id==='stick')held=queued=null;return}
-  const dir=Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up'
-  if(canMove()&&held?.dir!==dir){held={id:'stick',dir};input(dir)}
- })
+ const pad=q('.cross-stick')
+ stick(pad,handlers.signal,(x,y,cancel)=>{
+  if(!x&&!y){
+   delete pad.dataset.axis
+   if(held?.id==='stick')held=null
+   if(cancel)queued=null
+   return
+  }
+  const dir=crossStickDirection(x,y,held?.dir)
+  if(!dir)return
+  pad.dataset.axis=dir
+  if(held?.id==='stick'&&held.dir===dir)return
+  if(g.finished||self()?.finishAt!=null)return
+  held={id:'stick',dir,repeatAt:Math.max(now(),g.startAt)+350}
+  if(canMove())input(dir)
+  else held.repeatAt=g.startAt
+ },true)
+ pad.insertAdjacentHTML('beforeend','<span aria-hidden="true">▲</span><span aria-hidden="true">▶</span><span aria-hidden="true">▼</span><span aria-hidden="true">◀</span>')
  const halt=()=>{held=null;queued=null;gesture=null};
  root.querySelectorAll('[data-cross-dir]').forEach(b=>{
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(held)return;held={id:e.pointerId,dir:b.dataset.crossDir};try{b.setPointerCapture(e.pointerId)}catch{}input(b.dataset.crossDir)},opts);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(held&&held.id!=='stick')return;held={id:e.pointerId,dir:b.dataset.crossDir,repeatAt:now()+350};queued=null;try{b.setPointerCapture(e.pointerId)}catch{}input(b.dataset.crossDir)},opts);
   const release=e=>{if(held?.id===e.pointerId)held=null};
   b.addEventListener('pointerup',release,opts);b.addEventListener('pointercancel',release,opts);b.addEventListener('lostpointercapture',release,opts);
   b.addEventListener('click',e=>{if(!e.detail)input(b.dataset.crossDir)},opts);

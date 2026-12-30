@@ -1,3 +1,17 @@
+import {normalizeTriviaStats} from './trivia-progress.mjs';
+import {normalizePartyStats} from './party-progress.mjs';
+import {normalizeBalanceStats} from './balance-progress.mjs';
+import {normalizeStroopStats} from './stroop-progress.mjs';
+import {normalizeSpyStats} from './impostor-progress.mjs';
+import {normalizeGolfStats} from './golf-progress.mjs'
+import {normalizePoolStats} from './pool-progress.mjs'
+import {normalizeDominoStats} from './domino-progress.mjs'
+import {normalizeBowlingStats} from './bowling-progress.mjs'
+import {normalizeSaltoStats} from './salto-progress.mjs'
+import {normalizeBachStats} from './bach-progress.mjs'
+import {normalizeBingoStats} from './bingo-progress.mjs'
+import {normalizeCruciStats,preferCruciRecord} from './cruci-progress.mjs'
+import {normalizeLudoStats} from './ludo-progress.mjs'
 import {normalizeMotorStats} from './motor-progress.mjs'
 import {normalizeFootballStats} from './football-progress.mjs'
 import {normalizeBlindStats} from './blind-progress.mjs'
@@ -26,6 +40,10 @@ function profileValue(p={}){const look=sanitizeLook(p.look);return {name:String(
 function chooseRow(local,remote){
  if(!local)return remote;
  if(!remote)return local;
+ if(local.mode==='cruci'&&remote.mode==='cruci'){
+  const chosen=preferCruciRecord(local,remote),stats=normalizeCruciStats(chosen?.cruciStats);
+  if(stats)return {...local,...chosen,id:local.id,cruciStats:stats,score:stats.score,total:stats.words,correct:stats.words,streak:0,completed:true,final:true,kind:'solo',accuracy:false,win:null,date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
+ }
  // A more advanced round, a finished result, or newer authoritative revision wins.
  let newer=local;
  if(score(remote.total)>score(local.total))newer=remote;
@@ -42,6 +60,19 @@ function chooseRow(local,remote){
  const fruitStats=local.mode==='fruit'?(normalizeFruitStats(newer.fruitStats)||normalizeFruitStats(local.fruitStats)||normalizeFruitStats(remote.fruitStats)):null;
  const towerStats=local.mode==='tower'?(normalizeTowerStats(newer.towerStats)||normalizeTowerStats(local.towerStats)||normalizeTowerStats(remote.towerStats)):null;
  const oddStats=local.mode==='odd'?(normalizeOddStats(newer.oddStats)||normalizeOddStats(local.oddStats)||normalizeOddStats(remote.oddStats)):null;
+ const bachStats=local.mode==='bachillerato'?(normalizeBachStats(newer.bachStats)||normalizeBachStats(local.bachStats)||normalizeBachStats(remote.bachStats)):null;
+ const bingoStats=local.mode==='bingo'?(normalizeBingoStats(newer.bingoStats)||normalizeBingoStats(local.bingoStats)||normalizeBingoStats(remote.bingoStats)):null;
+ const ludoStats=local.mode==='ludo'?(normalizeLudoStats(newer.ludoStats)||normalizeLudoStats(local.ludoStats)||normalizeLudoStats(remote.ludoStats)):null;
+ const triviaStats=local.mode==='trivia'?(normalizeTriviaStats(newer.triviaStats)||normalizeTriviaStats(local.triviaStats)||normalizeTriviaStats(remote.triviaStats)):null;
+ const partyStats=local.mode==='party'?(normalizePartyStats(newer.partyStats)||normalizePartyStats(local.partyStats)||normalizePartyStats(remote.partyStats)):null;
+ const balanceStats=local.mode==='balance'?(normalizeBalanceStats(newer.balanceStats)||normalizeBalanceStats(local.balanceStats)||normalizeBalanceStats(remote.balanceStats)):null;
+ const stroopStats=local.mode==='stroop'?(normalizeStroopStats(newer.stroopStats)||normalizeStroopStats(local.stroopStats)||normalizeStroopStats(remote.stroopStats)):null;
+ const spyStats=local.mode==='impostor'?(normalizeSpyStats(newer.spyStats)||normalizeSpyStats(local.spyStats)||normalizeSpyStats(remote.spyStats)):null;
+ const golfStats=local.mode==='golf'?(normalizeGolfStats(newer.golfStats)||normalizeGolfStats(local.golfStats)||normalizeGolfStats(remote.golfStats)):null;
+ const poolStats=local.mode==='pool'?(normalizePoolStats(newer.poolStats)||normalizePoolStats(local.poolStats)||normalizePoolStats(remote.poolStats)):null;
+ const dominoStats=local.mode==='domino'?(normalizeDominoStats(newer.dominoStats)||normalizeDominoStats(local.dominoStats)||normalizeDominoStats(remote.dominoStats)):null;
+ const bowlingStats=local.mode==='bowling'?(normalizeBowlingStats(newer.bowlingStats)||normalizeBowlingStats(local.bowlingStats)||normalizeBowlingStats(remote.bowlingStats)):null;
+ const saltoStats=local.mode==='race'?(normalizeSaltoStats(newer.saltoStats)||normalizeSaltoStats(local.saltoStats)||normalizeSaltoStats(remote.saltoStats)):null;
  const motorStats=local.mode==='motor'?(normalizeMotorStats(newer.motorStats)||normalizeMotorStats(local.motorStats)||normalizeMotorStats(remote.motorStats)):null;
  const footballStats=local.mode==='football'?(normalizeFootballStats(newer.footballStats)||normalizeFootballStats(local.footballStats)||normalizeFootballStats(remote.footballStats)):null;
  const blindStats=local.mode==='blind'?(normalizeBlindStats(newer.blindStats)||normalizeBlindStats(local.blindStats)||normalizeBlindStats(remote.blindStats)):null;
@@ -53,7 +84,7 @@ function chooseRow(local,remote){
  const crossStats=local.mode==='cross'?(normalizeCrossStats(newer.crossStats)||normalizeCrossStats(local.crossStats)||normalizeCrossStats(remote.crossStats)):null;
  const serpentStats=local.mode==='snake-online'?(normalizeSerpentStats(newer.serpentStats)||normalizeSerpentStats(local.serpentStats)||normalizeSerpentStats(remote.serpentStats)):null;
  const voteStats=local.mode==='vote'?(normalizeVoteStats(newer.voteStats)||normalizeVoteStats(local.voteStats)||normalizeVoteStats(remote.voteStats)):null;
- return {...local,...newer,...(floorStats?{floorStats}:{}),...(fruitStats?{fruitStats}:{}),...(towerStats?{towerStats}:{}),...(oddStats?{oddStats}:{}),...(voteStats?{voteStats}:{}),...(serpentStats?{serpentStats}:{}),...(crossStats?{crossStats}:{}),...(hockeyStats?{hockeyStats}:{}),...(formulaStats?{formulaStats,total:formulaStats.laps,score:formulaStats.score,accuracy:false,kind:'solo',final:true}:{}),...(snakeRetroStats?{snakeRetroStats,total:snakeRetroStats.eaten,score:snakeRetroStats.score,accuracy:false,kind:'solo',final:true}:{}),...(motorStats?{motorStats,score:motorStats.points,correct:motorStats.races.length,accuracy:false}:{}),...(footballStats?{footballStats,total:1,score:footballStats.points,correct:footballStats.goals,accuracy:false,final:true}:{}),...(blindStats?{blindStats,total:5,score:blindStats.points,correct:blindStats.correct,accuracy:false,final:true}:{}),...(galleryStats?{galleryStats,total:1,score:galleryStats.points,correct:Number(galleryStats.win===true),streak:0,accuracy:false,final:true}:{}),...(partsStats?{partsStats,total:7,score:700,correct:0,streak:0,accuracy:false,kind:'solo',final:true}:{}),id:local.id,completed:!!(local.completed||remote.completed),win:motorStats?(newer.completed?motorStats.win:null):footballStats?footballStats.win:blindStats?blindStats.win:galleryStats?galleryStats.win:partsStats?null:snakeRetroStats?snakeRetroStats.win:formulaStats?formulaStats.win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
+ return {...local,...newer,...(triviaStats?{triviaStats,total:triviaStats.records.length,score:triviaStats.score,correct:triviaStats.correct,streak:triviaStats.bestStreak,kind:triviaStats.kind,accuracy:true,completed:triviaStats.completed,win:triviaStats.win,final:triviaStats.ended}:{}),...(partyStats?{partyStats,total:partyStats.records.length,score:partyStats.score,correct:partyStats.correct,streak:partyStats.bestStreak,kind:partyStats.kind,accuracy:true,completed:partyStats.completed,win:partyStats.win,final:partyStats.ended}:{}),...(balanceStats?{balanceStats,total:balanceStats.records.length,score:balanceStats.score,correct:balanceStats.correct,streak:balanceStats.bestStreak,kind:balanceStats.kind,accuracy:true,completed:balanceStats.completed,win:balanceStats.win,final:balanceStats.ended}:{}),...(stroopStats?{stroopStats,total:stroopStats.records.length,score:stroopStats.score,correct:stroopStats.correct,streak:stroopStats.bestStreak,kind:stroopStats.kind,accuracy:true,completed:stroopStats.completed,win:stroopStats.win,final:stroopStats.ended}:{}),...(spyStats?{spyStats,total:spyStats.records.length,score:spyStats.score,correct:spyStats.wins,kind:spyStats.kind,accuracy:false,completed:spyStats.completed,win:spyStats.win,final:spyStats.ended}:{}),...(floorStats?{floorStats}:{}),...(fruitStats?{fruitStats}:{}),...(towerStats?{towerStats}:{}),...(oddStats?{oddStats}:{}),...(voteStats?{voteStats}:{}),...(serpentStats?{serpentStats}:{}),...(crossStats?{crossStats}:{}),...(hockeyStats?{hockeyStats}:{}),...(formulaStats?{formulaStats,total:formulaStats.laps,score:formulaStats.score,accuracy:false,kind:'solo',final:true}:{}),...(snakeRetroStats?{snakeRetroStats,total:snakeRetroStats.eaten,score:snakeRetroStats.score,accuracy:false,kind:'solo',final:true}:{}),...(bachStats?{bachStats,total:bachStats.rounds.length,score:bachStats.points,correct:bachStats.accepted,kind:bachStats.kind,accuracy:false,completed:bachStats.completed,win:bachStats.win,final:bachStats.ended}:{}),...(bingoStats?{bingoStats,total:bingoStats.ended?1:0,score:bingoStats.score,correct:Number(bingoStats.full),kind:bingoStats.kind,accuracy:false,completed:bingoStats.completed,win:bingoStats.win,final:bingoStats.ended}:{}),...(ludoStats?{ludoStats,total:ludoStats.ended?1:0,score:ludoStats.score,correct:Number(ludoStats.win===true),kind:ludoStats.kind,accuracy:false}:{}),...(golfStats?{golfStats,score:golfStats.score,correct:golfStats.sunk,total:golfStats.records.length,completed:golfStats.completed,win:golfStats.win,final:golfStats.ended,accuracy:false}:{}),...(poolStats?{poolStats,total:poolStats.records.length,score:poolStats.score,correct:poolStats.wins,kind:poolStats.kind,accuracy:false,final:poolStats.ended}:{}),...(dominoStats?{dominoStats,total:dominoStats.records.length,score:dominoStats.score,correct:dominoStats.wins,kind:dominoStats.kind,accuracy:false,final:dominoStats.ended}:{}),...(bowlingStats?{bowlingStats,total:bowlingStats.rounds,score:bowlingStats.score,correct:bowlingStats.strikes+bowlingStats.spares,accuracy:false}:{}),...(saltoStats?{saltoStats,total:saltoStats.rounds.length,score:saltoStats.points,correct:saltoStats.qualified,accuracy:false}:{}),...(motorStats?{motorStats,score:motorStats.points,correct:motorStats.races.length,accuracy:false}:{}),...(footballStats?{footballStats,total:1,score:footballStats.points,correct:footballStats.goals,accuracy:false,final:true}:{}),...(blindStats?{blindStats,total:5,score:blindStats.points,correct:blindStats.correct,accuracy:false,final:true}:{}),...(galleryStats?{galleryStats,total:1,score:galleryStats.points,correct:Number(galleryStats.win===true),streak:0,accuracy:false,final:true}:{}),...(partsStats?{partsStats,total:7,score:700,correct:0,streak:0,accuracy:false,kind:'solo',final:true}:{}),id:local.id,completed:!!(local.completed||remote.completed),win:poolStats?poolStats.win:dominoStats?dominoStats.win:bowlingStats?bowlingStats.win:saltoStats?saltoStats.win:ludoStats?ludoStats.win:motorStats?(newer.completed?motorStats.win:null):footballStats?footballStats.win:blindStats?blindStats.win:galleryStats?galleryStats.win:partsStats?null:snakeRetroStats?snakeRetroStats.win:formulaStats?formulaStats.win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
 }
 export function mergeCloudRows(local=[],remote=[]){
  const byId=new Map();
@@ -62,6 +93,19 @@ export function mergeCloudRows(local=[],remote=[]){
 }
 const rowPayload=r=>{
  const row=Object.fromEntries(['id','mode','date','startedAt','kind','score','correct','total','streak','completed','final','revision','win','accuracy','cup','personal','key7'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
+ if(r.mode==='bachillerato'&&r.bachStats?.rules===2){row.bachStats=normalizeBachStats(r.bachStats)||{rules:2}}
+ if(r.mode==='bingo'&&r.bingoStats?.rules===2){row.bingoStats=normalizeBingoStats(r.bingoStats)||{rules:2}}
+ if(r.mode==='ludo'&&r.ludoStats?.rules===2){row.ludoStats=normalizeLudoStats(r.ludoStats)||{rules:2}}
+ if(r.mode==='trivia'&&r.triviaStats?.rules===2){row.triviaStats=normalizeTriviaStats(r.triviaStats)||{rules:2}}
+ if(r.mode==='party'&&r.partyStats?.rules===2){row.partyStats=normalizePartyStats(r.partyStats)||{rules:2}}
+ if(r.mode==='balance'&&r.balanceStats?.rules===2){row.balanceStats=normalizeBalanceStats(r.balanceStats)||{rules:2}}
+ if(r.mode==='stroop'&&r.stroopStats?.rules===2){row.stroopStats=normalizeStroopStats(r.stroopStats)||{rules:2}}
+ if(r.mode==='impostor'&&r.spyStats?.rules===2){row.spyStats=normalizeSpyStats(r.spyStats)||{rules:2}}
+ if(r.mode==='golf'&&r.golfStats?.rules===2){row.golfStats=normalizeGolfStats(r.golfStats)||{rules:2}}
+ if(r.mode==='pool'&&r.poolStats?.rules===2){row.poolStats=normalizePoolStats(r.poolStats)||{rules:2}}
+ if(r.mode==='domino'&&r.dominoStats?.rules===2){row.dominoStats=normalizeDominoStats(r.dominoStats)||{rules:2}}
+ if(r.mode==='bowling'&&r.bowlingStats?.rules===2){row.bowlingStats=normalizeBowlingStats(r.bowlingStats)||{rules:2}}
+ if(r.mode==='race'&&r.saltoStats?.rules===2){row.saltoStats=normalizeSaltoStats(r.saltoStats)||{rules:2}}
  if(r.mode==='motor'&&r.motorStats?.rules===2){row.motorStats=normalizeMotorStats(r.motorStats)||{rules:2}}
  if(r.mode==='football'&&r.final&&r.footballStats?.rules===2){row.footballStats=normalizeFootballStats(r.footballStats)||{rules:2,completed:false}}
  if(r.mode==='blind'&&r.final&&r.blindStats?.rules===2){row.blindStats=normalizeBlindStats(r.blindStats)||{rules:2,completed:false}}

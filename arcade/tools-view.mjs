@@ -1,3 +1,4 @@
+import {pulseTool} from './pulse-tools.mjs'
 import {renderLifeTool} from "./life-tool.mjs";
 import {renderCountdownTool} from './countdown-tool.mjs';
 import {renderShoppingTool} from './shopping-tool.mjs';
@@ -21,6 +22,10 @@ import {cleanShareURL,sharePayload} from './share.mjs';
 const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
 
 export const TOOL_CATALOG=Object.freeze([
+ {id:'calculadora',new:true,title:'Calculadora rápida',desc:'Suma, resta, multiplica y divide con decimales.',kind:'Sin conexión',cover:'tool-calculator.svg',keywords:'matemáticas calcular números operaciones'},
+ {id:'conversor',new:true,title:'Conversor de medidas',desc:'Convierte longitud, masa y temperatura.',kind:'Sin conexión',cover:'tool-converter.svg',keywords:'unidades grados celsius metros centímetros kilogramos'},
+ {id:'entre-fechas',new:true,title:'Días entre fechas',desc:'Calcula la diferencia de calendario entre dos fechas.',kind:'Sin conexión',cover:'tool-date-diff.svg',keywords:'fechas días semanas diferencia calendario'},
+
  {id:'vida',new:true,title:'Tu historia de vida',desc:'Descubre tu edad, estadísticas y qué pasó el día que naciste.',kind:'Parcial sin conexión',cover:'tool-life.svg',keywords:'nacimiento edad historia natal estadísticas curiosidades efemérides noticias'},
  {id: 'encuestas', new:true, title: 'Encuestas', desc: 'Crea votaciones y comparte el resultado en vivo.', kind: 'En línea', cover: 'tool-poll.svg', keywords: 'votos opciones preguntas'},
  {id: 'eventos', new:true, title: 'Organizador de eventos', desc: 'Invita a tu grupo y recibe confirmaciones de asistencia.', kind: 'En línea', cover: 'tool-event.svg', keywords: 'asistencia confirmar agenda reuniones invitados'},
@@ -87,6 +92,7 @@ function renderToolPage(root,selected,onBack){
    root.querySelector('#tools-back').onclick=onBack;
    root.querySelector('#tool-detail-share').onclick=()=>sharePayload({title:t.title+' · GameQuiz',text:'Mira esta herramienta: '+t.title+' 🛠️',url:toolURL(location.href,selected)},'Comparte '+t.title);
  };
+ const pulseMap={calculadora:'calculator',conversor:'converter','entre-fechas':'date-counter'};if(Object.hasOwn(pulseMap,selected)){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();return {destroy:pulseTool(root.querySelector('#extra-tool-root'),pulseMap[selected])}}
  const newTool={vida:renderLifeTool,'contador':renderCountdownTool,'compras':renderShoppingTool,'pdf':renderPdfTool,'escaner':renderScannerTool,'eventos':renderEventTool,'encuestas':renderPollTool,ruleta:renderWheelTool,sorteos:renderRaffleTool,gastos:renderExpensesTool,torneos:renderTournamentTool,cronometro:renderTimerTool,memes:renderMemeTool}[selected];
  if(newTool){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();return newTool(root.querySelector('#extra-tool-root'));}
  if(selected==='dados'||selected==='amigo-secreto'){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();const slot=root.querySelector('#extra-tool-root');if(selected==='dados')return renderDiceTool(slot);else return renderSecretSanta(slot)}

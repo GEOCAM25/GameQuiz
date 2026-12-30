@@ -81,7 +81,7 @@ test('rank favours finish time then distance and fewer crashes, never phantom vi
 });
 test('modern challenge URL carries actual seeded route/pace; legacy 1/2 links unchanged; never exposes session',()=>{
  const r=createMatch({code:'SOLO',seed:42,settings:{mode:'cross',crossRoute:'lagoon',crossPace:'turbo'}});addPlayer(r,players[0],at);begin(r,at);
- const url=challengeURL('https://game.local/?room=ABC&token=SECRET','cross',r,1234),p=parseChallenge(url);assert.equal(p.config.rushVersion,3);assert.equal(p.config.crossRoute,'lagoon');assert.equal(p.config.crossPace,'turbo');assert.equal(p.config.challengeSeed,42);assert.ok(!url.includes('SECRET')&&!url.includes('ABC'));
+ const url=challengeURL('https://game.local/?room=ABC&token=SECRET','cross',r,1234),p=parseChallenge(url);assert.equal(p.config.rushVersion,4);assert.equal(p.config.crossRoute,'lagoon');assert.equal(p.config.crossPace,'turbo');assert.equal(p.config.challengeSeed,42);assert.ok(!url.includes('SECRET')&&!url.includes('ABC'));
  const other=createMatch({code:'SOLO',seed:p.config.challengeSeed,settings:p.config});addPlayer(other,players[0],at);begin(other,at);assert.deepEqual(other.rush.lanes,r.rush.lanes);
  for(const version of [1,2]){const old=parseChallenge('https://game.local/?juego=cross&serie=42&marca=500&reglas='+version);assert.equal(old.config.rushVersion,version);const q=createMatch({code:'SOLO',seed:42,settings:old.config});addPlayer(q,players[0],at);begin(q,at);assert.equal(q.rush.crossRules,undefined);assert.deepEqual(q.rush.lanes,crossCourse(42,version));}
 });

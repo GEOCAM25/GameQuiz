@@ -1,0 +1,65 @@
+/* Pool v2: scalable, explicit controls supplement the classic flick gesture. */
+.pool-v2 .pv-title{min-width:0;flex:1}.pool-v2 .pv-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pool-v2 #pv-frame{font-size:.72em;color:#e9dba7;font-weight:650}
+.pool-v2 .table-head button{min-width:44px;min-height:44px}
+.pool-v2 .table-head #pool-contact{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pool-v2 .pv-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;padding:6px 8px}
+.pool-v2 .table-cameras{grid-column:1/-1;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain;gap:4px}
+.pool-v2 .table-cameras button{min-height:44px;min-width:44px;white-space:nowrap;flex:none;font-size:12px;padding:4px 7px}
+.pv-aim{display:grid;grid-column:1/-1;grid-template-columns:44px minmax(70px,1fr) 44px;align-items:center;gap:5px}
+.pv-aim button{min-width:44px;height:44px;border-radius:9px;border:1px solid #b8baa6;background:#fffaf1;color:#233b35;font-weight:900}
+.pv-aim label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;font-weight:850;gap:3px}
+.pv-aim label input{grid-column:1/-1;min-width:0;width:100%;height:25px;touch-action:pan-x}
+.pv-spin{grid-column:1/-1;border:1px solid #b5b7a6;border-radius:9px;padding:3px 6px;color:#244334}
+.pv-spin summary{cursor:pointer;font-weight:850;font-size:13px;min-height:34px;line-height:34px}
+.pv-spin summary span{font-size:11px;font-weight:650;float:right}
+.pv-spin-grid{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:5px}.pv-spin-grid label{display:grid;font-size:11px;font-weight:750;gap:2px;min-width:0}.pv-spin-grid input{width:100%;min-width:0;touch-action:pan-x}.pv-spin-grid button{min-height:44px;padding:4px 6px;font-size:11px;border:1px solid #a9b6a3;border-radius:9px;background:#fffced;color:#214839}
+.pv-call{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:12px;font-weight:900}.pv-call[hidden]{display:none}.pv-call select{min-height:44px;border-radius:9px;border:1px solid #9eb4a1;background:#fffaf0;padding:5px;max-width:180px}
+.pv-action{display:flex;grid-column:1/-1;gap:6px}.pv-action button{min-height:46px;flex:1;font-weight:850}.pv-action button[hidden]{display:none}
+.pool-v2 .flick-panel{grid-column:1/-1;margin:0;min-height:34px}
+.pv-replay-tag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#182c22df;border:1px solid #d4bc7d;color:#fff2cc;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:900;z-index:5}
+.pv-modal{position:fixed;inset:0;background:#101d25db;z-index:40;display:grid;place-items:safe center;overflow:auto;padding:12px;color:#24392d}
+.pv-modal[hidden]{display:none}.pv-modal section{width:min(430px,100%);background:linear-gradient(145deg,#fcfbef,#edf5e4);border:1px solid #d6e3c4;border-radius:18px;box-shadow:0 12px 34px #0008;padding:16px;text-align:center}
+.pv-modal h2{margin:6px 0 8px;font-size:24px}.pv-modal p{font-size:14px;line-height:1.4;margin:8px 0}
+.pv-result-scores{display:grid;grid-template-columns:1fr 1fr;gap:7px}.pv-result-scores span{display:grid;background:#dfeeda;border-radius:11px;padding:9px;gap:2px;min-width:0}.pv-result-scores b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pv-result-scores strong{font-size:28px;color:#245d45}
+.pv-result-actions{display:grid;gap:6px;margin-top:8px}.pv-result-actions button{min-height:46px}
+.pool-v2 button:focus-visible,.pool-v2 input:focus-visible,.pool-v2 canvas:focus-visible{outline:3px solid #f0d77c;outline-offset:2px}
+@media(min-width:780px) and (min-height:550px){.pool-v2 .pv-controls{grid-template-columns:minmax(220px,1.4fr) minmax(220px,1fr) minmax(150px,.7fr);align-items:center}.pool-v2 .table-cameras{grid-column:1/-1}.pv-aim,.pv-spin,.pv-action{grid-column:auto}.pv-call{grid-column:1/-1}.pool-v2 .flick-panel{grid-column:1/-1}}
+@media(max-width:480px){.pool-v2 .table-head{gap:4px}.pool-v2 .table-head #pool-contact{display:none!important}.pool-v2 .table-head small{font-size:9px}.pool-v2 .pv-controls{padding:4px 6px;gap:4px}.pool-v2 .table-cameras{gap:3px}.pool-v2 .table-cameras button{font-size:11px;padding:3px 5px}.pv-spin summary{line-height:28px;min-height:34px}.pool-v2 .flick-panel small{display:none}}
+@media(max-width:360px), (max-height:620px) and (orientation:portrait){.pool-v2 .flick-panel{display:none}.pool-v2 .pv-spin-grid{grid-template-columns:1fr 1fr}.pv-spin-grid button{grid-column:1/-1;min-height:44px}.pool-v2 .table-head small{letter-spacing:.04em}.pool-v2 .table-status{font-size:11px}}
+@media(max-height:535px) and (orientation:landscape){.pool-v2 .pv-controls{display:flex;flex-direction:column;align-items:stretch;overflow:auto;justify-content:flex-start;gap:5px;min-height:0}.pool-v2 .table-cameras{flex-wrap:wrap;overflow:visible}.pool-v2 .table-cameras button{min-height:44px;min-width:44px;flex:1}.pool-v2 .pv-aim{grid-template-columns:44px minmax(35px,1fr) 44px}.pool-v2 .pv-spin-grid{grid-template-columns:1fr}.pool-v2 .flick-panel{display:none}}
+@media(prefers-reduced-motion:reduce){.pool-v2 *{animation:none!important;transition:none!important}}
+.pool-v2 .table-view #pool-contact{position:absolute;top:6px;left:6px;z-index:4;pointer-events:none;max-width:calc(100% - 12px);font-size:11px;line-height:1.1;background:#102e24ee}
+@media(max-width:480px){.pool-v2 .table-view #pool-contact{top:4px;left:4px;font-size:10px;padding:3px 6px}.pool-v2 .table-view #pool-contact b{width:20px;height:20px}.pool-v2 .table-view #pool-contact i{font-size:9px;width:12px;height:12px}}
+.pv-spin-grid{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto}
+.pv-spin-ball{position:relative;width:60px;height:60px;aspect-ratio:1;border-radius:50%!important;border:2px solid #a8b4a5!important;background:radial-gradient(circle at 32% 26%,#fff 0,#f8f5e9 35%,#d5d9ce 83%,#b2b9a9)!important;padding:0!important;touch-action:none}
+.pv-spin-ball::before,.pv-spin-ball::after{content:"";position:absolute;left:50%;top:50%;width:76%;height:1px;transform:translate(-50%,-50%);background:#647a6977}.pv-spin-ball::after{transform:translate(-50%,-50%) rotate(90deg)}
+.pv-spin-ball i{position:absolute;left:calc(50% + var(--sx,0%));top:calc(50% + var(--sy,0%));width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#cb3e42;transform:translate(-50%,-50%);box-shadow:0 0 3px #38241e}
+@media(max-width:480px) and (orientation:portrait){
+ .pool-v2 .flick-panel{display:none}
+ .pool-v2 .pv-spin:not([open]){grid-column:1;min-height:44px;padding:0 5px}
+ .pool-v2 .pv-spin:not([open]) summary{min-height:42px;line-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pool-v2 .pv-spin:not([open]) summary span{float:none;font-size:10px;margin-left:3px}
+ .pool-v2 .pv-action{grid-column:2}
+ .pool-v2 .pv-spin[open]{grid-column:1/-1}
+ .pool-v2 .pv-spin[open]~.pv-action{grid-column:1/-1}
+ .pool-v2 .pv-spin-grid{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr)}
+ .pool-v2 .pv-spin-grid button#pv-spin-reset{grid-column:1/-1}
+ .pool-v2 .pv-spin-ball{width:56px;height:56px}
+ .pool-v2 .table-cameras{overflow-x:auto}
+ .pool-v2 .table-cameras button{min-width:44px}
+}
+@media(max-width:360px) and (orientation:portrait){.pool-v2 .table-score>div{padding:4px 6px;gap:2px}.pool-v2 .pool-score-tray{display:none}.pool-v2 .pool-player-detail{font-size:11px}.pool-v2 .table-head button{min-height:44px}}
+@media(max-height:535px) and (orientation:landscape){.pv-spin-grid{grid-template-columns:1fr}.pv-spin-ball{justify-self:center}.pool-v2 .table-cameras button{min-width:44px}}
+/* Keep the table sized while the touch control is expanded. */
+@media(max-width:480px) and (orientation:portrait){
+ .pool-v2 .pv-controls{position:relative;overflow:visible;z-index:6}
+ .pool-v2 .table-cameras{justify-content:flex-start;scrollbar-width:thin}
+ .pool-v2 .pv-spin[open]{grid-column:1;min-height:44px;padding:0 5px}
+ .pool-v2 .pv-spin[open] summary{line-height:42px;min-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pool-v2 .pv-spin[open] summary span{float:none;display:inline;margin-left:3px;font-size:10px}
+ .pool-v2 .pv-spin[open]~.pv-action{grid-column:2}
+ .pool-v2 .pv-spin-grid{position:absolute;bottom:calc(100% + 4px);left:0;right:0;padding:8px;background:#f8f0dc;border:1px solid #cfba83;box-shadow:0 5px 14px #122c2ca0;border-radius:12px;z-index:10;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:4px}
+ .pool-v2 .pv-spin-grid #pv-spin-reset{grid-column:1/-1;min-height:36px}
+}
+@media(max-width:480px) and (orientation:portrait){.pool-v2 .pv-spin-grid #pv-spin-ball{grid-column:auto;align-self:center}}

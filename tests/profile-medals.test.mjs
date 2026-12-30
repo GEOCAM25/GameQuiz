@@ -56,3 +56,16 @@ test('cross medallas list the four fair goal-related achievements without coordi
  const markup=gameMedalsSection([g]);assert.match(markup,/24\/24/);assert.match(markup,/Llegué a la meta/);assert.match(markup,/Corredor relámpago/);assert.match(markup,/Intacto/);assert.match(markup,/Explorador urbano/);
  assert.match(publicHTML({name:'Cruce QA',summary:{completed:3,wins:1,bestGames:[g]}}),/3\/3 rutas/);
 });
+
+test('Salto Turbo medals and opt-in public aggregates are displayed without private proofs',async()=>{
+ const {gameMedalsSection,publicHTML}=await import('../arcade/leaderboard.mjs')
+ const g={mode:'race',completed:2,wins:1,score:5000,saltoRaces:9,saltoQualified:6,saltoClean:2,saltoPads:12,saltoSaves:8,saltoCups:1,saltoExpert:0}
+ const own=gameMedalsSection([g]);assert.match(own,/6 metas/);assert.match(own,/Primera meta · Ganado/);assert.match(own,/Experto supersónico · Pendiente/)
+ const shared=publicHTML({name:'Turbo QA',summary:{completed:2,wins:1,bestGames:[g]}});assert.match(shared,/6 metas/);assert.doesNotMatch(shared,/"proof"|"keys"/)
+})
+
+test('Bowling v2 shows six pending/earned medals without private shot controls',async()=>{
+ const {gameMedalsSection,publicHTML}=await import('../arcade/leaderboard.mjs'),g={mode:'bowling',completed:3,wins:1,score:500,bowlRolls:35,bowlStrikes:13,bowlSpares:11,bowlSplitMade:1,bowlClean:2,bowlHigh:208,bowlPerfect:0}
+ const own=gameMedalsSection([g]);assert.match(own,/13 strikes/);assert.match(own,/Primer strike · Ganado/);assert.match(own,/Club de 200 · Ganado/);assert.match(own,/Partida perfecta · Pendiente/)
+ const shared=publicHTML({name:'Bowling QA',summary:{completed:3,wins:1,bestGames:[g]}});assert.match(shared,/208 récord normal/);assert.doesNotMatch(shared,/controls|positions/)
+})

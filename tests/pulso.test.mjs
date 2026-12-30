@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {machine,cartridge} from '../arcade/pulse-retro.mjs'
-import {tv,stations} from '../arcade/pulse-live.mjs'
+import {tv,stations,tvSource} from '../arcade/pulse-live.mjs'
 import {quick,stream,pulseId,originals} from '../arcade/pulse-list.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {profileAPI,createSQLiteProfileDB} from '../hosting/profiles.mjs'
@@ -14,8 +14,8 @@ test('Pulso · cada publicación tiene una ruta propia y abre desde un enlace',(
  assert.equal(pulseId('#feel'),'')
 })
 test('Pulso · cada emisora incluye respaldo HTTPS y un identificador de proveedor',()=>{
- for(const row of [...tv,...stations])assert.match(row[3],/^https:\/\//)
- for(const row of tv)assert.match(row[2],/^UC[a-zA-Z0-9_-]{22}$/)
+ for(const row of tv.filter(x=>x.kind!=='local')){assert.match(row.site,/^https:\/\//);assert.match(row.key,row.kind==='live'?/^UC[a-zA-Z0-9_-]{22}$/:/^[a-zA-Z0-9_-]{11}$/);const u=new URL(tvSource(row,'https://game.local'));assert.equal(u.searchParams.get('autoplay'),'1');assert.equal(u.searchParams.get('playsinline'),'1');assert.equal(u.searchParams.get('mute'),'1')}
+ for(const row of stations)assert.match(row[3],/^https:\/\//)
  for(const row of stations)assert.match(row[2],/^[a-z0-9-]+$/)
 })
 test('Bit 64 · el programa de estrellas se puede completar y los meteoros quitan vidas',()=>{

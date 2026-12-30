@@ -31,7 +31,7 @@ test('38 modalidades y sus portadas',()=>{
  assert.equal(MODES.length,38)
  for(const {id} of MODES){
   assert.ok(existsSync('arcade/media/'+id.replace(/-online$/,'')+(id==='football'?'.svg':'.webp')))
-  if(id==='cruci'){assert.equal(JSON.parse(readFileSync('data/cruci-chile.json')).levels.length,20);continue}
+  if(id==='cruci'){assert.equal(JSON.parse(readFileSync('data/cruci-chile.json')).levels.length,40);continue}
   if(MODES.find(m=>m.id===id).soloOnly)continue
   const room=start(id,['duel-online','pool','snake-online'].includes(id)?2:3)
   tick(room,3000)

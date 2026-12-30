@@ -119,3 +119,28 @@ test('un módulo antiguo servido con la URL de la versión nueva no activa el ca
  h.stale.clear();await h.event('install');assert.equal(h.waiting,true);h.offline();
  assert.match(await (await h.dispatch('arcade/rush-meta.mjs?v='+version)).text(),/rushLobbyInfo/);
 });
+
+test('Salto Turbo v2: pista, mallas, CSS y progreso exactos tras instalación offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length
+ for(const path of ['arcade/race-modern.mjs','arcade/race.mjs','arcade/course.mjs','arcade/sports.mjs','arcade/salto-obstacle-models.mjs','arcade/salto-progress.mjs','arcade/salto-remaster.css','arcade/media/race.webp','arcade/progress.mjs','arcade/engine.mjs','arcade/levels.mjs','arcade/leaderboard.mjs']){
+  const response=await h.dispatch(path+'?v='+version);assert.equal(response.status,200,path);assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(path))
+ }
+ assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/race',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})
+
+test('Bowling v2 · new physics, models, controls and personal progress load after offline install',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const previous=h.calls.length
+ for(const p of ['arcade/bowling-modern.mjs','arcade/bowling.mjs','arcade/bowling-models.mjs','arcade/bowling-view.mjs','arcade/bowling-progress.mjs','arcade/bowling-remaster.css','arcade/media/bowling.webp','arcade/audio.mjs','arcade/leaderboard.mjs','arcade/levels.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}
+ assert.equal(h.calls.length,previous);assert.equal(h.dispatch('api/action',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})
+
+test('Balanza v2 · escala, retos, Pulso y progreso se instalan offline con bytes exactos',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;
+ for(const p of ['arcade/balance-modern.mjs','arcade/balance-view.mjs','arcade/balance-remaster.css','arcade/balance-progress.mjs','arcade/pulse-balance.mjs','arcade/media/balance.webp','arcade/pulse-list.mjs','arcade/engine.mjs','arcade/practice.mjs','arcade/round.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}
+ assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/action',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined);
+})
+
+test('Party Mix v2 · playlist, progresos, Pulso y portada se leen offline desde los bytes de versión',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const n=h.calls.length;for(const p of ['arcade/party-modern.mjs','arcade/party-progress.mjs','arcade/party-remaster.css','arcade/pulse-party.mjs','arcade/media/party.webp','arcade/engine.mjs','arcade/round.mjs','arcade/pulse-list.mjs','arcade/balance-view.mjs','arcade/stroop-modern.mjs']){const res=await h.dispatch(p+'?v='+version);assert.equal(res.status,200,p);assert.deepEqual(Buffer.from(await res.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,n);assert.equal(h.dispatch('api/action',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});
+
+test('Súper Trivia v2 · diagramas originales, retos, progreso y Pulso instalados con bytes exactos',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/trivia-modern.mjs','arcade/trivia-didactic.mjs','arcade/trivia-visual-bank.mjs','arcade/trivia-progress.mjs','arcade/trivia-images.mjs','arcade/trivia-remaster.css','arcade/pulse-trivia.mjs','arcade/media/trivia.webp','arcade/reference/trivia-visual/card-01.svg','arcade/reference/trivia-visual/card-38.svg','arcade/reference/trivia-visual/card-50.svg']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/action',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});
+test('Maestro del Frío · nueve retos, arte original y juego Pulso permanecen disponibles offline',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/frio-core.mjs','arcade/pulse-frio.mjs','arcade/frio.css','arcade/media/frio-ac.webp','arcade/media/frio-tecnico.webp','arcade/pulse-list.mjs','arcade/pulse-games.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/profile/feed',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});

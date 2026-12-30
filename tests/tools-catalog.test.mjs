@@ -11,7 +11,7 @@ test('Inicio y juegos no muestran utilidades; cada herramienta tiene portada y t
  const all=homeHTML(true,'all')
  assert.doesNotMatch(all,/data-tool=|tool-home-panel/)
  const html=toolsCatalogHTML()
- assert.equal(TOOL_CATALOG.length,17)
+ assert.equal(TOOL_CATALOG.length,20)
  for(const tool of TOOL_CATALOG){
    assert.ok(isTool(tool.id));assert.ok(!MODES.some(m=>m.id===tool.id))
    assert.ok(html.includes('data-tool="'+tool.id+'"'))
@@ -27,7 +27,7 @@ test('Búsqueda sin tildes, por títulos, descripciones y palabras relacionadas'
  assert.deepEqual(findTools('cumpleanos').map(t=>t.id),['contador','invitacion'])
  assert.deepEqual(findTools('tres dados').map(t=>t.id),['dados'])
  assert.equal(findTools('zzzzz').length,0)
- assert.equal(findTools('').length,17)
+ assert.equal(findTools('').length,20)
 })
 test('Cada enlace abre solo una herramienta válida y no incluye datos privados',()=>{
  for(const tool of TOOL_CATALOG){

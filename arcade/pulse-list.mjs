@@ -1,17 +1,86 @@
 export const originals={
+ hoops:['Canasta orbital','Tira hacia atrás y suelta. Encesta cinco veces.','Deportes'],
+ reef:['Pesca pirata','Baja la pinza y atrapa el tesoro. Evita las botas.','Arcade'],
+ gems:['Jardín de gemas','Revienta grupos del mismo color antes de quedarte sin turnos.','Ingenio'],
+ fireflies:['Luces del bosque','Mira el orden y repite la secuencia de luciérnagas.','Memoria'],
+ 'maestro-frio':['Maestro del Frío','Instala, limpia y enfría con el técnico del taller. Tres contratos rápidos, sin sala.','Simulación'],
+ 'party-quick':['Fiesta exprés','Ocho retos de memoria, cálculo, reflejos y mucho más. Sin sala.','Didáctico'],
+ 'balance-quick':['Balanza exprés','Equilibra los platillos, descubre pesos y resuelve operaciones en ocho retos sin sala.','Didáctico'],
+ 'impostor-quick':['Agencia Lupa','Cinco casos de deducción contra personajes CPU, sin sala.','Didáctico'],
  meadow:['Me quiere…','Elige una margarita y quita los pétalos.','Jardín'],
- tv:['Televisión','TV chilena y noticias del mundo.','En vivo'],
+ tv:['Televisión','Enciende la señal oficial: noticias, dibujos y ciencia.','TV'],
  neon:['Fuga de neón','Toca para saltar. Supera los 18 obstáculos.','Arcade'],
  aurora:['Aurora austral','Dibuja luz en el cielo y guarda tu obra.','Taller'],
  retro:['Bit 64','Consola CHIP-8 y cartuchos locales.','Retro'],
- radio:['Sintonía','Elige una radio chilena.','En vivo'],
- cake:['Luna de azúcar','Muerde, mejora tu equipo y descubre lunas.','Arcade'],
+ radio:['Sintonía','Elige una radio chilena.','Radio'],
+ cake:['Luna de azúcar','Toca para comer las cuatro tortas.','Arcade'],
  casefile:['El último tren','Cruza las pistas y resuelve el misterio.','Historias'],
  road:['Turno de noche','Cambia de carril y evita el tráfico.','Arcade'],
  luck:['Oráculo','Mezcla tu suerte del día.','Azar'],
- central:['Central de rescate','Resuelve llamadas ficticias.','Historias']
-}
-export const quick=['odd','fruit','tower','crown','floor','cross','bomb']
-export const stream=['meadow','tv','neon','aurora','retro','odd','radio','cake','fruit','casefile','road','tower','luck','cross','central','crown','floor','bomb']
-export const pulseId=hash=>/^#pulso(?:\/([a-z0-9-]+))?$/.exec(hash)?.[1]||''
-
+ central:['Central de rescate','Resuelve llamadas ficticias.','Historias'],
+ 'duel-online':['Duelo relámpago','Cinco preguntas rápidas contra la máquina, sin sala.','Didáctico'],
+ trivia:['Trivia exprés','Ocho preguntas de cultura, aprendizaje o pistas visuales. Sin sala.','Didáctico'],
+ numbers:['Mente matemática','Practica sumas, restas y tablas en rondas cortas.','Didáctico'],
+ sequence:['Patrones al vuelo','Completa secuencias numéricas y desarrolla tu lógica.','Didáctico'],
+ stroop:['Color o palabra','Ocho retos rápidos: identifica tinta, palabra o figura. Tres niveles sin sala.','Didáctico'],
+ words:['Palabras amigas','Encuentra sinónimos, antónimos y significados.','Didáctico'],
+ memory:['Parejas flash','Descubre seis parejas de animales y ejercita tu memoria.','Didáctico'],
+ snake:['Serpiente mini','Come frutas y evita tu cola en una partida de 45 segundos.','Arcade'],
+ 'sliding-puzzle':['Rompecabezas flash','Ordena las ocho fichas moviéndolas al espacio vacío.','Didáctico'],
+ 'eco-sort':['Clasifica y recicla','Identifica de qué material son los residuos.','Didáctico'],
+ reaction:['Atrapa estrellas','Toca la estrella correcta sin caer en los señuelos.','Arcade'],
+ 'calculator':['Calculadora rápida','Suma, resta, multiplica y divide al instante.','Herramienta'],
+ 'converter':['Conversor de medidas','Convierte longitudes, peso y temperatura.','Herramienta'],
+ 'date-counter':['Contador de días','Calcula días entre dos fechas o hasta una fecha elegida.','Herramienta']
+};
+export const quick=['odd','fruit','tower','crown','floor','cross','bomb'];
+export const pulseTools=['calculator','converter','date-counter'];
+export const stream=['hoops','maestro-frio','tv','reef','meadow','duel-online','fireflies','neon','numbers','snake','aurora','retro','odd','radio','cake','gems','memory','sliding-puzzle','fruit','casefile','impostor-quick','balance-quick','party-quick','trivia','road','tower','sequence','luck','cross','words','eco-sort','central','crown','stroop','floor','reaction','bomb',...pulseTools];
+// Legacy deep links for full-room posts now land in equivalent no-room quick play.
+const aliases={'duel':'duel-online','snake-online':'snake','impostor':'impostor-quick','balance':'balance-quick','party':'party-quick'};
+export const resolvePulse=id=>stream.includes(id)?id:(Object.hasOwn(aliases,id)?aliases[id]:'');
+export const pulseId=hash=>{const id=/^#pulso(?:\/([a-z0-9-]+))?$/.exec(hash)?.[1]||'';return id};
+const authors={
+ hoops:['Astro Dunk','astro.dunk','🏀','#fd9338','#54235f'],
+ reef:['Puerto Coral','puerto.coral','🐠','#29d7bc','#2860a5'],
+ gems:['Prisma','prisma.gemas','💎','#dc5cba','#3852c4'],
+ fireflies:['Bosque Lucero','luci.luz','💡','#a6c642','#146072'],
+ 'maestro-frio':['Taller Polar','taller.polar','❄','#37b7c4','#155269'],
+ 'party-quick':['Fiesta de Pixel','fiesta.pixel','✦','#b34eb4','#4058a2'],
+ 'balance-quick':['Taller de Números','taller.balanza','⚖','#d2944c','#356d68'],
+ 'impostor-quick':['Agencia Lupa','lupa.misterio','🔍','#b4a0ee','#4a3670'],
+ meadow:['Jardín de Lía','lia.jardin','🌼','#d5a92d','#466c3d'],
+ tv:['Guía de televisión','pulso.tv','▣','#c83e62','#533d92'],
+ neon:['Neo Pixel','neo.pixel','⚡','#04c7e8','#6031d9'],
+ aurora:['Luz Austral','luz.austral','◈','#38c3a7','#5a4a99'],
+ retro:['Bit Cometa','bit.cometa','🎮','#8152cd','#33265c'],
+ radio:['Onda Chilena','onda.pulso','◉','#c25a40','#633d80'],
+ cake:['Pastelería Luna','luna.dulce','🍰','#fa9baf','#8143ac'],
+ casefile:['Agencia Faro','agencia.faro','🔎','#d58c46','#4b344e'],
+ road:['Rutas de Max','max.rutas','🏎','#f89d32','#233768'],
+ luck:['Astro Nube','astro.nube','✧','#565ed7','#a74483'],
+ central:['Historias de Tati','tati.historias','✚','#cc514a','#493f76'],
+ 'duel-online':['Club Relámpago','club.relampago','⚔','#ef782f','#8435b5'],
+ trivia:['Aula Chispa','aula.chispa','?','#32a28c','#35518e'],
+ numbers:['Mateo Numérico','mateo.numeros','＋','#1e92bb','#184d83'],
+ sequence:['Taller Lógico','taller.logico','▦','#dca03b','#7750b2'],
+ stroop:['Paleta Violeta','paleta.violeta','🎨','#e65074','#6246a8'],
+ words:['Biblioteca Nube','nube.lee','Aa','#61a781','#397977'],
+ memory:['Bichos de Meli','meli.memoria','🐾','#e79e52','#488279'],
+ snake:['Serpientes de Sol','sol.serpiente','🐍','#43ae72','#276d77'],
+ 'sliding-puzzle':['Piezas de Lolo','lolo.piezas','▧','#d89252','#6f4b9e'],
+ 'eco-sort':['Eco Aula','eco.aula','♻','#48b97a','#2b7b82'],
+ reaction:['Órbita Flash','orbita.flash','★','#5c91ea','#5633b6'],
+ odd:['Ojo de Lince','ojo.lince','👁','#f4b34d','#8a4f78'],
+ fruit:['Fruta Turbo','fruta.turbo','🍉','#e34e55','#459b6e'],
+ tower:['Bloque Estudio','bloque.studio','▥','#646acd','#394965'],
+ crown:['Reino Brillante','reino.brillante','♛','#d7a637','#814d74'],
+ floor:['Club Saltamontes','club.salto','✦','#8acf5a','#278a93'],
+ cross:['Cruce de Kiko','kiko.cruza','↟','#2ca993','#215c65'],
+ bomb:['Chispa Arcade','chispa.arcade','💥','#f36e41','#94265b'],
+ calculator:['Mesa Útil','mesa.util','＝','#2c95b5','#343d6b'],
+ converter:['Medida Clara','medida.clara','↔','#84af58','#385a8c'],
+ 'date-counter':['Calendario Sol','calendario.sol','▣','#e6a04b','#6175bb']
+};
+// These are fictional editorial creator identities for Pulso, not impersonated real accounts.
+export const pulseCreator=id=>{const a=authors[id]||authors.trivia;return {name:a[0],handle:a[1],icon:a[2],colors:[a[3],a[4]],editorial:true}};

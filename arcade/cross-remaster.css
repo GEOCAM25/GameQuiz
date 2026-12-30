@@ -81,3 +81,40 @@ body.in-match[data-game="cross"] .chat-drawer{top:51px;bottom:auto;right:0;max-h
  .feel-page[data-feel-game="cross"] .feel-card :is(h2,p,.feel-go,.feel-cross-setup){grid-column:2;margin:0}
 }
 .rush-screen.rush-cross.cross-finale .cross-stage{border-color:#d6c45e;box-shadow:0 0 0 3px #f9e58f8c,0 0 23px #ffeaa77a;transition:box-shadow .2s}
+/* Explicit cardinal pad for one-finger play on iPhone and inside nested Pulso. */
+.rush-screen .cross-modern .cross-stick.stick13{width:clamp(78px,13dvh,112px);height:clamp(78px,13dvh,112px);touch-action:none}
+.cross-dpad{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px;width:min(160px,45%);flex:none;touch-action:none}
+.rush-screen .cross-modern .cross-dpad button,.cross-dpad button{width:100%;height:44px;min-width:44px;min-height:44px;max-width:none;max-height:none;border-radius:11px;font-size:22px;line-height:1;display:grid;place-content:center;box-shadow:0 2px #987643,inset 0 1px #fff;padding:0}
+.rush-screen .cross-modern .cross-dpad button[data-cross-dir=up],.cross-dpad button[data-cross-dir=up]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px}
+.cross-dpad button small{font-size:13px!important;line-height:1}
+.pulso .rush-screen .cross-modern .cross-controls{padding:4px 7px;gap:6px;flex-wrap:nowrap;justify-content:space-evenly;touch-action:none}
+.pulso .rush-screen .cross-modern .cross-stick.stick13{width:clamp(76px,17cqh,108px);height:clamp(76px,17cqh,108px)}
+.pulso .rush-screen .cross-modern .cross-info{max-width:100px;min-width:0;font-size:11px}
+@container (width<340px){.pulso .rush-screen .cross-modern .cross-info{display:none}.pulso .rush-screen .cross-modern .cross-dpad{width:46%}}
+@media(max-width:440px){.rush-screen .cross-modern .cross-controls{gap:6px;padding:4px 7px;flex-wrap:nowrap}.rush-screen .cross-modern .cross-info{max-width:100px}.rush-screen .cross-modern .cross-dpad{width:45%}}
+@media(max-width:340px){.rush-screen .cross-modern .cross-info{display:none}.rush-screen .cross-modern .cross-dpad{width:48%}}
+@media(orientation:landscape) and (max-height:560px){
+ .rush-screen.rush-cross .cross-game.cross-modern{grid-template-columns:minmax(97px,.72fr) minmax(0,3fr) minmax(148px,.9fr)}
+ .rush-screen.rush-cross .cross-modern .cross-dpad{grid-area:jump;align-self:center;justify-self:center;width:100%;max-width:156px;min-width:140px;gap:4px;display:grid;grid-template-columns:repeat(3,minmax(44px,1fr))}
+ .rush-screen.rush-cross .cross-modern .cross-dpad button{grid-area:auto;align-self:stretch;justify-self:stretch;width:100%;height:44px;min-width:44px;min-height:44px;padding:0}
+ .rush-screen.rush-cross .cross-modern .cross-dpad button[data-cross-dir=up]{grid-column:1/-1}
+ .rush-screen.rush-cross .cross-modern .cross-stick.stick13{width:clamp(75px,17dvh,100px);height:clamp(75px,17dvh,100px)}
+}
+/* Persistent meaning, not color alone: the legend stays visible in Pulso. */
+.rush-screen.rush-cross .cross-legend{display:flex!important;bottom:3px;max-width:98%;justify-content:center;gap:8px;background:#102e38e8;padding:4px 7px;font-size:clamp(9px,2.35vw,12px);font-weight:800;border:1px solid #e3f9e660;white-space:nowrap}
+.rush-screen.rush-cross .cross-route-line [data-cross-hint]{font-weight:900;line-height:1.18}
+.rush-screen.rush-cross .rush-count b{font-variant-numeric:tabular-nums}
+.cross-modern [data-cross-position]{display:block!important;white-space:nowrap;color:#d5f6c0}
+.cross-modern .cross-route-line b{max-width:53%}
+.cross-modern .cross-route-line [data-cross-hint]{max-width:59%}
+/* Four-way stick. Leave the whole disc available to the same pointer. */
+.cross-modern .cross-stick.stick13{isolation:isolate;overflow:hidden}
+.cross-stick.stick13 i{z-index:2}
+.cross-stick.stick13 span{position:absolute;pointer-events:none;line-height:1;color:#e7e4ff;font-size:clamp(10px,1.7dvh,16px)}
+.cross-stick span:nth-of-type(1){top:4%}
+.cross-stick span:nth-of-type(2){right:4%}
+.cross-stick span:nth-of-type(3){bottom:4%}
+.cross-stick span:nth-of-type(4){left:4%}
+.cross-stick.stick13.grip{border-color:#8cfde5}
+.cross-stick[data-axis=up] span:nth-of-type(1),.cross-stick[data-axis=right] span:nth-of-type(2),
+.cross-stick[data-axis=down] span:nth-of-type(3),.cross-stick[data-axis=left] span:nth-of-type(4){color:#73ffe0;text-shadow:0 0 7px cyan}

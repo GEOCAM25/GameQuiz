@@ -1,0 +1,262 @@
+/* Cruci Quiz Chile v2 · high contrast editorial puzzle, responsive touch layout. */
+body.in-match[data-game="cruci"] #main{max-width:none;width:100%;padding:0;overflow-x:clip}
+.cruci-v2{--cruci-ink:#19393d;--cruci-accent:#13796e;--cruci-gold:#d39332;--cruci-bg:#e6f2ed;--cruci-light:#f9fcf8;--cruci-border:#c6ddd3;--cruci-hero:#bcded0;color:var(--cruci-ink);width:min(980px,100%);margin:auto;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));font-family:inherit}
+.installed.ios-app .cruci-v2{padding-top:var(--bar-top,env(safe-area-inset-top))}
+.cruci-v2[data-cruci-theme=desert]{--cruci-hero:#f5d6a6;--cruci-accent:#8b532c;--cruci-bg:#fff3db}
+.cruci-v2[data-cruci-theme=sea]{--cruci-hero:#bfe7eb;--cruci-accent:#176e85;--cruci-bg:#e7f5f8}
+.cruci-v2[data-cruci-theme=forest]{--cruci-hero:#c6e5bf;--cruci-accent:#356b48;--cruci-bg:#eaf5e5}
+.cruci-v2[data-cruci-theme=mountains]{--cruci-hero:#c6e0e7;--cruci-accent:#2b6378;--cruci-bg:#e9f3f5}
+.cruci-v2[data-cruci-theme=city]{--cruci-hero:#d0dce9;--cruci-accent:#405d8a;--cruci-bg:#edf2fa}
+.cruci-v2[data-cruci-theme=night]{--cruci-hero:#c7d7ef;--cruci-accent:#364b85;--cruci-bg:#ebf0fc}
+.cruci-v2 button{font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cruci-v2 button:focus-visible,.cruci-v2 input:focus-visible,.cruci-v2 .cruci-grid-scroll:focus-visible{outline:3px solid #de971f;outline-offset:2px}
+.cruci-v2 button:disabled{opacity:.52;cursor:not-allowed}
+.cruci-top{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:0 0 9px;color:#fff}
+.cruci-exit,.cruci-open-map{min-height:44px;background:#fff;color:#19393d;border:1px solid #d3ded8;border-radius:13px;box-shadow:0 3px 0 #153e4a35;font-weight:900}
+.cruci-exit{width:44px;font-size:25px;line-height:1}
+.cruci-open-map{padding:0 14px;font-size:14px;white-space:nowrap}
+.cruci-brand{text-align:center;font-size:clamp(16px,3vw,23px);font-weight:950;letter-spacing:.025em;text-shadow:0 2px 5px #0a243b90}.cruci-brand b{color:#f8dc82}
+.cruci-hero{min-height:139px;position:relative;isolation:isolate;overflow:hidden;border-radius:23px 23px 14px 14px;background:linear-gradient(120deg,#fff8e9,var(--cruci-hero));padding:17px 18px;display:flex;align-items:center;box-shadow:0 5px 16px #10293b32}
+.cruci-hero-copy{position:relative;width:72%;z-index:2}
+.cruci-hero h1{margin:5px 0 10px;color:#183b42;font-size:clamp(24px,4vw,36px);line-height:1.02;letter-spacing:-.035em;overflow-wrap:anywhere}
+.cruci-eyebrow{font-size:12px;color:#375862;font-weight:900;letter-spacing:.09em;text-transform:uppercase}
+.cruci-art{position:absolute;right:0;bottom:0;width:min(38%,240px);height:auto;z-index:0;opacity:.93}
+.cruci-tags{display:flex;flex-wrap:wrap;gap:5px}
+.cruci-tags span{font-size:12px;font-weight:850;line-height:1.25;border-radius:8px;padding:5px 7px;background:#ffffffc7;color:#294952;white-space:nowrap}
+.cruci-tags .cruci-time{font-variant-numeric:tabular-nums}
+.cruci-mode-tabs{display:grid;grid-template-columns:1fr 1fr .9fr;gap:6px;margin:10px 0}
+.cruci-mode-tabs button{min-height:44px;border:1px solid #d7e9df;background:#f9fcf9;color:#31474b;border-radius:12px;font-weight:850;font-size:14px;display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;padding:5px}
+.cruci-mode-tabs button[aria-pressed=true]{background:var(--cruci-accent);border-color:var(--cruci-accent);color:#fff}
+.cruci-mode-tabs small{font-size:12px;font-weight:800;border-radius:6px;padding:3px;background:#d9e8df;color:#264f45}
+.cruci-mode-tabs button[aria-pressed=true] small{background:#fff;color:var(--cruci-accent)}
+.cruci-play{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:12px;align-items:start}
+.cruci-board-panel,.cruci-control-panel{background:var(--cruci-light);border:1px solid var(--cruci-border);border-radius:18px;padding:15px;box-shadow:0 5px 0 #17374335;min-width:0}
+.cruci-board-head{display:flex;justify-content:space-between;align-items:center;gap:9px;color:var(--cruci-ink);font-size:15px}
+.cruci-count{font-size:12px;font-weight:800;color:#4e6768;white-space:nowrap}
+.cruci-meter{margin:9px 0;height:7px;border-radius:15px;background:#dcebe4;overflow:hidden}
+.cruci-meter i{height:100%;display:block;width:0;background:linear-gradient(90deg,var(--cruci-accent),#7fc78d);border-radius:15px;transition:width .2s}
+.cruci-secret{display:flex;gap:4px;justify-content:center;margin:0 auto 8px;max-width:100%;flex-wrap:nowrap}
+.cruci-secret span{width:clamp(18px,6vw,38px);height:clamp(22px,6vw,40px);display:grid;place-items:center;background:#e6f4ee;border:1px dashed #a5cbbf;color:#66877d;border-radius:7px;font-weight:900;font-size:clamp(13px,4vw,20px);font-variant-numeric:tabular-nums}
+.cruci-secret span.revealed{background:var(--cruci-accent);color:#fff;border:1px solid var(--cruci-accent);box-shadow:0 2px 0 #0b4f513c}
+.cruci-v2 .cruci-grid-scroll{margin:0 auto;padding:4px 2px 7px;max-width:100%;overflow:auto;overscroll-behavior:contain;max-height:min(54dvh,530px);border-radius:11px;background:var(--cruci-bg)}
+.cruci-v2 .cruci-grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(20px,1fr));gap:3px;width:min(100%,calc(var(--columns)*43px));min-width:calc(var(--columns)*23px - 3px);max-width:none;margin:auto;position:relative}
+.cruci-v2 .cross-cell,.cruci-v2 .cross-gap{width:100%;height:auto;min-height:24px;aspect-ratio:1/1.1;font-weight:900;font-size:clamp(13px,2.4vw,20px)}
+.cruci-v2 .cross-gap{background:transparent;border:none;pointer-events:none}
+.cruci-v2 .cross-cell{display:grid;place-items:center;padding:0;border-radius:6px;border:1px solid #b6d0c1;border-bottom:3px solid #b6d0c1;background:#fff;color:#1c484b;line-height:1;position:relative;outline:none}
+.cruci-v2 .cross-cell.secret{background:#cee4ed;border-color:#93b9ca;border-bottom-color:#93b9ca}
+.cruci-v2 .cross-cell.active-row{background:#fff1cb;border-color:#d6b875;border-bottom-color:#d6b875}
+.cruci-v2 .cross-cell.active-row.secret{background:#d7eaf1;border-color:#87acbe}
+.cruci-v2 .cross-cell.cursor{outline:3px solid #b47a22;outline-offset:-2px;z-index:1}
+.cruci-v2 .cross-cell.solved{background:#cdebd2;border-color:#86ba93;color:#24583a}
+.cruci-v2 .cross-cell.solved.secret{background:#bce4db;color:#235c55;border-color:#81b7ab}
+.cruci-v2 .cross-cell.locked:after{content:'◆';position:absolute;right:2px;bottom:1px;font-size:8px;color:#815d17;line-height:1}
+.cruci-v2 .cross-cell.wrong{background:#ffe3de;color:#a92222;border-color:#d87468;border-bottom-color:#d87468}
+.cruci-v2 .cruci-clue{display:block;background:var(--cruci-bg);border:1px solid var(--cruci-border);border-radius:14px;padding:10px 12px;margin:0;min-height:0}
+.cruci-clue-top{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center;text-align:center}
+.cruci-clue-top button{width:44px;height:44px;border:1px solid #b5d0c7;border-radius:10px;background:#fff;color:var(--cruci-ink);font-size:26px;line-height:1;font-weight:900}
+.cruci-clue-top div{display:grid;gap:2px}
+.cruci-clue-index{font-weight:900;font-size:14px;color:var(--cruci-accent)}
+.cruci-clue-length{font-size:12px;font-weight:800;color:#4e6768}
+.cruci-v2 .cruci-clue-text{font-size:clamp(15px,2vw,18px);font-weight:800;line-height:1.28;margin:8px 0;color:var(--cruci-ink);min-height:2.56em}
+.cruci-current-word{text-align:center;min-height:18px;letter-spacing:.02em;font-size:15px;line-height:1.35;font-weight:900;color:var(--cruci-accent);overflow-wrap:anywhere}
+.cruci-editbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:8px}
+.cruci-editbar button{min-height:44px;border-radius:11px;background:#e1f0e8;color:#254f48;font-size:13px;font-weight:850;padding:4px 3px;border:1px solid #bad9cb}
+.cruci-editbar button[data-cruci-edit=check]{background:var(--cruci-accent);color:#fff;border-color:var(--cruci-accent)}
+.cruci-editbar button[data-cruci-edit=hint]{background:#fff2d1;color:#70501d;border-color:#e0c186}
+.cruci-msg{min-height:18px;margin:6px 0 3px;font-weight:800;font-size:12px;color:#356b48;line-height:1.35}
+.cruci-msg[data-kind=warn]{color:#a02b21}
+.cruci-v2 .cruci-keyboard{display:grid;gap:4px;margin:4px 0 0;width:100%;max-width:none}
+.cruci-key-row{display:flex;gap:3px;justify-content:center;width:100%}
+.cruci-v2 .cruci-keyboard button{flex:1 1 0;min-width:0;width:auto;max-width:46px;height:44px;border:1px solid #bad3c4;border-bottom:3px solid #a9c3b4;border-radius:7px;background:#f4f9f5;color:#214843;box-shadow:none;font-size:16px;font-weight:900;padding:0}
+.cruci-v2 .cruci-keyboard button:active{transform:translateY(1px);background:#d7e9df;border-bottom-width:2px}
+.cruci-v2 .cruci-keyboard .cruci-backspace{max-width:68px;flex:1.4;background:#dae6e8;color:#274b57}
+.cruci-native{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}
+.cruci-native button{min-height:44px;flex:1;white-space:nowrap;border:1px solid #c8dcd3;background:#fff;color:#365a60;border-radius:10px;font-size:13px;font-weight:850}
+.cruci-native input:not([hidden]){flex:1;min-width:90px;height:44px;border:2px solid var(--cruci-accent);border-radius:10px;background:#fff;padding:6px 8px;color:var(--cruci-ink);font-size:16px}
+.cruci-savebar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;margin-top:7px;font-size:11px;color:#4d6a69;font-weight:750}
+.cruci-v2 .cruci-finish{text-align:center;background:linear-gradient(135deg,#fff7db,#f9fcf6);border:1px solid #dbc88b;border-radius:18px;margin:12px auto 0;padding:14px;outline:none;color:var(--cruci-ink);box-shadow:0 5px 0 #17374335}
+.cruci-v2 .cruci-finish h2{font-size:clamp(26px,5vw,38px);margin:4px 0;color:#274e45;letter-spacing:.07em;overflow-wrap:anywhere}
+.cruci-v2 .cruci-finish p{font-weight:800;font-size:14px;color:#496865;margin:5px 0 10px}
+.cruci-stars{font-size:34px;color:#a77218;letter-spacing:5px;line-height:1.1}
+.cruci-finish-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.cruci-finish-actions button{min-height:44px}
+.cruci-map-dialog{color:#19393d;background:#fbfdf9;border:1px solid #bdd9cf;border-radius:18px;width:min(560px,calc(100% - 20px));max-height:min(90dvh,850px);padding:14px;box-shadow:0 20px 70px #0b283d80;overflow:hidden}
+.cruci-map-dialog::backdrop{background:#162c3d99;backdrop-filter:blur(3px)}
+.cruci-map-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.cruci-map-top h2{margin:4px 0;color:#19393d;font-size:26px}.cruci-map-top p{font-size:14px;color:#526e6c;margin:0 0 10px;font-weight:750}
+.cruci-map-top button{width:44px;height:44px;flex:none;border-radius:11px;background:#e7f2ec;color:#254c45;font-weight:900;font-size:24px}
+.cruci-map-tabs,.cruci-map-filters{display:flex;gap:6px;margin:8px 0}
+.cruci-map-tabs button,.cruci-map-filters button{flex:1;min-height:44px;background:#edf5ef;color:#315148;border-radius:10px;border:1px solid #c7ddd0;font-size:13px;font-weight:850}
+.cruci-map-tabs button[aria-pressed=true],.cruci-map-filters button[aria-pressed=true]{background:var(--cruci-accent);color:#fff;border-color:var(--cruci-accent)}
+.cruci-map-guide{font-size:13px;color:#526e6c;margin:7px 0;line-height:1.3}
+.cruci-map-dialog input{height:44px;width:100%;border:1px solid #b7d2c4;border-radius:10px;color:#19393d;padding:7px 12px;background:#fff;font-size:16px}
+.cruci-path{display:grid;gap:6px;max-height:min(49dvh,490px);overflow:auto;padding:2px 4px 6px 2px}
+.cruci-path button{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:8px;min-height:57px;border:1px solid #bed6ca;background:#edf5ef;color:#244f48;border-radius:12px;text-align:left;padding:6px 8px}
+.cruci-path button b{background:#fff;border-radius:9px;display:grid;place-items:center;min-height:38px;font-size:17px;font-variant-numeric:tabular-nums}
+.cruci-path button strong,.cruci-path button small{display:block;line-height:1.3}.cruci-path button small{font-size:12px;color:#48665e}
+.cruci-path button em{font-size:12px;color:#715021;font-style:normal;font-weight:850;text-align:right;white-space:nowrap}
+.cruci-path button.current{border:2px solid var(--cruci-accent);padding:5px 7px}
+.cruci-path button.completed{background:#e1f3de}.cruci-path button:disabled{opacity:.56}
+@media(max-width:720px) and (orientation:portrait){
+ .cruci-v2{max-width:550px; padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+ .cruci-play{grid-template-columns:1fr;gap:8px}
+ .cruci-hero{min-height:90px;padding:11px 12px;border-radius:17px 17px 12px 12px}
+ .cruci-hero-copy{width:78%}.cruci-hero h1{font-size:clamp(22px,6.6vw,30px);margin:4px 0 5px}
+ .cruci-art{width:33%;opacity:.85}
+ .cruci-eyebrow{font-size:10px}.cruci-tags span{font-size:11px;padding:3px 5px}
+ .cruci-board-panel,.cruci-control-panel{padding:9px;border-radius:14px}
+ .cruci-v2 .cruci-grid-scroll{max-height:min(29dvh,245px)}
+ .cruci-v2 .cruci-grid{grid-template-columns:repeat(var(--columns),minmax(19px,1fr));gap:2px;width:min(100%,calc(var(--columns)*37px));min-width:calc(var(--columns)*21px - 2px)}
+ .cruci-v2 .cross-cell,.cruci-v2 .cross-gap{font-size:clamp(12px,4vw,18px);aspect-ratio:1/1;min-height:20px}
+ .cruci-v2 .cross-cell{border-bottom-width:2px;border-radius:4px}
+ .cruci-mode-tabs{margin:7px 0}.cruci-mode-tabs button{font-size:12px}.cruci-mode-tabs small{font-size:10px;padding:2px 3px}
+ .cruci-v2 .cruci-clue{padding:6px 8px}
+ .cruci-v2 .cruci-clue-text{font-size:15px;min-height:0;margin:5px 0}
+ .cruci-clue-top button{height:44px}.cruci-current-word{font-size:13px}
+ .cruci-editbar{margin-top:5px}.cruci-editbar button{font-size:12px;min-height:44px}
+ .cruci-v2 .cruci-keyboard button{height:44px;font-size:14px}.cruci-key-row{gap:2px}
+ .cruci-msg{margin:3px 0;font-size:11px;min-height:15px}
+ .cruci-secret{margin-bottom:5px}.cruci-meter{margin:5px 0;height:6px}
+ .cruci-board-head{font-size:14px}.cruci-count{font-size:12px}
+ .cruci-top{padding-bottom:6px}.cruci-open-map{padding:0 10px}
+}
+@media(max-width:390px) and (max-height:720px) and (orientation:portrait){
+ .cruci-hero{min-height:72px;padding:7px 10px}.cruci-hero h1{font-size:21px}.cruci-tags span{padding:2px 4px}
+ .cruci-mode-tabs{margin:5px 0;gap:4px}
+ .cruci-board-panel,.cruci-control-panel{padding:7px}
+ .cruci-v2 .cruci-grid-scroll{max-height:clamp(112px,23dvh,170px)}
+ .cruci-v2 .cruci-keyboard{gap:3px}.cruci-native{margin-top:5px}
+ .cruci-v2 .cruci-clue-text{font-size:14px;line-height:1.25}
+ .cruci-msg{min-height:0}.cruci-msg:empty{display:none}
+}
+@media(orientation:landscape) and (max-height:580px){
+ .cruci-v2{padding-top:max(4px,env(safe-area-inset-top));max-width:960px}
+ .cruci-top{padding-bottom:4px}.cruci-hero{min-height:56px;padding:5px 12px}.cruci-hero h1{font-size:21px;margin:3px 0}.cruci-hero-copy{display:flex;align-items:center;flex-wrap:wrap;gap:5px;width:80%}.cruci-eyebrow{font-size:10px}.cruci-art{width:90px}
+ .cruci-mode-tabs{margin:5px 0}.cruci-play{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+ .cruci-board-panel,.cruci-control-panel{padding:8px;border-radius:12px}
+ .cruci-v2 .cruci-grid-scroll{max-height:clamp(100px,48dvh,240px)}
+ .cruci-v2 .cruci-grid{grid-template-columns:repeat(var(--columns),minmax(18px,1fr));min-width:calc(var(--columns)*21px - 2px);gap:3px}
+ .cruci-v2 .cross-cell,.cruci-v2 .cross-gap{font-size:14px;min-height:20px;aspect-ratio:1/1}
+ .cruci-v2 .cruci-clue-text{font-size:14px;min-height:0;margin:5px 0}
+ .cruci-map-dialog{max-height:95dvh}.cruci-path{max-height:33dvh}.cruci-map-guide{display:none}
+}
+@media(prefers-reduced-motion:reduce){.cruci-v2 *, .cruci-v2 *:before,.cruci-v2 *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* Old crossword styles used centered flex rows. Explicit track sizing keeps
+   the modern three-row keyboard full width and all letters easy to tap. */
+.cruci-v2 .cruci-keyboard{grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:stretch}
+.cruci-v2 .cruci-key-row{min-width:0;width:100%}
+.cruci-v2 .cruci-brand{color:#254f5b;text-shadow:none}
+.cruci-v2 .cruci-brand b{color:#805819}
+.cruci-key-help{font-size:11px;font-weight:750;color:#526e6c;text-align:center;margin:5px 0 0}
+@media(max-width:720px){.cruci-key-help{display:none}}
+/* Do not leave the finished result below a disabled keyboard. */
+.cruci-v2.is-finished .cruci-control-panel{display:none}
+.cruci-v2.is-finished .cruci-play{grid-template-columns:minmax(0,1fr);max-width:630px;margin-inline:auto}
+.cruci-v2.is-finished .cruci-finish{max-width:630px}
+@media(orientation:landscape) and (max-height:580px){.cruci-v2.is-finished .cruci-grid-scroll{max-height:34dvh}}
+/* Compact play keeps rather than hides the actual input controls. The board
+   scrolls to the active row; the expand toggle gives it the full viewport. */
+.cruci-expand,.cruci-native-compact{display:none}
+@media(max-width:720px) and (orientation:portrait){
+ .cruci-v2:not(.is-finished){height:100dvh;min-height:0;display:grid;grid-template-rows:44px auto 44px minmax(0,1fr);gap:4px;padding-top:max(5px,env(safe-area-inset-top));padding-bottom:max(5px,env(safe-area-inset-bottom));overflow:hidden}
+ .cruci-v2:not(.is-finished) .cruci-top{height:44px;padding:0;grid-template-columns:44px 1fr 44px auto;gap:4px}
+ .cruci-v2:not(.is-finished) .cruci-brand{font-size:clamp(13px,3.8vw,18px);letter-spacing:0;line-height:1.1}
+ .cruci-v2:not(.is-finished) .cruci-expand{display:grid;place-items:center;width:44px;height:44px;background:#dbece4;color:#27564d;border:1px solid #bcd8cb;border-radius:12px;font-size:20px;font-weight:900}
+ .cruci-v2:not(.is-finished) .cruci-open-map{padding:0 7px;font-size:12px}
+ .cruci-v2:not(.is-finished) .cruci-hero{min-height:47px;padding:4px 9px;border-radius:12px}
+ .cruci-v2:not(.is-finished) .cruci-hero h1{font-size:clamp(19px,5vw,25px);margin:2px 0 3px;line-height:1.04}
+ .cruci-v2:not(.is-finished) .cruci-hero-copy{width:80%}
+ .cruci-v2:not(.is-finished) .cruci-art{width:26%;max-height:76px}
+ .cruci-v2:not(.is-finished) .cruci-tags span{font-size:10px;padding:2px 4px}
+ .cruci-v2:not(.is-finished) .cruci-mode-tabs{margin:0;gap:4px;min-height:44px}
+ .cruci-v2:not(.is-finished) .cruci-mode-tabs button{min-height:44px;padding:3px 2px;font-size:12px;line-height:1.1}
+ .cruci-v2:not(.is-finished) .cruci-play{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:4px;min-height:0;align-items:stretch}
+ .cruci-v2:not(.is-finished) .cruci-board-panel{display:flex;flex-direction:column;min-height:0;padding:5px;border-radius:12px}
+ .cruci-v2:not(.is-finished) .cruci-grid-scroll{flex:1;min-height:25px;height:auto;max-height:none;width:100%;padding:2px}
+ .cruci-v2:not(.is-finished) .cruci-meter{height:5px;margin:3px 0}
+ .cruci-v2:not(.is-finished) .cruci-secret{margin:0 auto 3px;gap:3px}
+ .cruci-v2:not(.is-finished) .cruci-secret span{min-height:18px;height:22px;width:22px}
+ .cruci-v2:not(.is-finished) .cruci-control-panel{padding:5px;border-radius:12px;min-height:0}
+ .cruci-v2:not(.is-finished) .cruci-clue{padding:4px 6px}
+ .cruci-v2:not(.is-finished) .cruci-clue-text{font-size:14px;line-height:1.22;margin:3px 0}
+ .cruci-v2:not(.is-finished) .cruci-current-word{font-size:12px;min-height:15px}
+ .cruci-v2:not(.is-finished) .cruci-editbar{grid-template-columns:1fr 1fr 1fr 44px;gap:4px;margin-top:4px}
+ .cruci-v2:not(.is-finished) .cruci-editbar button{font-size:11px;padding:2px;line-height:1.1}
+ .cruci-v2:not(.is-finished) .cruci-native-compact{display:grid;place-items:center;height:44px;font-size:21px!important;background:#fff;border:1px solid #b6d0c5;color:#315555}
+ .cruci-v2:not(.is-finished) .cruci-native>button{display:none}
+ .cruci-v2:not(.is-finished) .cruci-native:has(input[hidden]){display:none}
+ .cruci-v2:not(.is-finished) .cruci-native{margin-top:4px}
+ .cruci-v2:not(.is-finished) .cruci-keyboard{gap:3px;margin-top:3px}
+ .cruci-v2:not(.is-finished) .cruci-msg{min-height:0;margin:2px 0;font-size:11px}
+ .cruci-v2:not(.is-finished) .cruci-msg:empty{display:none}
+ .cruci-v2:not(.is-finished) .cruci-savebar{margin-top:4px;font-size:10px}
+ .cruci-v2:not(.is-finished).board-expanded .cruci-play{grid-template-rows:minmax(0,1fr)}
+ .cruci-v2:not(.is-finished).board-expanded .cruci-control-panel{display:none}
+ .cruci-v2:not(.is-finished).board-expanded .cruci-grid{width:min(100%,calc(var(--columns)*39px))}
+ .cruci-v2:not(.is-finished):has(#cruci-native:not([hidden])){height:auto;min-height:100dvh;overflow:visible;grid-template-rows:44px auto 44px auto}
+ .cruci-v2:not(.is-finished):has(#cruci-native:not([hidden])) .cruci-grid-scroll{max-height:130px}
+}
+@media(max-width:390px) and (max-height:640px) and (orientation:portrait){
+ .cruci-v2:not(.is-finished) .cruci-hero-copy{width:100%}
+ .cruci-v2:not(.is-finished) .cruci-art{opacity:.4}
+ .cruci-v2:not(.is-finished) .cruci-tags span:not(.cruci-time){display:none}
+ .cruci-v2:not(.is-finished) .cruci-save-text{display:none}
+ .cruci-v2:not(.is-finished) .cruci-savebar{justify-content:flex-end}
+ .cruci-v2:not(.is-finished) .cruci-clue-top{gap:3px}
+ .cruci-v2:not(.is-finished) .cruci-board-head{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:580px){
+ .cruci-v2:not(.is-finished){height:100dvh;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:44px auto 44px minmax(0,1fr);gap:4px;overflow:hidden;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:max(4px,env(safe-area-inset-bottom))}
+ .cruci-v2:not(.is-finished) .cruci-top{grid-column:1/-1;grid-row:1;height:44px;padding:0}
+ .cruci-v2:not(.is-finished) .cruci-hero{grid-column:1;grid-row:2;min-height:46px;margin:0}
+ .cruci-v2:not(.is-finished) .cruci-hero-copy{width:92%;display:block}
+ .cruci-v2:not(.is-finished) .cruci-hero h1{font-size:19px;margin:2px 0}
+ .cruci-v2:not(.is-finished) .cruci-art{width:80px;opacity:.5}
+ .cruci-v2:not(.is-finished) .cruci-mode-tabs{grid-column:1;grid-row:3;margin:0;gap:4px}
+ .cruci-v2:not(.is-finished) .cruci-mode-tabs button{font-size:11px;min-height:44px;padding:4px 2px}
+ .cruci-v2:not(.is-finished) .cruci-play{display:contents}
+ .cruci-v2:not(.is-finished) .cruci-board-panel{grid-column:1;grid-row:4;display:flex;flex-direction:column;min-height:0;padding:5px}
+ .cruci-v2:not(.is-finished) .cruci-grid-scroll{flex:1;min-height:35px;height:auto;max-height:none;width:100%}
+ .cruci-v2:not(.is-finished) .cruci-control-panel{grid-column:2;grid-row:2/5;min-height:0;padding:5px;overflow:auto}
+ .cruci-v2:not(.is-finished) .cruci-clue{padding:4px 6px}
+ .cruci-v2:not(.is-finished) .cruci-clue-text{margin:3px 0;font-size:13px;line-height:1.22}
+ .cruci-v2:not(.is-finished) .cruci-current-word{font-size:12px;min-height:15px}
+ .cruci-v2:not(.is-finished) .cruci-editbar{grid-template-columns:1fr 1fr 1fr 44px;gap:4px;margin-top:4px}
+ .cruci-v2:not(.is-finished) .cruci-editbar button{font-size:11px;padding:2px}
+ .cruci-v2:not(.is-finished) .cruci-native-compact{display:grid;place-items:center;font-size:20px!important;background:#fff;border:1px solid #b6d0c5}
+ .cruci-v2:not(.is-finished) .cruci-native>button{display:none}
+ .cruci-v2:not(.is-finished) .cruci-native:has(input[hidden]){display:none}
+ .cruci-v2:not(.is-finished) .cruci-msg:empty{display:none}
+ .cruci-v2:not(.is-finished) .cruci-msg{margin:2px 0;min-height:0;font-size:11px}
+ .cruci-v2:not(.is-finished) .cruci-keyboard{gap:3px}
+ .cruci-v2:not(.is-finished) .cruci-savebar{margin-top:4px;font-size:10px}
+ .cruci-v2:not(.is-finished) .cruci-key-help{display:none}
+}
+@media(max-width:390px) and (max-height:640px) and (orientation:portrait){
+ .cruci-v2:not(.is-finished) .cruci-hero{min-height:40px;padding:3px 8px}
+ .cruci-v2:not(.is-finished) .cruci-tags{display:none}
+ .cruci-v2:not(.is-finished) .cruci-board-panel{overflow:hidden}
+ .cruci-v2:not(.is-finished) .cruci-grid-scroll{min-height:0;padding:1px 2px}
+ .cruci-v2:not(.is-finished) .cruci-clue-text{max-height:3.7em;overflow:auto;overscroll-behavior:contain}
+}
+.cruci-board-tip{display:none}
+@media(max-width:390px) and (max-height:640px) and (orientation:portrait){
+ .cruci-v2:not(.is-finished).compact-board-hidden .cruci-grid-scroll{display:none}
+ .cruci-v2:not(.is-finished).compact-board-hidden .cruci-meter{display:none}
+ .cruci-v2:not(.is-finished).compact-board-hidden .cruci-board-tip{display:block;text-align:center;font-size:10px;font-weight:750;color:#3f6e69;line-height:1.15;margin:1px 0 0}
+ .cruci-v2:not(.is-finished).compact-board-hidden .cruci-secret{margin:2px auto}
+}
+.cruci-review{border-top:1px solid #ddce9e;margin:14px auto 0;padding-top:9px;text-align:left;max-width:560px}
+.cruci-review summary{cursor:pointer;font-weight:900;color:#315c54;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f4e9c5;border-radius:11px;padding:8px 12px}
+.cruci-review summary:after{content:'+';font-size:19px}.cruci-review[open] summary:after{content:'−'}
+.cruci-review dl{display:grid;gap:5px;margin:9px 0}
+.cruci-review dl>div{padding:9px;border:1px solid #e0d9ba;border-radius:10px;background:#fffdfa}
+.cruci-review dt{font-weight:950;font-size:16px;color:#2b6259}.cruci-review dd{margin:3px 0 0;font-size:14px;line-height:1.35;color:#395c58}
+.cruci-review>small{font-size:12px;line-height:1.3;color:#526e6c}
+.cruci-hero-help{font-size:13px;font-weight:700;color:#375862;margin:0 0 7px;line-height:1.3}
+.cruci-guide{font-size:12px;line-height:1.3;color:#496a62;margin:4px 0 8px}
+.cruci-guide summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:#2d6254;font-weight:850;background:#eaf3ed;border-radius:10px;padding:6px 8px}
+.cruci-guide p{margin:5px 0;color:#496a62}
+@media(max-width:720px), (orientation:landscape) and (max-height:580px){.cruci-hero-help{display:none}}
+@media(max-height:640px){.cruci-map-dialog .cruci-path{max-height:40dvh}}
+.cruci-map-dialog[open]{overflow:auto;overscroll-behavior:contain}

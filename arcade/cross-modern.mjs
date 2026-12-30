@@ -16,17 +16,21 @@ export const crossRoute=k=>Object.hasOwn(CROSS_ROUTES,k)?k:'random';
 export function crossPollInterval(g,id){const active=g?.players?.filter(p=>!p.left)||[],own=active.find(p=>p.id===id);return own?.finishAt!=null?500:active.length>12?360:active.length>6?250:155;}
 function rng(seed){let n=(Number(seed)||1)>>>0;return()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 export function chooseCrossRoute(seed,route){const k=crossRoute(route);if(k!=='random')return k;let n=(Number(seed)||1)^0x8aad12;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return CROSS_ROUTE_IDS[((n^(n>>>16))>>>0)%CROSS_ROUTE_IDS.length]}
-export function crossCourseV3(seed,route,pace='normal'){
+export const CROSS_ROAD_KINDS=['car','taxi','bus','truck','motorbike','van','tractor'];
+export const CROSS_RIVER_KINDS=['log','raft','ferry','turtle','lily','pontoon'];
+export function crossCourseV3(seed,route,pace='normal',fair=false){
  pace=crossPace(pace);const factor=CROSS_PACES[pace].factor,selected=chooseCrossRoute(seed,route),rand=rng((seed^0x3a3b4c)>>>0),colors=['#ef5967','#ffd36a','#72ddea','#a98df3','#5ee3b2','#fe945b'];
+ let rIndex=0,wIndex=0; const roadOffset=(seed>>>0)%CROSS_ROAD_KINDS.length,waterOffset=((seed>>>0)+3)%CROSS_RIVER_KINDS.length;
  return CROSS_ROUTES[selected].lanes.map((type,y)=>{
   const district=Math.min(3,Math.floor(y/6)),variant=Math.floor(rand()*4);
   if(type===P||type===G)return {type,y,variant,district,route:selected,modern:true};
-  const river=type===L,vehicle=river?['log','raft','ferry','raft'][variant]:['car','taxi',y>=7?'bus':'car','truck'][variant];
+  const river=type===L,vehicle=fair?(river?CROSS_RIVER_KINDS[(wIndex++ + waterOffset)%CROSS_RIVER_KINDS.length]:CROSS_ROAD_KINDS[(rIndex++ + roadOffset)%CROSS_ROAD_KINDS.length]):river?['log','raft','ferry','raft'][variant]:['car','taxi',y>=7?'bus':'car','truck'][variant];
   const speed=((river?.62:1.02)+y*(river?.021:.025)+rand()*(river?.15:.18))*factor,dir=(y+Math.floor(rand()*2))%2?1:-1;
-  const length=river?(vehicle==='ferry'?3.35:3.02)+rand()*.25:(vehicle==='bus'?2.18:vehicle==='truck'?2.02:1.48)+rand()*.22;
+  let length=river?(vehicle==='ferry'?3.35:3.02)+rand()*.25:(vehicle==='bus'?2.18:vehicle==='truck'?2.02:1.48)+rand()*.22;
+  if(fair){const jitter=(length%1)*.2;if(vehicle==='motorbike')length=1.04+jitter;if(vehicle==='van')length=1.75+jitter;if(vehicle==='tractor')length=1.62+jitter;if(vehicle==='turtle'||vehicle==='lily')length=2.95+jitter;if(vehicle==='pontoon')length=3.38+jitter;}
   const spacing=river?length+1.42+rand()*.26:length+3.25+rand()*.45;
   const offset=rand()*spacing,trafficWave=river||y<7?0:.12+district*.035;
-  return {type,y,district,variant,vehicle,dir,speed,offset,spacing,length,color:colors[Math.floor(rand()*colors.length)],trafficWave,phase:offset*.8,route:selected,modern:true};
+  return {type,y,district,variant,vehicle,dir,speed:speed*(fair?(pace==='turbo'?.87:pace==='relax'?.67:.74):1),offset,spacing,length,color:colors[Math.floor(rand()*colors.length)],trafficWave,phase:offset*.8,route:selected,modern:true};
  });
 }
 export function crossObstaclesV3(lane,elapsed){
@@ -58,11 +62,11 @@ export function crossPreview(g,p,dir,at){
 }
 function seat(p,i,startAt){return {...p,id:String(p.id),name:String(p.name??'Jugador').slice(0,30),look:p.look??null,avatar:p.avatar??null,bot:!!p.bot,x:4.5,lane:0,best:0,bestAt:startAt,checkpoint:0,checkpointX:4.5,misses:0,score:0,finishAt:null,respawnAt:0,nextMoveAt:startAt,groundAt:startAt,hop:null,hopAt:0,hopFrom:null,moveSeq:0,eventSeq:0,lastEvent:null,hops:0,safeLandings:0,roadLandings:0,riverLandings:0,nearMisses:0,checkpointCount:0,cleanRun:0,bestClean:0};}
 export function createCrossV3(mode,players,seed,startAt,endAt,solo=false,config='random'){
- const route=typeof config==='string'?config:config.route,pace=crossPace(config?.pace);
+ const route=typeof config==='string'?config:config.route,pace=crossPace(config?.pace),fair=config?.fair===true;
  if(mode!=='cross'||!players?.length||players.length>30||new Set(players.map(p=>p.id)).size!==players.length)throw Error('Se necesitan de 1 a 30 corredores distintos.');
  const chosen=chooseCrossRoute(seed,route),seats=players.map((p,i)=>seat({id:p.id,name:p.name,look:p.look,avatar:p.avatar,bot:p.bot},i,startAt));
- if(solo&&seats.length===1&&!seats[0].bot){for(const [i,id,name,char] of [[0,'cross-bot-sprint','Nube','c3'],[1,'cross-bot-spark','Chispa','c1'],[2,'cross-bot-leaf','Menta','c9']]){const b=seat({id,name,look:{character:char,color:'#70c8a1'},bot:true},i+1,startAt);b.nextMoveAt=startAt+250+i*180;seats.push(b)}}
- return {mode,crossRules:3,seed,route:chosen,pace,solo:!!solo,startAt,endAt,seq:0,finished:false,winners:[],players:seats,lanes:crossCourseV3(seed,chosen,pace),simAt:startAt,forfeit:false};
+ if(solo&&seats.length===1&&!seats[0].bot){for(const [i,id,name,char] of [[0,'cross-bot-sprint','Nube','c3'],[1,'cross-bot-spark','Chispa','c1'],[2,'cross-bot-leaf','Menta','c9']]){const b=seat({id,name,look:{character:char,color:'#70c8a1'},bot:true},i+1,startAt);b.nextMoveAt=startAt+(fair?650+i*140:250+i*180);seats.push(b)}}
+ return {mode,crossRules:3,...(fair?{crossFair:true}:{}),seed,route:chosen,pace,solo:!!solo,startAt,endAt,seq:0,finished:false,winners:[],players:seats,lanes:crossCourseV3(seed,chosen,pace,fair),simAt:startAt,forfeit:false};
 }
 export function crossScore(g,p){if(p.finishAt!=null)return 2500+Math.max(0,Math.floor((g.endAt-p.finishAt)/60)*3)+Math.max(0,75-p.misses*10);return p.best?Math.max(0,p.best*100+Math.max(0,75-p.misses*12)):0;}
 const key=(p,startAt)=>p.finishAt!=null?[0,Math.floor((p.finishAt-startAt)/60),0]:[1,-p.best,p.misses];
@@ -105,8 +109,20 @@ function due(g,p,at){
  if(p.hop&&p.hop.landAt<=at)land(g,p,p.hop.landAt);
 }
 function botMove(g,p,at){
- const offset=p.id==='cross-bot-sprint'?0:p.id==='cross-bot-spark'?1:2,delay=Math.max(90,220+offset*120+CROSS_PACES[g.pace].botDelay);
+ const offset=p.id==='cross-bot-sprint'?0:p.id==='cross-bot-spark'?1:2,delay=g.crossFair?Math.max(620,810+offset*140+CROSS_PACES[g.pace].botDelay):Math.max(90,220+offset*120+CROSS_PACES[g.pace].botDelay);
  if(p.hop||p.respawnAt||at<p.nextMoveAt||p.finishAt!=null)return;
+ if(g.crossFair){
+  // Deliberately human-like: fixed reactions, occasional hesitation, no multi-hop prediction.
+  const roll=rng(((g.seed>>>0)^Math.imul(p.hops+1,2654435761)^Math.imul(Math.floor((at-g.startAt)/50)+offset*17,1597334677))>>>0)();
+  if(roll<.14){p.nextMoveAt=at+450+offset*80;return;}
+  const forward=candidate(g,p,'up',at),stay=g.lanes[p.lane],stayX=p.x+(stay.type===L?stay.dir*stay.speed*.25:0);
+  const safeStay=crossLandingSafe(g,p.lane,stayX,at+250);
+  if(forward&&(forward.safe||(!safeStay&&roll>.95))){move(g,p,'up',at);p.nextMoveAt=at+CROSS_V3_HOP+delay;return;}
+  const dirs=roll>.57?['left','right']:['right','left'];
+  if(roll>.35||!safeStay){for(const dir of dirs){const c=candidate(g,p,dir,at);if(c?.safe){move(g,p,dir,at);p.nextMoveAt=at+CROSS_V3_HOP+delay;return;}}}
+  if(!safeStay&&p.lane>0&&candidate(g,p,'down',at)?.safe){move(g,p,'down',at);p.nextMoveAt=at+CROSS_V3_HOP+delay;return;}
+  p.nextMoveAt=at+350+offset*90;return;
+ }
  const up=candidate(g,p,'up',at),safeNext=(c,extra=0)=>c?.safe&&crossLandingSafe(g,c.lane,c.x+(g.lanes[c.lane].type===L?g.lanes[c.lane].dir*g.lanes[c.lane].speed*extra/1000:0),c.at+extra);
  if(up&&safeNext(up,Math.min(90,delay))){move(g,p,'up',at);p.nextMoveAt=Math.max(p.nextMoveAt,at+CROSS_V3_HOP+delay);return;}
  const order=(p.lane+offset+Math.floor((at-g.startAt)/1600))%2?['left','right']:['right','left'];
@@ -154,5 +170,5 @@ export function actionCrossV3(g,id,input,now){
  if(move(g,p,input.dir,now)){g.seq++;return true}return false;
 }
 export function publicCrossV3(g,id){
- return {mode:g.mode,crossRules:3,route:g.route,pace:g.pace,startAt:g.startAt,endAt:g.endAt,endedAt:g.endedAt??null,forfeit:g.forfeit,simAt:g.simAt,seq:g.seq,finished:g.finished,winners:[...g.winners],width:W,finish:F,lanes:g.lanes.map(l=>({...l})),players:g.players.map(p=>({id:p.id,name:p.name,look:p.look,avatar:p.avatar,bot:p.bot,left:!!p.left,score:p.score,x:p.x,lane:p.lane,best:p.best,bestAt:p.bestAt,misses:p.misses,checkpoint:p.checkpoint,finishAt:p.finishAt,respawnAt:p.respawnAt,hopAt:p.hopAt,hopFrom:p.hopFrom?{...p.hopFrom}:null,hop:p.hop?{...p.hop,from:{...p.hop.from}}:null,lastEvent:p.lastEvent?{...p.lastEvent}:null,safeLandings:p.safeLandings,roadLandings:p.roadLandings,riverLandings:p.riverLandings,nearMisses:p.nearMisses,checkpointCount:p.checkpointCount,bestClean:p.bestClean,...(p.id===id?{moveSeq:p.moveSeq,nextMoveAt:p.nextMoveAt,groundAt:p.groundAt}:{} )}))};
+ return {mode:g.mode,crossRules:3,...(g.crossFair?{crossFair:true}:{}),route:g.route,pace:g.pace,startAt:g.startAt,endAt:g.endAt,endedAt:g.endedAt??null,forfeit:g.forfeit,simAt:g.simAt,seq:g.seq,finished:g.finished,winners:[...g.winners],width:W,finish:F,lanes:g.lanes.map(l=>({...l})),players:g.players.map(p=>({id:p.id,name:p.name,look:p.look,avatar:p.avatar,bot:p.bot,left:!!p.left,score:p.score,x:p.x,lane:p.lane,best:p.best,bestAt:p.bestAt,misses:p.misses,checkpoint:p.checkpoint,finishAt:p.finishAt,respawnAt:p.respawnAt,hopAt:p.hopAt,hopFrom:p.hopFrom?{...p.hopFrom}:null,hop:p.hop?{...p.hop,from:{...p.hop.from}}:null,lastEvent:p.lastEvent?{...p.lastEvent}:null,safeLandings:p.safeLandings,roadLandings:p.roadLandings,riverLandings:p.riverLandings,nearMisses:p.nearMisses,checkpointCount:p.checkpointCount,bestClean:p.bestClean,...(p.id===id?{moveSeq:p.moveSeq,nextMoveAt:p.nextMoveAt,groundAt:p.groundAt}:{} )}))};
 }

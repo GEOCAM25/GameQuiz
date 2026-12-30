@@ -1,0 +1,32 @@
+import {makeModernStroop,stroopQuickBest,stroopMedian} from './stroop-modern.mjs';
+import {stroopStimulus,stroopAnswerMark,answerShortcut} from './round.mjs';
+import {esc,storage} from './ui.mjs';
+import {Audio} from './audio.mjs';
+export function pulseStroop(root,ctx){
+ const preference=storage.get('pulse-stroop-preference-v2',{})||{};let style=['color','shape'].includes(preference.style)?preference.style:'color',difficulty=['easy','normal','hard'].includes(preference.difficulty)?preference.difficulty:'normal',deck=[],round=0,records=[],phase='intro',remaining=0,lastAt=ctx.now(),chosen=-1,dead=false;
+ const limit=()=>difficulty==='hard'?6000:difficulty==='easy'?15000:10000;
+ const recordKey=()=>['pulse-stroop-v2',style,difficulty].join(':');
+ const priorBest=()=>stroopQuickBest(storage.get(recordKey(),0),storage.get('pulso-quick-best-stroop',0),style,difficulty);
+ const savePref=()=>storage.set('pulse-stroop-preference-v2',{style,difficulty});
+ const q=s=>root.querySelector(s);
+ function start(){Audio.unlock();deck=makeModernStroop({stroopStyle:style,stroopDifficulty:difficulty,stroopCount:8,stroopTime:limit()/1000},Math.random);round=0;records=[];newRound()}
+ function newRound(){chosen=-1;remaining=limit();phase='play';lastAt=ctx.now();if(deck[round]?.switched)Audio.sfx('tap');render()}
+ function finish(){phase='done';const score=records.filter(r=>r.ok).length;storage.set(recordKey(),Math.max(score,priorBest()));render();Audio.sfx('finish')}
+ function syncClock(){const now=ctx.now(),delta=Math.max(0,now-lastAt);lastAt=now;if(phase==='play'&&!ctx.paused()&&!document.hidden)remaining=Math.max(0,remaining-delta)}
+ function resolve(i){if(phase!=='play'||dead||ctx.paused()||document.hidden)return;syncClock();if(remaining<=0)i=-1;const item=deck[round];if(i!==-1&&(i<0||i>=item.options.length))return;const ok=i===item.answer;chosen=i;records.push({ok,elapsed:Math.round(limit()-remaining),rule:item.readWord?'word':'ink',switched:item.switched});phase='feedback';Audio.sfx(ok?'correct':'wrong');render()}
+ function proceed(){if(++round>=deck.length)finish();else newRound()}
+ function render(){
+  const score=records.filter(r=>r.ok).length,item=deck[round],choices=style==='shape'?'Figuras':'Colores',level={easy:'Suave',normal:'Normal',hard:'Experto'}[difficulty];
+  let body='';
+  if(phase==='intro'){body='<div class="p-stroop-intro"><img src="arcade/media/stroop.webp" alt="Laboratorio de colores"><h2>Color o palabra</h2><p>La consigna cambia al azar. Mira si debes leer la palabra o reconocer el color o figura.</p><div class="p-stroop-pick"><button data-style="color" aria-pressed="'+(style==='color')+'">🎨 Colores</button><button data-style="shape" aria-pressed="'+(style==='shape')+'">◆ Figuras</button></div><div class="p-stroop-pick">'+['easy','normal','hard'].map((x,i)=>'<button data-level="'+x+'" aria-pressed="'+(difficulty===x)+'">'+['Suave','Normal','Experto'][i]+'</button>').join('')+'</div><button class="pulse-btn" data-start>Jugar 8 retos</button><small>Sin sala · '+choices+' · '+level+'</small></div>'
+  }else if(phase==='done'){const word=records.filter(r=>r.rule==='word'),ink=records.filter(r=>r.rule==='ink'),sw=records.filter(r=>r.switched),times=records.filter(r=>r.ok).map(r=>r.elapsed).sort((a,b)=>a-b),median=stroopMedian(times);body='<div class="p-stroop-intro"><h2>Laboratorio completado</h2><strong class="p-stroop-total">'+score+' / 8</strong><p>Récord '+Math.max(score,priorBest())+' · '+choices+' · '+level+'</p><div class="p-stroop-stats"><span>Palabra <b>'+word.filter(r=>r.ok).length+'/'+word.length+'</b></span><span>'+(style==='shape'?'Figura':'Tinta')+' <b>'+ink.filter(r=>r.ok).length+'/'+ink.length+'</b></span><span>Cambios <b>'+sw.filter(r=>r.ok).length+'/'+sw.length+'</b></span><span>Mediana <b>'+(median===null?'—':(median/1000).toFixed(2)+' s')+'</b></span></div><button class="pulse-btn" data-start>Otra partida</button><button data-settings>Configuración</button></div>'
+  }else{body='<div class="p-stroop-head"><span>8 RETOS · '+choices.toUpperCase()+'</span><b>'+(round+1)+'/8 · '+score+' pts</b></div><div class="p-stroop-track"><i></i></div><small class="p-stroop-clock"></small><h2>'+esc(item.prompt)+'</h2>'+stroopStimulus(item)+'<div class="p-stroop-options">'+item.options.map((o,i)=>phase==='feedback'&&i!==item.answer&&i!==chosen?'':'<button data-option="'+i+'" '+(phase==='feedback'?'disabled':'')+' class="'+(phase==='feedback'?(i===item.answer?'right':i===chosen?'wrong':''):'')+'"><span class="p-stroop-key">'+(phase==='feedback'?(i===item.answer?'✓':'×'):(i+1))+'</span>'+stroopAnswerMark(item,o)+'<b>'+esc(o)+'</b></button>').join('')+'</div>'+(phase==='feedback'?'<div class="p-stroop-feedback" role="status"><b>'+(chosen===-1?'Tiempo agotado':chosen===item.answer?'✓ Correcto':'✗ Revisa la consigna')+'</b><p>'+esc(item.explanation)+'</p><button class="pulse-btn" data-next>'+(round===7?'Ver resultado':'Siguiente →')+'</button></div>':'<small class="p-stroop-hint">Toca una respuesta o usa 1–'+item.options.length+' en el teclado.</small>');
+  }
+  root.innerHTML='<section class="p-scroll p-stroop" data-phase="'+phase+'">'+body+'</section>';
+  root.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{style=b.dataset.style;savePref();render()});root.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level;savePref();render()});q('[data-settings]')?.addEventListener('click',()=>{phase='intro';render()});q('[data-start]')?.addEventListener('click',start);q('[data-next]')?.addEventListener('click',proceed);root.querySelectorAll('[data-option]').forEach(b=>b.onclick=()=>resolve(+b.dataset.option));paintClock()
+ }
+ function paintClock(){const bar=q('.p-stroop-track i'),clock=q('.p-stroop-clock');if(bar)bar.style.width=(100*Math.max(0,remaining/limit()))+'%';if(clock)clock.textContent=Math.ceil(Math.max(0,remaining)/1000)+' s'}
+ function tick(){syncClock();if(phase!=='play'||ctx.paused()||document.hidden)return;paintClock();if(remaining<=0)resolve(-1)}
+ function key(e){if(phase!=='play'||ctx.paused()||e.target.matches?.('input,textarea,select'))return;const i=answerShortcut(e,deck[round].options.length);if(i>=0){e.preventDefault();resolve(i)}}
+ const visibility=()=>{lastAt=ctx.now()};document.addEventListener('visibilitychange',visibility);document.addEventListener('keydown',key);const timer=setInterval(tick,80);render();return()=>{dead=true;clearInterval(timer);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',visibility)}
+}

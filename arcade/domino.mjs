@@ -1,3 +1,4 @@
+import {startModernDomino,tickModernDomino,modernDominoAction,modernDominoPublic,leaveModernDomino,modernDominoLegal,modernDominoBotChoice} from './domino-modern.mjs'
 // Autoritative classic draw dominoes. Only own hand and public placements leave server.
 export const DOMINO_SETS=[6,9,10];
 export const DOMINO_TURN_MS=60000;
@@ -10,6 +11,7 @@ const pips=hand=>hand.reduce((n,t)=>n+t.a+t.b,0);
 const tileStrength=t=>(t.a===t.b?100:0)+t.a+t.b;
 const seatName=(g,id)=>g.seats.find(s=>s.id===id)?.name||'Jugador';
 export function dominoLegal(g,id){
+ if(g?.rules===2)return modernDominoLegal(g,id)
  const hand=g.hands[id]||[];
  if(g.turn!==id||g.finished||!g.seats.some(s=>s.id===id&&!s.left))return [];
  if(!g.chain.length)return hand.filter(t=>!g.opening||t.id===g.opening).map(t=>({id:t.id,sides:['right']}));
@@ -17,6 +19,7 @@ export function dominoLegal(g,id){
  return hand.map(t=>({id:t.id,sides:[...(t.a===lo||t.b===lo?['left']:[]),...(t.a===hi||t.b===hi?['right']:[])]})).filter(t=>t.sides.length);
 }
 export function startDomino(room,now,rng){
+ if(room.settings.dominoRules===2)return startModernDomino(room,now,rng)
  const solo=room.code==='SOLO';
  if(solo&&room.players.length!==1)throw Error('El modo individual usa un jugador y la máquina.');
  if(!solo&&(room.players.length<2||room.players.length>4||room.players.some(p=>!p.connected)))throw Error('Dominó online necesita de 2 a 4 jugadores conectados.');
@@ -59,6 +62,7 @@ function draw(room,id,now){const g=room.domino;if(dominoLegal(g,id).length)throw
 function pass(room,id,now){const g=room.domino;if(dominoLegal(g,id).length)throw Error('Tienes una ficha que puedes jugar.');if(g.stock.length)throw Error('Debes robar antes de pasar.');g.passes++;g.turns++;g.last={kind:'pass',by:id};g.seq++;if(g.passes>=g.seats.filter(s=>!s.left).length){blocked(room);return}next(room,now)}
 // Prefer unloading high pips while keeping sockets supported by our other tiles.
 export function dominoBotChoice(g,id){
+ if(g?.rules===2)return modernDominoBotChoice(g,id)
  const legal=dominoLegal(g,id),hand=g.hands[id]||[];let best=null;
  for(const move of legal)for(const side of move.sides){
   const t=hand.find(x=>x.id===move.id);const end=side==='left'?g.chain[0]?.a:g.chain.at(-1)?.b;
@@ -70,11 +74,13 @@ export function dominoBotChoice(g,id){
 }
 function auto(room,now){const g=room.domino,id=g.turn,m=dominoBotChoice(g,id);if(m.kind==='play')play(room,id,m.tile,m.side,now);else if(m.kind==='draw')draw(room,id,now);else pass(room,id,now)}
 export function tickDomino(room,now){
+ if(room.domino?.rules===2)return tickModernDomino(room,now)
  if(room.phase!=='domino'||room.pause)return;
  const g=room.domino,s=g.seats.find(s=>s.id===g.turn);
  if(s?.bot&&now>=g.botAt||now>=room.deadline)auto(room,now);
 }
 export function dominoAction(room,player,action,now){
+ if(room.domino?.rules===2)return modernDominoAction(room,player,action,now)
  if(room.phase!=='domino'||room.settings.mode!=='domino'||room.pause)throw Error('La mesa de dominó no está activa.');
  const g=room.domino;
  if(!player||g.turn!==player.id||g.seq!==action.seq||g.finished)throw Error('Espera tu turno o actualiza la jugada.');
@@ -84,11 +90,13 @@ export function dominoAction(room,player,action,now){
  throw Error('Acción de dominó no válida.');
 }
 export function dominoPublic(room,id){
+ if(room.domino?.rules===2)return modernDominoPublic(room,id)
  const g=room.domino;if(!g)return null;
  const seats=g.seats.map(s=>({id:s.id,name:s.name,bot:s.bot,left:s.left,count:g.hands[s.id]?.length||0,played:g.played[s.id]||0,connected:s.bot||room.players.some(p=>p.id===s.id&&p.connected),...(g.finished?{pips:pips(g.hands[s.id])}:{})}));
  return {max:g.max,seats,hand:(g.hands[id]||[]).map(t=>({...t})),stockCount:g.stock.length,chain:g.chain.map(t=>({...t})),turn:g.turn,seq:g.seq,turns:g.turns,passes:g.passes,legal:dominoLegal(g,id),winner:g.winner,finished:g.finished,reason:g.reason,last:g.last};
 }
 export function leaveDomino(room,now){
+ if(room.domino?.rules===2)return leaveModernDomino(room,now)
  if(room.phase!=='domino'||room.code==='SOLO')return;
  const g=room.domino;
  for(const s of g.seats)if(!room.players.some(p=>p.id===s.id))s.left=true;

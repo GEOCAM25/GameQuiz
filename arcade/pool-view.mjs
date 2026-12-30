@@ -1,3 +1,5 @@
+import {POOL_MESHES} from './pool-models.mjs'
+import {POOL_CLOTH} from './pool-modern-physics.mjs'
 import {poolGuide} from './shot-tools.mjs'
 import {bindFlick,flickPanel,shotKeys} from './flick.mjs'
 import {cueStrike} from './precision.mjs'
@@ -9,16 +11,19 @@ import {esc,toast} from './ui.mjs'
 import {Audio} from './audio.mjs'
 const colors=['#fffdf2','#ffe035','#325ad8','#e44745','#8955bd','#f98b29','#25a96e','#9b3434','#18202a','#ffe035','#325ad8','#e44745','#8955bd','#f98b29','#25a96e','#9b3434'];
 const rad=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function poolScene(canvas,labels,state){
+export function poolScene(canvas,labels,state){
  const w=stage(canvas,'#171917',true),{T,camera,scene,box,disc,orb,group}=w;
  canvas.style.background='radial-gradient(ellipse at 50% 43%,#35342d 0%,#1a201d 67%,#101513 100%)';
  const map=(x,y)=>[x-POOL_W/2,y-POOL_H/2],r=POOL_R;
- const ballGeo=new T.SphereGeometry(1,w.webgl?32:20,w.webgl?22:14);
- const stripeGeo=new T.SphereGeometry(1,w.webgl?32:20,w.webgl?14:8,0,Math.PI*2,Math.PI*.29,Math.PI*.42);
- const stripeCapA=new T.SphereGeometry(1,w.webgl?32:20,w.webgl?8:5,0,Math.PI*2,0,Math.PI*.29);
- const stripeCapB=new T.SphereGeometry(1,w.webgl?32:20,w.webgl?8:5,0,Math.PI*2,Math.PI*.71,Math.PI*.29);
+ const modern=state.pool.rules===2,low=!w.webgl||Number(globalThis.navigator?.deviceMemory||8)<=4,model=POOL_MESHES[low?'low':'high'],extraGeometries=[];
+ const fromModel=data=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(data.position,3));g.setAttribute('normal',new T.Float32BufferAttribute(data.normal,3));g.setIndex(data.index);g.computeBoundingSphere();return g;};
+ if(modern&&low)w.setQuality?.(.77);
+ const ballGeo=modern?fromModel(model.ball):new T.SphereGeometry(1,w.webgl?32:20,w.webgl?22:14);
+ const stripeGeo=modern?fromModel(model.stripe):new T.SphereGeometry(1,w.webgl?32:20,w.webgl?14:8,0,Math.PI*2,Math.PI*.29,Math.PI*.42);
+ const stripeCapA=modern?fromModel(model.capA):new T.SphereGeometry(1,w.webgl?32:20,w.webgl?8:5,0,Math.PI*2,0,Math.PI*.29);
+ const stripeCapB=modern?fromModel(model.capB):new T.SphereGeometry(1,w.webgl?32:20,w.webgl?8:5,0,Math.PI*2,Math.PI*.71,Math.PI*.29);
  const ringGeo=new T.TorusGeometry(1,.13,w.webgl?9:5,w.webgl?32:18);
- const rail='#084b3a',felt='#17684f';
+ const theme=state.pool.settings?.poolTheme,colorsFor=theme==='blue'?['#113a69','#2466a4','#2567a5','#2365a3']:theme==='neon'?['#37205e','#6043a2','#6144a3','#5f42a1']:['#084b3a','#17684f','#176950','#16674e'];const [rail,felt,feltLight,feltDark]=colorsFor;
  // Dark fitted club flooring, a perimeter rug and layered walnut cabinet.
  // Wide planks avoid a bright void as the camera orbits.
  box('#211e1a',0,-151,0,4000,8,3500);
@@ -38,11 +43,11 @@ function poolScene(canvas,labels,state){
  box('#291810',0,-31,0,1098,5,600);
  box('#6e402b',0,-19,0,1102,22,600);
  box('#af8150',0,-7,0,1106,3,604);
- box('#083c2b',0,-5,0,1000,10,500);
+ box(rail,0,-5,0,1000,10,500);
  box(felt,0,.15,0,1000,.28,500);
  for(let i=0;i<42;i++){
    const x=-500+(i+.5)*1000/42;
-   box(i%2?'#176950':'#16674e',x,.35,0,1000/42-.15,.10,498);
+   box(i%2?feltLight:feltDark,x,.35,0,1000/42-.15,.10,498);
  }
  // Cloth perimeter seams and discreet head/foot spots.
  for(const side of [-1,1]){
@@ -98,14 +103,16 @@ function poolScene(canvas,labels,state){
  }
  // Pocket throat: dark leather and a narrow golden edge; mesh ring adds depth.
  for(const [x,y] of POOL_POCKETS){
-   const [px,pz]=map(x,y);
-   disc('#241b16',px,1.2,pz,31,5,31);
-   disc('#9a7650',px,5,pz,28.8,3,28.8);
-   disc('#2a1c13',px,7,pz,26.8,3,26.8);
-   disc('#080e0d',px,9,pz,24.9,3,24.9);
+   const [px,pz]=map(x,y),pf=modern?(POOL_CLOTH[state.pool.settings.poolCloth]?.pocket||25)/25:1;
+   disc('#241b16',px,1.2,pz,31*pf,5,31*pf);
+   disc('#9a7650',px,5,pz,28.8*pf,3,28.8*pf);
+   disc('#2a1c13',px,7,pz,26.8*pf,3,26.8*pf);
+   disc('#080e0d',px,9,pz,24.9*pf,3,24.9*pf);
    const ring=disc('#4f3424',px,7,pz,1,1,1);
-   ring.geometry=ringGeo;ring.rotation.x=-Math.PI/2;ring.scale.set(28.4,28.4,6.5)
+   ring.geometry=ringGeo;ring.rotation.x=-Math.PI/2;ring.scale.set(28.4*pf,28.4*pf,6.5)
  }
+ const kitchen=modern?group(0,0,0):null;
+ if(kitchen){for(let i=-8;i<=8;i++)box('#f8dda3',-250,1.2,i*27,3,1,16,kitchen);kitchen.visible=false;}
  const objects=state.pool.balls.map(b=>{
    const g=group(),tone=colors[b.id],body=group(0,r,0,g);
    disc('#104132',2,.6,3,r*1.06,.50,r*1.06,g);
@@ -114,9 +121,9 @@ function poolScene(canvas,labels,state){
    if(b.id>8){
      stripe=group(0,0,0,body);stripe.rotation.y=(b.id-8)*.31;
      for(const [geo,col] of [[stripeCapA,'#f8f4dd'],[stripeGeo,tone],[stripeCapB,'#f8f4dd']]){
-       const panel=orb(col,0,0,0,r,r,r,stripe);panel.geometry=geo;panel.rotation.z=Math.PI/2;panel.material.roughness=.28;
+       const panel=orb(col,0,0,0,r,r,r,stripe);panel.geometry=geo;panel.rotation.z=Math.PI/2;panel.material.roughness=modern?.18:.28;
      }
-   }else{const ball=orb(tone,0,0,0,r,r,r,body);ball.geometry=ballGeo;ball.material.roughness=.28;}
+   }else{const ball=orb(tone,0,0,0,r,r,r,body);ball.geometry=ballGeo;ball.material.roughness=modern?.18:.28;}
    // One soft specular highlight, kept deliberately tiny to preserve ball colour.
    const highlight=orb('#fff9e6',-r*.27,r*.88,r*.30,r*.16,r*.08,r*.14,body);
    const label=document.createElement('span');label.className='pool-number';label.textContent=b.id||'';labels.append(label);
@@ -128,24 +135,28 @@ function poolScene(canvas,labels,state){
  const flag=labels.closest(".pool-sport").querySelector('#pool-contact')
  const axis=new T.Vector3()
  const cue=group();
+ if(modern){const palette={butt:'#8d4d22',grip:'#30271f',wood:'#e7c995',ferrule:'#f5f0db',tip:'#3888aa',ring1:'#d0aa62',ring2:'#d0aa62'};for(const [id,data] of Object.entries(model.cue)){const geo=fromModel(data);extraGeometries.push(geo);const part=orb(palette[id],0,13,0,1,1,1,cue);part.geometry=geo;part.scale.set(2.35,1.15,1.15);part.material.roughness=id==='grip'?.64:.30;if(id.startsWith('ring'))part.material.metalness=.65}}
+ else{
  box('#d6bd88',-67,13,0,136,5,5,cue);box('#623a24',-108,13,0,54,7,7,cue);
  box('#2b2922',-111,13,0,31,7.5,7.5,cue);
  for(const x of [-128,-90,-85])box('#c8a25b',x,13,0,2,7.8,7.8,cue);
  box('#eee4c6',-4,13,0,7,5,5,cue);box('#4e8d7e',.3,13,0,2.2,5,5,cue);
+ }
  w.batch()
  let mode='top',yaw=0,aspect=1;
- function configure(){
+ function configure(g,angle){
    aspect=Math.max(.25,canvas.clientWidth/Math.max(1,canvas.clientHeight));
-   const top=mode==='top',rot=yaw+(aspect<1?Math.PI/2:0)+(top?0:-.19);
+   const zoom=mode==='zoom',top=mode==='top'||zoom,cueCam=mode==='cue',rot=cueCam?Math.atan2(-Math.cos(angle),-Math.sin(angle))+yaw:yaw+(aspect<1?Math.PI/2:0)+(top?0:-.19);
    camera.up.set(top?Math.sin(rot):0,top?0:1,top?-Math.cos(rot):0);
-   camera.position.set(top?0:Math.sin(rot)*930,top?1100:650,top?0:Math.cos(rot)*930);
+   camera.position.set(top?0:Math.sin(rot)*930,top?1100:cueCam?410:650,top?0:Math.cos(rot)*930);
    camera.lookAt(0,top?0:-25,0);camera.updateMatrixWorld(true);
    let hw=0,hh=0;
    for(const x of [-558,558])for(const z of [-307,307])for(const y of top?[0,35]:[-104,35]){
      const v=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
      hw=Math.max(hw,Math.abs(v.x));hh=Math.max(hh,Math.abs(v.y))
    }
-   const h=Math.max(hh,hw/aspect)*(top?1.035:1.045);
+   let h=Math.max(hh,hw/aspect)*(top?1.035:1.045);
+   if(zoom){const cue=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle),aim=poolGuide(g,angle,.85),distance=Math.min(185,aim.length*.5),[fx,fz]=map(clamp(cue.x+dx*distance,25,975),clamp(cue.y+dy*distance,25,475));h*=.57;camera.position.set(fx,1100,fz);camera.lookAt(fx,0,fz);camera.updateMatrixWorld(true)}
    camera.left=-h*aspect;camera.right=h*aspect;camera.top=h;camera.bottom=-h;camera.updateProjectionMatrix()
  }
  function position(event){
@@ -155,11 +166,12 @@ function poolScene(canvas,labels,state){
    const x=v.x+500,y=v.z+250;
    return x>=0&&x<=1000&&y>=0&&y<=500?{x,y}:null
  }
- function draw(g,t,angle,power,canAim,reduced){
+ function draw(g,t,angle,power,canAim,reduced,placing=false){
+   if(kitchen)kitchen.visible=!!(placing&&g.breakArea);
    const shot=g.shot,interpolate=shot?.frames?.length&&t<shot.readyAt;
    let f=0,u=0;
    if(interpolate){const q=clamp((t-shot.at)/(shot.readyAt-shot.at),0,1)*(shot.frames.length-1);f=Math.floor(q);u=q-f}
-   configure();
+   configure(g,angle);
    for(const [i,o] of objects.entries()){
      const b=g.balls.find(b=>b.id===o.id),A=interpolate?shot.frames[f][i]:null,B=interpolate?shot.frames[Math.min(f+1,shot.frames.length-1)][i]:null;
      const visible=interpolate?!!A:!b.down;let x=b.x,y=b.y;
@@ -169,7 +181,7 @@ function poolScene(canvas,labels,state){
        const vx=px-o.g.position.x,vz=pz-o.g.position.z,d=Math.hypot(vx,vz)
        if(d>.01)o.stripe.rotateOnWorldAxis(axis.set(vz/d,0,-vx/d),d/r)
      }
-     if(o.g.visible&&!visible&&interpolate&&o.id&&o.shotAt===shot.at)Audio.sfx('hole')
+     if(g.rules!==2&&o.g.visible&&!visible&&interpolate&&o.id&&o.shotAt===shot.at)Audio.sfx('hole')
      o.shotAt=interpolate?shot.at:null
      const sink=A&&!B&&!reduced?u:0
      o.g.visible=visible;o.g.position.set(px,-sink*12,pz)
@@ -185,9 +197,9 @@ function poolScene(canvas,labels,state){
      }
    }
    const b=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle),[x,z]=map(b.x,b.y);
-   const {length,target,legal,kind,outgoing}=canAim?poolGuide(g,angle,power):{length:0}
-   flag.hidden=!canAim
-   if(canAim){
+   const guide=g.rules===2?g.settings.poolGuide:'full',showGuide=canAim&&guide!=='off';const {length,target,legal,kind,outgoing}=showGuide?poolGuide(g,angle,power):{length:0},drawLength=guide==='short'?Math.min(length,150):length;
+   flag.hidden=!showGuide
+   if(showGuide){
      const key=kind+':'+(target?.id||0)+':'+legal
      if(flag.dataset.key!==key){
        flag.dataset.key=key
@@ -198,14 +210,14 @@ function poolScene(canvas,labels,state){
      }
    }
    for(const [i,d] of dots.entries()){
-     const l=(i+1)*Math.max(13,length/(dots.length+1))
-     d.visible=canAim&&l<length;d.position.set(x+dx*l,1,z+dy*l)
+     const l=(i+1)*Math.max(13,drawLength/(dots.length+1))
+     d.visible=showGuide&&l<drawLength;d.position.set(x+dx*l,1,z+dy*l)
    }
    guideLight(dots,t,2.4,reduced)
-   ghost.visible=canAim&&length>2;ghost.position.set(x+dx*length,1,z+dy*length)
+   ghost.visible=showGuide&&length>2&&guide==='full';ghost.position.set(x+dx*length,1,z+dy*length)
    for(const [i,dot] of objectDots.entries()){
      dot.visible=false;
-     if(!canAim||!target)continue;
+     if(!showGuide||guide!=='full'||!target)continue;
      const l=(i+1)*16
      if(l>=outgoing.length)continue
      const px=target.x+outgoing.dx*l,py=target.y+outgoing.dy*l
@@ -217,7 +229,7 @@ function poolScene(canvas,labels,state){
    else{cue.rotation.y=-angle;cue.position.set(x-dx*(POOL_R+9+power*24),0,z-dy*(POOL_R+9+power*24));}
    w.draw(null,camera)
  }
- return {draw,position,mode(m){mode=m;yaw=0},orbit(dx){yaw+=dx*.01},reset(){yaw=0},destroy(){ballGeo.dispose();stripeGeo.dispose();stripeCapA.dispose();stripeCapB.dispose();ringGeo.dispose();w.destroy()},webgl:w.webgl}
+ return {draw,position,mode(m){mode=m;yaw=0},orbit(dx){yaw+=dx*.01},reset(){yaw=0},destroy(){ballGeo.dispose();stripeGeo.dispose();stripeCapA.dispose();stripeCapB.dispose();ringGeo.dispose();extraGeometries.forEach(geo=>geo.dispose());w.destroy()},webgl:w.webgl}
 }
 export function poolView(root,initial,{send,onExit,now,reduced}){
  let s=initial,game,angle=0,power=.95,placing=false,busy=false,raf,stopped=false,last=-Infinity,lastSeq=-1,previousShot=null,noticeTimer=null;

@@ -1,3 +1,4 @@
+import {RACE_RULES,modernTrack,modernSpawn,modernStep,modernRaceStats} from './race-modern.mjs'
 import {MOTOR_RULES,motorDecode,motorKeysValid} from './motor-modern.mjs'
 import {driver,drive,circuits} from './motor.mjs'
 // El cliente y la sala reproducen los mismos controles a 30 pasos por segundo.
@@ -68,12 +69,18 @@ export function verifyRun(room,player,data,now){
  if(typeof keys!=='string'||keys.length>raceDuration*hz/1000||!(q.kind==='motor'?motorKeysValid(keys,q.motorRules):/^[0-5]+$/.test(keys))||keys.length>Math.floor((now-room.startedAt)*hz/1000)+4)throw Error('Espera la sincronización de la pista.')
  if(q.kind==='motor'){const car=driver(0,player.vehicle,q.motorRules||1,q.motorWeather);for(const key of keys)drive(car,circuits[q.track],motorDecode(key));return car}
  if(room.raceTourney&&(!room.raceTourney.active.includes(player.id)||room.raceTourney.closed||room.raceTourney.finished.some(x=>x.id===player.id)))throw Error('Ya no participas en esta pista.')
+ if(q.raceRules===RACE_RULES){
+  const level=modernTrack(q.track,q.raceDifficulty);if(!level)throw Error('Pista desconocida.')
+  const p=modernSpawn(room.raceTourney?.active,player.id,room.code==='SOLO',q.raceDifficulty)
+  for(const key of keys)modernStep(p,level,+key)
+  return p
+ }
  const p=raceSpawn(room.raceTourney?.active,player.id,room.code==='SOLO')
  for(const key of keys)step(p,tracks[q.track],+key)
  return p
 }
 export function racePoint(p,id){
- return {id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),f:p.f,finish:p.finish,...(p.vehicle?{boost:p.boost,air:p.air,effect:p.effect,left:p.left,burst:p.burst,dx:+p.dx.toFixed(2),yaw:+(p.yaw||0).toFixed(3),speed:+(p.speed||0).toFixed(3)}:{})}
+ return {id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),f:p.f,finish:p.finish,...(p.passes!==undefined?{boost:p.boost,vx:p.vx,fall:p.fall,grace:p.grace,land:p.land,miss:p.miss,checkpoint:p.checkpoint}:{}),...(p.vehicle?{boost:p.boost,air:p.air,effect:p.effect,left:p.left,burst:p.burst,dx:+p.dx.toFixed(2),yaw:+(p.yaw||0).toFixed(3),speed:+(p.speed||0).toFixed(3)}:{})}
 }
 
 // Sparring partners respond to the same distance and collision rules as the player.

@@ -1,3 +1,4 @@
+import {channelFor} from './pulse-channels.mjs'
 import {createMatch,addPlayer,begin,gameAction,tick,snapshot} from './engine.mjs'
 import {MODES} from './catalog.mjs'
 import {rushView} from './rush-view.mjs'
@@ -7,7 +8,7 @@ import {roomRequest} from './room-request.mjs'
 import {dare} from './challenge.mjs'
 import {Audio} from './audio.mjs'
 
-import {originals,quick,stream,pulseId} from './pulse-list.mjs'
+import {originals,quick,stream,pulseId,resolvePulse,pulseTools,pulseCreator} from './pulse-list.mjs'
 import {playPulse} from './pulse-games.mjs'
 const glyph={
  home:'M3 10 12 2l9 8v11h-6v-7H9v7H3Z',
@@ -17,6 +18,7 @@ const glyph={
  chat:'M21 11.5a9 9 0 0 1-12.6 8.2L3 21l1.4-5.1A9 9 0 1 1 21 11.5Z',
  save:'M5 3h14v18l-7-5-7 5Z',share:'M22 2 2 10l8 3 4 9 8-20ZM10 13 22 2',
  tv:'M4 6h16q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM8 2l4 4 4-4',
+ tools:'M5 3h14v18H5zM8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2',
  radio:'M3 8h18v13H3zM3 8l16-6M7 12h4m6 2a2 2 0 1 1 0 .01M7 16h2',
  games:'M8 4h8c4 0 5 6 6 13q0 5-4 2l-3-3H9l-3 3q-4 3-4-2C3 10 4 4 8 4Zm0 4v5m-2.5-2.5h5m5-1h.1m2 2h.1',
  next:'M5 8l7 7 7-7',back:'M5 16l7-7 7 7',close:'M5 5l14 14M5 19 19 5',
@@ -25,47 +27,47 @@ const glyph={
  wave:'M2 10v4m5-9v14M12 2v20m5-15v10m5-8v6'
 }
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[k]}"/></svg>`
-const catalog=[...stream,...MODES.map(x=>x.id).filter(id=>!stream.includes(id))]
+const catalog=[...stream]
 const title=id=>originals[id]?.[0]||MODES.find(m=>m.id===id)?.name||id
 const caption=id=>originals[id]?.[1]||MODES.find(m=>m.id===id)?.desc||''
 const button=(key,label,icon,more='')=>`<button class="${key}" aria-label="${label}" title="${label}">${ico(icon)}${more}</button>`
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}){
- const first=pulseId(location.hash)||storage.get('pulso-current','meadow')
+ const requested=pulseId(location.hash)||storage.get('pulso-current','meadow'),first=resolvePulse(requested)||'meadow';if(pulseId(location.hash)&&!resolvePulse(requested))toast('Este juego completo está en GameQuiz; Pulso solo tiene partidas rápidas.')
  let index=Math.max(0,catalog.indexOf(first)),version=0,dispose=()=>{},touch,locked=false
  const ctrl=new AbortController(),opts={signal:ctrl.signal}
  root.innerHTML=`<section class="pulso" aria-label="Pulso"><div class="p-wrap">
  <div class="p-top">${button('p-menu','Menú','menu')}<button class="p-logo" aria-label="Inicio de Pulso">${ico('wave')}Pulso</button>${button('p-find','Buscar en Pulso','search')}</div>
  <div class="p-page"></div>
- <div class="p-nav">${button('p-home','Volver a GameQuiz','home')}${button('p-pad','Juegos y consola','games')}${button('p-tv','Televisión','tv')}${button('p-fm','Radio','radio')}${button('p-book','Guardados','save')}</div>
+ <div class="p-nav">${button('p-home','Volver a GameQuiz','home')}${button('p-pad','Juegos y consola','games')}${button('p-tv','Televisión','tv')}${button('p-fm','Radio','radio')}${button('p-utility-nav','Herramientas rápidas','tools')}${button('p-book','Guardados','save')}</div>
  <aside>${button('p-up','Anterior','back')}${button('p-down','Siguiente','next')}</aside></div></section>`
  const shell=root.firstChild,page=shell.querySelector('.p-page'),el=x=>shell.querySelector(x)
- const go=id=>{const n=catalog.indexOf(id);if(n>=0)change(n-index)}
+ const go=id=>{const n=catalog.indexOf(resolvePulse(id));if(n>=0)change(n-index)}
  el('.p-home').onclick=exit;el('.p-logo').onclick=()=>go('meadow')
  el('.p-up').onclick=()=>change(-1);el('.p-down').onclick=()=>change(1)
  el('.p-tv').onclick=()=>go('tv');el('.p-fm').onclick=()=>go('radio')
- const local=()=>storage.get('pulso-saved',[]),saved=id=>Object.hasOwn(originals,id)?local().includes(id):favorites().includes(id)
+ const local=()=>storage.get('pulso-saved',[]),saved=id=>Object.hasOwn(originals,id)?local().includes(id)||favorites().includes(id):favorites().includes(id)
  function toggle(id){
   if(!Object.hasOwn(originals,id))return favorite(id)
-  const ids=new Set(local()),ok=!ids.has(id)
-  if(ok)ids.add(id);else ids.delete(id)
+  const ids=new Set(local()),ok=!saved(id)
+  if(ok)ids.add(id);else{ids.delete(id);if(favorites().includes(id))favorite(id)}
   storage.set('pulso-saved',[...ids]);return ok
  }
  function change(delta=0){
   dispose();touch=null
   const rev=++version
   index=(index+delta+catalog.length)%catalog.length
-  const game=catalog[index],custom=Object.hasOwn(originals,game)
+  const game=catalog[index],custom=Object.hasOwn(originals,game),creator=channelFor(game)
   storage.set('pulso-current',game)
   history.replaceState(null,'',location.pathname+location.search+'#pulso/'+game)
   for(const b of shell.querySelectorAll('.p-nav button'))b.removeAttribute('aria-current')
-  el(game==='tv'?'.p-tv':game==='radio'?'.p-fm':'.p-pad').setAttribute('aria-current','true')
+  el(game==='tv'?'.p-tv':game==='radio'?'.p-fm':pulseTools.includes(game)?'.p-utility-nav':'.p-pad').setAttribute('aria-current','true')
   page.dataset.post=game
   page.innerHTML=`<div class="p-stage"></div>
   <div class="p-tools">${button('like','Me gusta','heart','<small>–</small>') }${button('talk','Comentarios','chat','<small>–</small>') }${button('share','Compartir','share')}${button('keep','Guardar','save')}${button('p-sound','Sonido',Audio.effects?'sound':'silent')}</div>
-  <div class="p-by"><div>${ico('wave')}</div><div><b>${esc(title(game))}</b><p>${esc(caption(game))}</p></div>${button('p-skip','Siguiente publicación','next')}</div>
+  <div class="p-by"><div class="p-creator-logo" style="--p-author-a:${creator.colors[0]};--p-author-b:${creator.colors[1]}" aria-label="Logo editorial de ${esc(creator.name)}"><img alt="" src="${creator.image}"></div><div><b>${esc(title(game))}</b><small class="p-creator-name" title="Perfil editorial ficticio de Pulso">@${esc(creator.handle)}</small><p>${esc(caption(game))}</p></div>${button('p-skip','Siguiente publicación','next')}</div>
   <dialog class="p-sheet talk-sheet"><header><b>Comentarios</b>${button('p-x','Cerrar','close')}</header><section></section><form><input aria-label="Comentario público con tu nombre" autocomplete="off" required maxlength="180" placeholder="Comenta con tu nombre…"><button>Enviar</button></form></dialog>
-  <dialog class="p-sheet directory"><header><b></b>${button('p-x','Cerrar','close')}</header><input type="search" placeholder="Buscar juegos, radio, TV…" aria-label="Buscar"><section></section></dialog>`
+  <dialog class="p-sheet directory"><header><b></b>${button('p-x','Cerrar','close')}</header><input type="search" placeholder="Buscar juegos, radio, TV, herramientas…" aria-label="Buscar"><section></section></dialog>`
   if(!reduced&&delta)page.animate([{opacity:.5,transform:'translateY('+Math.sign(delta)*22+'%)'},{opacity:1,transform:'none'}],{duration:235,easing:'ease-out'})
   const q=s=>page.querySelector(s),area=q('.p-stage'),sheet=q('.talk-sheet'),keep=q('.keep'),dir=q('.directory')
   let social={},pending=false,wait=0,paused=0,view,interval,ended=false,s,match=null
@@ -80,13 +82,13 @@ export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}
    dir.querySelector('b').textContent=kind
    input.value=''
    function show(){
-    const out=catalog.filter(id=>(kind!=='Guardados'||saved(id))&&clean(title(id)+' '+caption(id)+' '+(id==='tv'?'tv canales':id==='retro'?'emulador retro consola':'')).includes(clean(input.value.trim())))
+    const out=catalog.filter(id=>(kind!=='Guardados'||saved(id))&&(kind!=='Herramientas'||pulseTools.includes(id))&&(kind!=='Juegos y consola'||(!pulseTools.includes(id)&&!['tv','radio'].includes(id)))&&clean(title(id)+' '+caption(id)+' @'+pulseCreator(id).handle+' '+pulseCreator(id).name+' '+(id==='tv'?'tv canales':id==='retro'?'emulador retro consola':'')).includes(clean(input.value.trim())))
     section.innerHTML=(kind==='Menú'?'<button data-normal>Volver al formato normal</button><button data-profile>Mi perfil</button>':'')+
-     (out.map(id=>`<button data-post="${id}">${originals[id]?ico(id==='radio'||id==='tv'?id:'games'):`<img loading="lazy" src="${coverPath(id)}" alt="">`}<span>${esc(title(id))}<small>${originals[id]?.[2]||(quick.includes(id)?'Partida rápida':'GameQuiz')}</small></span></button>`).join('')||'<p>'+(kind==='Guardados'&&!input.value?'Usa el marcador para guardar tus favoritos.':'Sin resultados.')+'</p>')
+     (out.map(id=>`<button data-post="${id}">${originals[id]?'<span class="p-directory-logo" style="--p-author-a:'+pulseCreator(id).colors[0]+';--p-author-b:'+pulseCreator(id).colors[1]+'"><img src="'+channelFor(id).image+'" alt=""></span>':`<img loading="lazy" src="${coverPath(id)}" alt="">`}<span>${esc(title(id))}<small>${originals[id]?.[2]||(quick.includes(id)?'Partida rápida':'GameQuiz')}</small></span></button>`).join('')||'<p>'+(kind==='Guardados'&&!input.value?'Usa el marcador para guardar tus favoritos.':'Sin resultados.')+'</p>')
    }
    input.oninput=show;show();dir.showModal();freeze();if(kind==='Buscar')input.focus()
   }
-  for(const [sel,label] of [['.p-menu','Menú'],['.p-find','Buscar'],['.p-pad','Juegos y consola'],['.p-book','Guardados']])el(sel).onclick=()=>list(label)
+  for(const [sel,label] of [['.p-menu','Menú'],['.p-find','Buscar'],['.p-pad','Juegos y consola'],['.p-utility-nav','Herramientas'],['.p-book','Guardados']])el(sel).onclick=()=>list(label)
   q('.p-skip').onclick=()=>change(1)
   dir.onclick=e=>{
    const b=e.target.closest('button');if(!b)return
@@ -97,6 +99,7 @@ export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}
   }
   for(const d of [dir,sheet]){d.onclose=freeze;d.querySelector('.p-x').onclick=()=>d.close()}
   document.addEventListener('visibilitychange',freeze)
+  q('.p-sound').hidden=['tv','radio'].includes(game)
   q('.p-sound').onclick=()=>{const v=!Audio.effects;Audio.setEffects(v);Audio.setMusic(v);q('.p-sound').innerHTML=ico(v?'sound':'silent');toast(v?'Sonido del juego activado':'Juego silenciado')}
   const paintKeep=()=>{keep.setAttribute('aria-pressed',saved(game));keep.title=saved(game)?'Quitar de guardados':'Guardar'}
   paintKeep()
@@ -131,7 +134,7 @@ export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}
   q('dialog header button').onclick=()=>sheet.close()
 
   sheet.onclick=e=>{if(e.target.dataset.remove)sync('remove',e.target.dataset.remove)}
-  q('form').onsubmit=async e=>{e.preventDefault();const inp=q('input');if(await sync('comment',inp.value))inp.value=''}
+  sheet.querySelector('form').onsubmit=async e=>{e.preventDefault();const inp=sheet.querySelector('input');if(await sync('comment',inp.value))inp.value=''}
   function start(){
    if(view)return
    Audio.unlock();Audio.setScene(game)
@@ -156,13 +159,10 @@ export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}
   dispose=()=>{document.removeEventListener('visibilitychange',freeze);clearInterval(interval);view?.destroy();Audio.stop()}
   if(custom)view=playPulse(area,game,{now,reduced,paused:()=>!!paused,go})
   else if(quick.includes(game))start()
-  else{
-   area.innerHTML=`<div class="p-poster" style="--cover:url('${coverPath(game)}')"><img src="${coverPath(game)}" alt=""><div><strong>${esc(title(game))}</strong><button>${['vote','snake-online','duel-online'].includes(game)?'Crear sala':'Jugar'}</button></div></div>`
-   area.querySelector('button').onclick=()=>open(game)
-  }
+  else{area.innerHTML='<div class="p-story"><p>Este contenido no está disponible en modo rápido.</p><button class="pulse-btn">Siguiente juego</button></div>';area.querySelector('button').onclick=()=>change(1)}
  }
  shell.addEventListener('pointerdown',e=>{
-  if(!e.target.closest('dialog,.rush-result,[data-gesture],.stick13,.arush-render,.cross-stage,.rs-board,.p-scroll')&&e.isPrimary)touch={id:e.pointerId,y:e.clientY,x:e.clientX}
+  if(!e.target.closest('dialog,.rush-result,.remote,[data-gesture],.stick13,.arush-render,.cross-stage,.cross-controls,.rs-board,.p-scroll,.p-overlay button,.pulse-art,.p-snake-board')&&e.isPrimary)touch={id:e.pointerId,y:e.clientY,x:e.clientX}
  },opts)
  shell.addEventListener('pointerup',e=>{
   if(touch?.id!==e.pointerId)return
@@ -170,8 +170,8 @@ export function openFeed(root,{profile,credential,reduced,exit,open,record,edit}
   if(Math.abs(y)>46&&Math.abs(y)>Math.abs(x)*1.2){e.preventDefault();change(Math.sign(y))}
  },opts)
  shell.addEventListener('pointercancel',()=>touch=null,opts)
- shell.addEventListener('wheel',e=>{if(locked||Math.abs(e.deltaY)<35||e.target.closest('dialog,.rush-result,.p-scroll'))return;locked=true;change(Math.sign(e.deltaY));setTimeout(()=>locked=false,640)},{...opts,passive:true})
- document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return
+ shell.addEventListener('wheel',e=>{if(locked||Math.abs(e.deltaY)<35||e.target.closest('dialog,.rush-result,.p-scroll,.cross-controls,.cross-stage,.stick13'))return;locked=true;change(Math.sign(e.deltaY));setTimeout(()=>locked=false,640)},{...opts,passive:true})
+ document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||e.target.matches?.('input,select,textarea,[contenteditable]'))return
   if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();change(e.key==='PageDown'?1:-1)}
  },opts)
  window.addEventListener('hashchange',()=>{if(pulseId(location.hash))go(pulseId(location.hash))},opts)

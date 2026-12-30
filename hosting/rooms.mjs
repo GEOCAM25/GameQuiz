@@ -51,7 +51,7 @@ function remove(room,player,now){
   playerLeft(room,now)
 }
 function advance(room,p,now) {
-  const stamp=()=>[room.phase,room.rush?.seq,room.blind?.seq,room.ludo?.seq,room.pool?.seq,room.domino?.seq,room.bowling?.seq,room.football?.seq,room.pause?.by,room.pause?.resumeAt,room.raceTourney?.seq,room.index,Object.keys(room.answers).length,room.hostId].join('-')
+  const stamp=()=>[room.phase,room.rush?.seq,room.blind?.seq,room.ludo?.seq,room.bingo?.seq,room.bach?.seq,room.pool?.seq,room.domino?.seq,room.bowling?.seq,room.football?.seq,room.pause?.by,room.pause?.resumeAt,room.raceTourney?.seq,room.index,Object.keys(room.answers).length,room.hostId].join('-')
   const before=stamp()
   let changed=false
   for(const member of room.players){
@@ -84,7 +84,7 @@ export async function roomAPI(request,db,bank,clock=Date.now) {
 }
 async function handleRoom(request,db,bank,clock){
   const url=new URL(request.url), route=url.pathname.slice(5)
-  if(route==='health')return json({ok:Boolean(db),maxPlayers:30,version:'14.0.4',serverNow:clock()})
+  if(route==='health')return json({ok:Boolean(db),maxPlayers:30,version:'14.1.0',serverNow:clock()})
   if(!db)return fail('El servicio de salas no está disponible.',503)
   const post=['race','create','join','action'].includes(route)
   if((post&&request.method!=='POST')||(!post&&(route!=='state'||request.method!=='GET')))return fail('Ruta no disponible.',404)

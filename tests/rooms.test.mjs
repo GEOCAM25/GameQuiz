@@ -607,3 +607,207 @@ test('Fútbol D1 30 participantes: 10 activos, 19 suplentes, espectador, reempla
  const connected=after.seats.filter(p=>p.id!==host.state.me&&!p.bot).map(s=>guests.find(p=>p.state.me===s.id)).filter(Boolean);
  const views=await Promise.all(connected.map(p=>api('state',null,p.token)));assert.ok(views.every(v=>v.state.football.score.join(',')===after.score.join(',')));
 });
+
+test('Bingo v2 en D1: dos clientes, 3 cartones privados, bolitas únicas y reclamaciones simultáneas',async()=>{
+ const {api,wait}=setup(),a=await api('create',{name:'Bingo A',settings:{mode:'bingo',bingoRules:2,bingoFormat:30,bingoCards:3,bingoCaller:'manual'}})
+ const b=await api('join',{name:'Bingo B',code:a.state.code})
+ await api('action',{type:'ready',ready:true},b.token)
+ const first=(await api('action',{type:'start'},a.token)).state
+ const roundId=first.bingo.roundId,call=(token,kind,extra={},expected)=>api('action',{type:'bingo',roundId,kind,...extra},token,expected)
+ const other=(await api('state',null,b.token)).state
+ assert.equal(first.bingo.cards.length,3);assert.equal(other.bingo.cards.length,3);assert.notDeepEqual(first.bingo.cards,other.bingo.cards);assert.equal(first.bingo.bag,undefined)
+ await call(b.token,'draw',{},400)
+ await call(a.token,'auto',{enabled:true});await call(b.token,'auto',{enabled:true})
+ for(let i=0;i<30;i++){if(i)wait(2000);await call(a.token,'draw');const s=(await api('state',null,b.token)).state;assert.equal(s.bingo.called.length,i+1)}
+ const s=(await api('state',null,b.token)).state;assert.equal(new Set(s.bingo.called).size,30)
+ assert.ok(s.bingo.marksByCard.every(m=>m.length===9))
+ await Promise.all([call(a.token,'line',{card:0}),call(b.token,'line',{card:1})])
+ wait(1900)
+ const p=(await api('state',null,a.token)).state;assert.equal(p.bingo.lineWinners.length,2)
+ await Promise.all([call(a.token,'bingo',{card:2}),call(b.token,'bingo',{card:1})])
+ wait(1900)
+ const end=(await api('state',null,b.token)).state
+ assert.equal(end.phase,'results');assert.equal(end.bingo.winners.length,2);assert.deepEqual(end.players.map(p=>p.score),[1300,1300])
+ await api('action',{type:'replay'},a.token);const lobby=(await api('state',null,b.token)).state;assert.equal(lobby.phase,'lobby');assert.equal(lobby.bingo,null)
+})
+
+test('servidor Node y SSE: bingo automático publica cada bolita nueva sin solicitudes del anfitrión',async t=>{
+ let now=Date.now()
+ const game=createGameServer({clock:()=>now})
+ await new Promise(done=>game.server.listen(0,'127.0.0.1',done));t.after(()=>game.close())
+ const base='http://127.0.0.1:'+game.server.address().port+'/api/'
+ const post=async(path,body,token)=>{const res=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});assert.ok(res.ok);return res.json()}
+ const a=await post('create',{name:'SSE host',settings:{mode:'bingo',bingoRules:2,bingoFormat:30,bingoCaller:'auto',bingoInterval:3}})
+ const b=await post('join',{name:'SSE guest',code:a.state.code});await post('action',{type:'ready',ready:true},b.token)
+ await post('action',{type:'start'},a.token)
+ const res=await fetch(base+'events',{headers:{Authorization:'Bearer '+b.token},signal:AbortSignal.timeout(6000)})
+ assert.equal(res.status,200);const reader=res.body.getReader(),decoder=new TextDecoder();let buffer=''
+ async function next(){for(;;){const index=buffer.indexOf('\n\n');if(index>=0){const event=buffer.slice(0,index);buffer=buffer.slice(index+2);const line=event.split('\n').find(s=>s.startsWith('data: '));if(line)return JSON.parse(line.slice(6));continue}const r=await reader.read();assert.equal(r.done,false);buffer+=decoder.decode(r.value,{stream:true})}}
+ try{
+   const first=await next();assert.equal(first.bingo.called.length,0)
+   now+=3000;const second=await next();assert.equal(second.bingo.called.length,1);assert.equal(second.bingo.bag,undefined)
+   now+=3000;const third=await next();assert.equal(third.bingo.called.length,2);assert.notEqual(third.bingo.called[0],third.bingo.called[1])
+ }finally{await reader.cancel()}
+})
+
+test('Bachillerato moderno D1: letra oculta, seis categorías automáticas, revisión y puntuación simultánea',async()=>{
+ const {api,wait}=setup(),omitLetters=[...'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'].filter(l=>l!=='C')
+ const a=await api('create',{name:'STOP A',settings:{mode:'bachillerato',bachRules:2,bachRounds:3,bachSeconds:45,bachReview:'group',omitLetters}})
+ const b=await api('join',{name:'STOP B',code:a.state.code});await api('action',{type:'ready',ready:true},b.token)
+ const ready=(await api('action',{type:'start'},a.token)).state;assert.equal(ready.phase,'bach-ready');assert.equal(ready.bach.letter,undefined)
+ const roundId=ready.bach.roundId,call=(token,kind,extra={},status)=>api('action',{type:'bach',roundId,kind,...extra},token,status)
+ await call(b.token,'draw',{},400);const writing=(await call(a.token,'draw')).state;assert.equal(writing.bach.letter,'C')
+ wait(2000)
+ const good=['Carlos','Chile','Cereza','Celeste','Caballo','Coca-Cola'],unknown=good.slice();unknown[3]='Cosa local inédita'
+ const data=values=>({values,noSe:[false,false,false,false,false,false],revision:1})
+ const aDraft=(await call(a.token,'draft',data(unknown))).state;assert.equal(aDraft.bach.mine.values[3],unknown[3])
+ const bWriting=(await api('state',null,b.token)).state;assert.equal(bWriting.bach.drafts,undefined);assert.equal(bWriting.bach.mine.values[3],'')
+ await Promise.all([call(a.token,'submit',{...data(unknown),revision:2}),call(b.token,'submit',data(good))])
+ const review=(await api('state',null,b.token)).state;assert.equal(review.phase,'bach-review');assert.equal(review.bach.reviews[a.state.me][3].status,'unknown')
+ await call(b.token,'vote',{player:a.state.me,column:3,valid:true})
+ await Promise.all([call(a.token,'reviewed'),call(b.token,'reviewed')])
+ const scored=(await api('state',null,a.token)).state;assert.equal(scored.phase,'bach-score')
+ assert.equal(scored.bach.scoreRows.find(r=>r.id===a.state.me).cells[3].accepted,true)
+ assert.equal(scored.bach.scoreRows.find(r=>r.id===b.state.me).cells[3].status,'known')
+ assert.deepEqual(scored.players.map(p=>p.score),[350,350])
+})
+
+test('Bachillerato moderno Node SSE: reloj automático publica revisión/resultado aunque nadie pulse STOP',async t=>{
+ let now=Date.now();const game=createGameServer({clock:()=>now});await new Promise(done=>game.server.listen(0,'127.0.0.1',done));t.after(()=>game.close())
+ const base='http://127.0.0.1:'+game.server.address().port+'/api/'
+ const post=async(path,body,token)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});assert.ok(r.ok);return r.json()}
+ const a=await post('create',{name:'STOP SSE',settings:{mode:'bachillerato',bachRules:2,bachRounds:3,bachSeconds:45,bachReview:'auto',omitLetters:[...'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'].filter(l=>l!=='C')}})
+ const ready=(await post('action',{type:'start'},a.token)).state;assert.equal(ready.bach.letter,undefined)
+ const writing=(await post('action',{type:'bach',kind:'draw',roundId:ready.bach.roundId},a.token)).state;assert.equal(writing.bach.letter,'C')
+ await post('action',{type:'bach',kind:'draft',roundId:ready.bach.roundId,values:['Carlos','Chile','Cereza','Celeste','Caballo','Coca-Cola'],noSe:Array(6).fill(false),revision:1},a.token)
+ const res=await fetch(base+'events',{headers:{Authorization:'Bearer '+a.token},signal:AbortSignal.timeout(6000)}),reader=res.body.getReader(),decoder=new TextDecoder();let buffer=''
+ async function next(){for(;;){const i=buffer.indexOf('\n\n');if(i>=0){const event=buffer.slice(0,i);buffer=buffer.slice(i+2);const line=event.split('\n').find(x=>x.startsWith('data: '));if(line)return JSON.parse(line.slice(6));continue}const r=await reader.read();assert.equal(r.done,false);buffer+=decoder.decode(r.value,{stream:true})}}
+ try{const before=await next();assert.equal(before.phase,'bach-writing');now+=45000;const after=await next();assert.equal(after.phase,'bach-score');assert.equal(after.players[0].score,600)}finally{await reader.cancel()}
+})
+
+test('Salto Turbo v2 · progreso privado, llegada verificada y cupos por tiempo en D1',async()=>{
+ const {modernTrack,modernSpawn,modernPilot,modernStep}=await import('../arcade/race-modern.mjs')
+ const {api,wait}=setup(),a=await api('create',{name:'Turbo test A',settings:{mode:'race',raceRules:2,raceSeries:3,raceVariant:'alternate',raceDifficulty:'normal'}})
+ const b=await api('join',{name:'Turbo test B',code:a.state.code})
+ await api('action',{type:'ready',ready:true},b.token)
+ const start=(await api('action',{type:'start'},a.token)).state
+ assert.equal(start.question.raceRules,2);assert.equal(start.total,3);assert.equal(start.question.track,5)
+ const track=modernTrack(start.question.track,start.question.raceDifficulty),run=id=>{
+  const p=modernSpawn(start.race.active,id);let keys=''
+  while(!p.finish&&p.f<2250){const k=modernPilot(p,track);keys+=k;modernStep(p,track,k)}assert.ok(p.finish);return {p,keys}
+ }
+ const aa=run(a.state.me),bb=run(b.state.me)
+ wait(9000)
+ const partial=(await api('action',{type:'raceProgress',roundId:start.question.id,keys:aa.keys.slice(0,140)},a.token)).state
+ assert.equal(partial.race.myProgress.frames,140)
+ assert.equal((await api('state',null,b.token)).state.race.myProgress,null)
+ wait(Math.max(0,Math.ceil(Math.max(aa.p.f,bb.p.f)/30*1000)-6000)+100)
+ const one=(await api('action',{type:'race',roundId:start.question.id,keys:bb.keys},b.token)).state
+ assert.equal(one.race.status,'checking')
+ const two=(await api('action',{type:'race',roundId:start.question.id,keys:aa.keys},a.token)).state
+ assert.equal(two.race.status,'checking')
+ wait(500)
+ const result=(await api('state',null,b.token)).state
+ assert.equal(result.phase,'reveal');assert.equal(result.race.finished.length,2);assert.equal(result.race.finished[0].frame,Math.min(aa.p.finish,bb.p.finish))
+ assert.equal(result.race.records[0].me.proof.frames,bb.p.finish);assert.equal(result.race.competitive,true)
+ assert.ok(!JSON.stringify(result.race).includes('"keys"'))
+ const rejoined=(await api('state',null,a.token)).state;assert.equal(rejoined.race.records[0].me.proof.frames,aa.p.finish)
+ await api('action',{type:'next'},a.token);const next=(await api('state',null,b.token)).state;assert.equal(next.index,1);assert.equal(next.question.track,7);assert.equal(next.race.myProgress,null)
+})
+
+test('Bowling v2 D1: 30 independent verified launches, private replay and settings',async()=>{
+ const {api,wait}=setup(),host=await api('create',{name:'Boliche 0',settings:{mode:'bowling',bowlingRules:2,bowlingVariant:'quick',bowlingOil:'dry',bowlingBall:'medium',bowlingTheme:'ocean',bowlingTime:45}})
+ const people=[host,...await Promise.all(Array.from({length:29},(_,i)=>api('join',{name:'Boliche '+(i+1),code:host.state.code})))];
+ await Promise.all(people.slice(1).map(p=>api('action',{type:'ready',ready:true},p.token)));
+ const start=(await api('action',{type:'start'},host.token)).state;assert.equal(start.bowling.rules,2);assert.equal(start.bowling.settings.bowlingOil,'dry')
+ const shots=await Promise.all(people.map(p=>api('action',{type:'bowling',seq:0,x:8,angle:0,power:.85,spin:0},p.token)));
+ assert.ok(shots.every(x=>x.state.bowling.lane.shot.knocked===10&&x.state.bowling.lane.shot.frames.length>8));assert.ok(shots.every(x=>!x.state.bowling.lanes))
+ const guest=await api('state',null,people[1].token);assert.deepEqual(guest.state.bowling.lane.shot.frames,shots[1].state.bowling.lane.shot.frames)
+ wait(8000);const settled=(await api('state',null,host.token)).state;assert.equal(settled.bowling.board.filter(p=>p.strikes===1).length,30);assert.equal(settled.bowling.lane.frames[0][0],10);assert.ok(settled.bowling.lane.lastReplay.controls);assert.equal(settled.bowling.lane.lastReplay.frames,undefined)
+})
+
+test('Worker publicado Pool v2: serie exprés, simulación idéntica y rechazo de tiro rival',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{
+  const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(214+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});
+  return{status:r.status,...await r.json()};
+ };
+ const a=await call('create',{name:'Pool WA',settings:{mode:'pool',poolRules:2,poolVariant:'quick',poolSeries:3,poolTheme:'blue',poolGuide:'short',poolStrictBreak:true,countIn:false}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Pool WB',code:a.state.code},null,2);assert.equal(b.status,200);
+ assert.equal((await call('action',{type:'ready',ready:true},b.token,2)).status,200);
+ const start=await call('action',{type:'start'},a.token);assert.equal(start.status,200);assert.equal(start.state.pool.rules,2);assert.equal(start.state.pool.series,3);
+ const initial=(await call('state',null,b.token,2)).state;assert.deepEqual(initial.pool.balls,start.state.pool.balls);
+ const command={type:'pool',kind:'shoot',seq:initial.pool.seq,angle:0,power:.95,side:.27,vertical:-.19};
+ let denied=await call('action',command,b.token,2);assert.equal(denied.status,400);
+ const shot=(await call('action',command,a.token)).state.pool.shot;assert.ok(shot.frames.length>1);assert.ok(shot.events.some(e=>e.kind==='contact'));assert.deepEqual((await call('state',null,b.token,2)).state.pool.shot,shot);
+ assert.equal((await call('action',command,a.token)).status,400);
+ const pause=await call('action',{type:'pause'},b.token,2);assert.equal(pause.status,200);assert.ok(pause.state.pause);assert.deepEqual((await call('state',null,a.token)).state.pool.shot.frames,shot.frames);
+});
+
+test('Worker empaquetado Minigolf v2: formato y mundo, tiros simultáneos, repetición rechazada y pausa',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(202+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return {status:r.status,...await r.json()}};
+ const a=await call('create',{name:'Golf WA',settings:{mode:'golf',golfRules:2,golfWorld:'neon',golfHoles:3,golfDifficulty:'easy',golfGuide:'short',golfClock:120,countIn:true}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Golf WB',code:a.state.code},null,2);assert.equal(b.status,200);assert.equal((await call('action',{type:'ready',ready:true},b.token,2)).status,200);
+ const start=await call('action',{type:'start'},a.token);assert.equal(start.status,200);assert.equal(start.state.total,3);
+ await new Promise(r=>setTimeout(r,Math.max(0,start.state.startedAt-Date.now()+80)));
+ const initial=(await call('state',null,a.token)).state;assert.equal(initial.question.course.id,'neon-1');assert.equal(initial.question.course.guide,'short');assert.equal(initial.deadline-initial.startedAt,120000);
+ const cmd={type:'golf',roundId:initial.question.id,seq:0,angle:0,power:.6};
+ const hitA=await call('action',cmd,a.token);assert.equal(hitA.status,200);
+ const hitB=await call('action',{...cmd,angle:1,power:.45},b.token,2);assert.equal(hitB.status,200);assert.equal((await call('action',cmd,b.token,2)).status,400);
+ const va=(await call('state',null,a.token)).state,vb=(await call('state',null,b.token,2)).state;assert.deepEqual(va.golf,vb.golf);assert.notDeepEqual(va.golf[va.me].path,va.golf[vb.me].path);
+ const paused=await call('action',{type:'pause'},b.token,2);assert.equal(paused.status,200);assert.deepEqual(paused.state.golf[vb.me].path,vb.golf[vb.me].path);
+});
+
+test('Worker empaquetado Impostor v2: roles privados, cuenta-atrás, pistas selladas y votación real',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(190+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return {status:r.status,...await r.json()}};
+ const a=await call('create',{name:'Lupa Worker A',settings:{mode:'impostor',spyRules:2,spyVariant:'mystery',spyRounds:3,spyCount:1,spyPace:'relaxed',countIn:true,study:true}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Lupa Worker B',code:a.state.code},null,2),c=await call('join',{name:'Lupa Worker C',code:a.state.code},null,3);assert.equal(b.status,200);assert.equal(c.status,200);const all=[a,b,c];
+ for(let i=1;i<3;i++)assert.equal((await call('action',{type:'ready',ready:true},all[i].token,i+1)).status,200);
+ const started=await call('action',{type:'start'},a.token);assert.equal(started.status,200);assert.equal(started.state.total,3);
+ const seq=started.state.impostor.phaseSeq,early=await call('action',{type:'impostor',kind:'ready',phaseSeq:seq},a.token);assert.equal(early.status,400);
+ await new Promise(r=>setTimeout(r,Math.max(0,started.state.introUntil-Date.now()+50)));
+ const views=[];for(let i=0;i<3;i++)views.push((await call('state',null,all[i].token,i+1)).state);let spy=views.findIndex(v=>v.impostor.role==='impostor');assert.ok(spy>=0);assert.equal(views[spy].impostor.word,null);assert.equal(views[spy].impostor.category,null);assert.ok(views.every(v=>v.impostor.impostors===undefined));
+ for(let i=0;i<3;i++)assert.equal((await call('action',{type:'impostor',kind:'ready',phaseSeq:seq},all[i].token,i+1)).status,200);
+ const word=views.find(v=>v.impostor.role==='detective').impostor.word;
+ const rejected=await call('action',{type:'impostor',kind:'clue',phaseSeq:seq+1,text:word},all[(spy+1)%3].token,(spy+1)%3+1);assert.equal(rejected.status,400);
+ for(let i=0;i<3;i++){const result=await call('action',{type:'impostor',kind:'clue',phaseSeq:seq+1,text:i===spy?word:'Una pista '+i},all[i].token,i+1);assert.equal(result.status,200);if(i!==2)assert.equal(result.state.impostor.clues[result.state.me],'✓ Pista guardada')}
+ const voter=views.findIndex((_,i)=>i!==spy);
+ for(let i=0;i<3;i++){const result=await call('action',{type:'impostor',kind:'vote',phaseSeq:seq+2,target:views[i===spy?voter:spy].me},all[i].token,i+1);assert.equal(result.status,200);if(i!==2)assert.equal(result.state.impostor.votes,undefined)}
+ const caught=(await call('state',null,all[spy].token,spy+1)).state;assert.equal(caught.phase,'spy-guess');assert.equal(caught.impostor.word,null);
+ const result=await call('action',{type:'impostor',kind:'guess',phaseSeq:seq+3,text:word},all[spy].token,spy+1);assert.equal(result.status,200);assert.equal(result.state.impostor.outcome.winner,'impostors');assert.equal(result.state.impostor.word,word);assert.ok(result.state.myAnswer.spyStats.guessCorrect);
+ assert.equal((await call('action',{type:'impostor',kind:'guess',phaseSeq:seq+3,text:word},all[spy].token,spy+1)).status,400);
+});
+
+test('Worker empaquetado Tinta traicionera v2: formato, figura, seis teclas, respuesta oculta y sincronización',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(160+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return {status:r.status,...await r.json()}};
+ const a=await call('create',{name:'Tinta WA',settings:{mode:'stroop',stroopRules:2,stroopMode:'mixed',stroopStyle:'shape',stroopDifficulty:'hard',stroopCount:16,stroopTime:15,countIn:true,study:true}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Tinta WB',code:a.state.code},null,2);assert.equal(b.status,200);assert.equal((await call('action',{type:'ready',ready:true},b.token,2)).status,200);
+ const start=await call('action',{type:'start'},a.token);assert.equal(start.status,200);assert.equal(start.state.total,16);assert.equal(start.state.question,null);assert.equal(start.state.deadline-start.state.startedAt,15000);
+ await new Promise(r=>setTimeout(r,Math.max(0,start.state.startedAt-Date.now()+60)));
+ const va=(await call('state',null,a.token)).state,vb=(await call('state',null,b.token,2)).state;assert.deepEqual(va.question,vb.question);assert.equal(va.question.stroopRules,2);assert.equal(va.question.stroopStyle,'shape');assert.equal(va.question.options.length,6);assert.equal(va.question.answer,undefined);
+ const {STROOP_PALETTES}=await import('../arcade/stroop-modern.mjs');const q=va.question,correct=q.options.indexOf(q.readWord?q.word:STROOP_PALETTES.shape.find(p=>p.id===q.stimulusId).label);
+ assert.equal((await call('action',{type:'answer',roundId:q.id,value:6},a.token)).status,400);
+ const hit=await call('action',{type:'answer',roundId:q.id,value:correct},a.token);assert.equal(hit.status,200);assert.equal(hit.state.myAnswer.submitted,true);assert.equal(hit.state.myAnswer.correct,undefined);
+ const miss=await call('action',{type:'answer',roundId:q.id,value:(correct+1)%6},b.token,2);assert.equal(miss.status,200);assert.equal(miss.state.phase,'reveal');assert.equal(miss.state.myAnswer.stroopStats.correct,false);assert.equal(miss.state.question.answer,correct);assert.equal((await call('state',null,a.token)).state.myAnswer.stroopStats.correct,true);
+});
+
+test('Worker empaquetado Balanza mental v2: incógnita, seis opciones, pesos privados y resultado físico',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(140+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return {status:r.status,...await r.json()}};
+ const a=await call('create',{name:'Balanza WA',settings:{mode:'balance',balanceRules:2,balanceMode:'unknown',balanceTheme:'orbit',balanceDifficulty:'hard',balanceCount:16,balanceTime:25,countIn:true,study:true}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Balanza WB',code:a.state.code},null,2);assert.equal(b.status,200);assert.equal((await call('action',{type:'ready',ready:true},b.token,2)).status,200);
+ const start=await call('action',{type:'start'},a.token);assert.equal(start.status,200);assert.equal(start.state.total,16);assert.equal(start.state.question,null);assert.equal(start.state.deadline-start.state.startedAt,25000);
+ await new Promise(r=>setTimeout(r,Math.max(0,start.state.startedAt-Date.now()+60)));
+ const va=(await call('state',null,a.token)).state,vb=(await call('state',null,b.token,2)).state;assert.deepEqual(va.question,vb.question);assert.equal(va.question.balanceRules,2);assert.equal(va.question.balanceTheme,'orbit');assert.equal(va.question.answer,undefined);assert.equal(va.question.balanceChoices,undefined);assert.equal(va.question.options.length,6);
+ const {sumMasses,balanceResult}=await import('../arcade/balance-modern.mjs');const q=va.question,correct=q.options.indexOf((sumMasses(q.balanceLeft)-sumMasses(q.balanceFixed))+' u');
+ assert.equal((await call('action',{type:'answer',roundId:q.id,value:6},a.token)).status,400);
+ const hit=await call('action',{type:'answer',roundId:q.id,value:correct},a.token);assert.equal(hit.status,200);assert.equal(hit.state.myAnswer.submitted,true);assert.equal(hit.state.question.balanceChoices,undefined);
+ const miss=await call('action',{type:'answer',roundId:q.id,value:(correct+1)%6},b.token,2);assert.equal(miss.status,200);assert.equal(miss.state.phase,'reveal');assert.equal(miss.state.myAnswer.balanceStats.correct,false);assert.notEqual(miss.state.myAnswer.balanceStats.difference,0);assert.equal(miss.state.question.answer,correct);assert.equal(balanceResult(miss.state.question,correct).angle,0);assert.equal((await call('state',null,a.token)).state.myAnswer.balanceStats.correct,true);
+});
+
+test('Worker empaquetado Party Mix v2: mezcla ocho disciplinas y oculta solución durante partida',async()=>{const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(80+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return{status:r.status,...await r.json()}};const h=await call('create',{name:'Party Worker A',settings:{mode:'party',partyRules:2,partyPack:'festival',partyTheme:'studio',partyDifficulty:'normal',partyCount:8,partyTime:15,category:'learn'}},null);assert.equal(h.status,201);const g=await call('join',{name:'Party Worker B',code:h.state.code},null,2);assert.equal(g.status,200);assert.equal((await call('action',{type:'ready',ready:true},g.token,2)).status,200);const start=(await call('action',{type:'start'},h.token)).state;assert.equal(start.party.playlist.length,8);assert.equal(new Set(start.party.playlist).size,8);assert.equal(start.question,null);await new Promise(r=>setTimeout(r,3070));const a=(await call('state',null,h.token)).state,b=(await call('state',null,g.token,2)).state;assert.deepEqual(a.question,b.question);assert.equal(a.question.answer,undefined);assert.equal(a.question.balanceChoices,undefined);assert.equal(a.deadline-a.startedAt,a.question.partyRoundTime*1000+(a.question.studyMs||0)+(a.question.waitMs||0));});
+
+test('Worker empaquetado Súper Trivia v2: dos clientes, tarjetas visuales originales y respuesta sellada',async()=>{const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();const call=async(path,body,token,ip=1)=>{const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(80+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});return{status:r.status,...await r.json()}};const h=await call('create',{name:'Trivia Worker A',settings:{mode:'trivia',triviaRules:2,triviaPack:'visual',triviaTheme:'world',triviaDifficulty:'normal',triviaCount:8,triviaTime:25,category:'learn'}},null);assert.equal(h.status,201);const g=await call('join',{name:'Trivia Worker B',code:h.state.code},null,2);assert.equal(g.status,200);assert.equal((await call('action',{type:'ready',ready:true},g.token,2)).status,200);const st=(await call('action',{type:'start'},h.token)).state;assert.equal(st.total,8);assert.equal(st.question,null);await new Promise(r=>setTimeout(r,3070));const a=(await call('state',null,h.token)).state,b=(await call('state',null,g.token,2)).state;assert.deepEqual(a.question,b.question);assert.ok(a.question.img.startsWith('arcade/reference/trivia-visual/'));assert.equal(a.question.answer,undefined);const img=await worker.fetch(new Request('https://game.local/'+a.question.img),{DB});assert.equal(img.status,200);assert.match(await img.text(),/<svg/);assert.equal((await call('action',{type:'answer',roundId:a.question.id,value:0},h.token)).status,200);assert.equal((await call('state',null,g.token,2)).state.question.answer,undefined);const last=(await call('action',{type:'answer',roundId:a.question.id,value:1},g.token,2)).state;assert.equal(last.phase,'reveal');assert.ok(Number.isInteger(last.question.answer));});

@@ -1,3 +1,4 @@
+import {startModernPool,tickModernPool,modernPoolAction,leaveModernPool,modernPoolTargets} from './pool-modern.mjs'
 // Shared fixed-step table simulation. The server accepts only aim/power and cue placement.
 export const POOL_W=1000,POOL_H=500,POOL_R=11.5;
 export const POOL_POCKETS=[[0,0],[500,0],[1000,0],[0,500],[500,500],[1000,500]];
@@ -74,6 +75,7 @@ export function simulatePool(balls,angle,power,record=true){
  return {balls:B.map(({vx,vy,...b})=>({...b,x:clamp(b.x,POOL_R,POOL_W-POOL_R),y:clamp(b.y,POOL_R,POOL_H-POOL_R)})),potted,first,rail,frames,duration:Math.max(220,Math.round((step+1)*1000/120))}
 }
 export function targets(g,seat){
+ if(g?.rules===2)return modernPoolTargets(g,seat);
  const grp=g.groups[seat],remaining=g.balls.filter(b=>b.id!==0&&!b.down);
  if(g.variant==='quick')return remaining;
  if(!grp)return remaining.filter(b=>b.id!==8);
@@ -82,6 +84,7 @@ export function targets(g,seat){
 }
 const nextSeat=g=>1-g.turn;
 export function startPool(room,now){
+ if(room.settings.poolRules===2)return startModernPool(room,now);
  const solo=room.code==='SOLO';
  if(!solo&&(room.players.length!==2||room.players.some(p=>!p.connected)))throw Error('Pool online necesita dos jugadores conectados.')
  const variant=room.settings.poolVariant==='quick'?'quick':'normal',ids=[room.players[0].id,solo?'pool-bot':room.players[1].id]
@@ -151,6 +154,7 @@ function botShot(g){
  return {angle:b?Math.atan2(b.y-cue.y,b.x-cue.x):0,power:.87}
 }
 export function tickPool(room,now){
+ if(room.pool?.rules===2)return tickModernPool(room,now);
  if(room.phase!=='pool')return;
  const g=room.pool;
  if(g.shot&&now>=g.readyAt){
@@ -162,6 +166,7 @@ export function tickPool(room,now){
  if(!g.shot&&g.ids[g.turn]==='pool-bot'&&now>=g.botAt){const a=botShot(g);playPool(room,a.angle,a.power,now)}
 }
 export function poolAction(room,p,a,now){
+ if(room.pool?.rules===2)return modernPoolAction(room,p,a,now);
  if(room.settings.mode!=='pool'||room.phase!=='pool')throw Error('No hay una mesa activa.')
  tickPool(room,now);
  const g=room.pool;
@@ -174,5 +179,6 @@ export function poolAction(room,p,a,now){
  playPool(room,a.angle,a.power,now)
 }
 export function leavePool(room){
+ if(room.pool?.rules===2)return leaveModernPool(room);
  if(room.phase==='pool'&&room.code!=='SOLO')finishPool(room,room.pool.ids.indexOf(room.players[0]?.id),'El rival salió de la mesa.')
 }

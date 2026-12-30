@@ -373,3 +373,58 @@ test('Worker empaquetado Fútbol Arena 3D: guarda estadísticas verificadas, nor
  const saved=sync.value.rows[0];assert.equal(saved.score,1000);assert.equal(saved.total,1);assert.equal(saved.footballStats.distance,462.4);assert.equal(saved.footballStats.private,undefined);assert.equal(saved.win,true);
  const state=await call('state',null,credential);assert.equal(state.value.rows.length,1);const pub=await publicProfile(db,credential),summary=pub.summary.bestGames[0];assert.equal(summary.footballGoals,3);assert.equal(summary.footballPassAccuracy,89);assert.equal(summary.footballHatTricks,1);assert.equal(summary.footballPitchCount,1);assert.equal(summary.footballPitches,undefined);assert.doesNotMatch(JSON.stringify(pub),/NO_SYNC|football-worker-private|footballStats/);
 });
+
+test('D1 bingo moderno: otro dispositivo recupera premios, medallas y privacidad del cartón',async t=>{
+ const {get,create,db,now}=setup(t),account=await create('Bingo QA Perfil')
+ const stats={rules:2,format:30,cards:3,kind:'online',competitive:true,caller:'auto',prize:'both',ended:true,reason:'claimed',line:true,full:true,hasWinner:true,claimed:true,acted:true,called:28,draws:0,manual:11,marked:25,best:9}
+ const result=row('bingo-qa-private-record',{mode:'bingo',date:now-1000,kind:'online',accuracy:false,total:1,correct:1,final:true,revision:1000040,score:900000,win:false,bingoStats:{...stats,bag:[15,27],privateCard:[2,3,9]}})
+ const saved=await get('sync',{credential:account.credential,body:{rows:[result]}})
+ assert.equal(saved.rows[0].score,1300);assert.equal(saved.rows[0].win,true)
+ assert.equal(saved.rows[0].bingoStats.privateCard,undefined);assert.equal(saved.rows[0].bingoStats.bag,undefined)
+ const recovered=await get('state',{credential:account.credential});assert.equal(recovered.rows[0].bingoStats.full,true)
+ assert.equal(recovered.summary.bestGames[0].bingoLines,1);assert.equal(recovered.summary.bestGames[0].bingoFull,1)
+ const old=row('bingo-qa-private-record',{...result,revision:9,final:false,completed:false,total:0,score:0,win:null,bingoStats:{...stats,ended:false,reason:null,full:false,hasWinner:false,line:false,claimed:false,marked:3,best:2,manual:3}})
+ const merged=await get('sync',{credential:account.credential,body:{rows:[old]}})
+ assert.equal(merged.rows[0].score,1300);assert.equal(merged.rows.length,1)
+ const pub=await publicProfile(db,account.credential);assert.equal(pub.summary.bestGames[0].bingoManual,11);assert.equal(pub.summary.bestGames[0].bingoFormats,undefined);assert.ok(!JSON.stringify(pub).includes('bingo-qa-private-record'))
+ await get('sync',{credential:account.credential,body:{profile:{name:'Bingo QA Perfil',shareProgress:false},revision:merged.revision}})
+ assert.equal((await publicProfile(db,account.credential)).summary,null)
+})
+
+test('Bachillerato D1: recuperación privada, puntuación recalculada, fortalezas agregadas y sin borradores',async t=>{
+ const {get,create,db,now}=setup(t),account=await create('STOP QA Perfil')
+ const round=letter=>({letter,known:6,reviewed:0,unknown:0,invalid:0,empty:0,duplicates:0,unique:6,bonus:0,mask:63,submitted:true,stopped:true})
+ const stats={rules:2,kind:'online',seconds:60,grace:10,reviewMode:'group',planned:3,ended:true,competitive:true,win:true,rounds:['A','C','P'].map(round)}
+ const record=row('stop-private-id',{mode:'bachillerato',date:now-2000,kind:'online',total:3,correct:18,completed:true,score:999999,win:false,final:true,accuracy:false,revision:399999,bachStats:{...stats,privateDraft:'NO_COMPARTIR'}})
+ const saved=await get('sync',{credential:account.credential,body:{rows:[record]}});assert.equal(saved.rows[0].score,1800);assert.equal(saved.rows[0].correct,18);assert.equal(saved.rows[0].win,true)
+ const restored=await get('state',{credential:account.credential});assert.equal(restored.rows[0].bachStats.rounds.length,3);assert.equal(restored.rows[0].bachStats.privateDraft,undefined)
+ const old={...record,revision:100000,total:1,score:600,completed:false,final:false,bachStats:{...stats,planned:3,ended:false,competitive:false,win:null,rounds:[round('A')]}}
+ const merged=await get('sync',{credential:account.credential,body:{rows:[old]}});assert.equal(merged.rows[0].score,1800)
+ const pub=await publicProfile(db,account.credential);assert.deepEqual(pub.summary.bestGames[0].bachCategories,[3,3,3,3,3,3]);assert.equal(pub.summary.bestGames[0].bachLetters,undefined);assert.ok(!JSON.stringify(pub).includes('stop-private-id'))
+ await get('sync',{credential:account.credential,body:{profile:{name:'STOP QA Perfil',shareProgress:false},revision:merged.revision}})
+ assert.equal((await publicProfile(db,account.credential)).summary,null)
+})
+
+test('Salto Turbo v2 · sincronización privada, puntaje derivado y estadísticas sin controles',async t=>{
+ const {db,create,get}=setup(t),{modernTrack,modernRunner,modernStep,modernPilot,modernRaceStats}=await import('../arcade/race-modern.mjs')
+ const q=modernTrack(0,'easy'),p=modernRunner();while(!p.finish&&p.f<2250)modernStep(p,q,modernPilot(p,q));assert.ok(p.finish)
+ const proof={...modernRaceStats(p),keys:'111222333',secret:'do-not-share'},stats={rules:2,series:3,variant:'classic',difficulty:'easy',solo:true,rounds:[{index:0,track:0,quota:3,qualified:true,place:1,proof}],ended:false,win:null}
+ const item=row('turbo-private',{mode:'race',score:999999,correct:888,total:1,completed:false,final:false,win:true,saltoStats:stats,accuracy:false,revision:1})
+ const a=await create('Pruebas Turbo',[item]);const recovered=(await get('state',{credential:a.credential})).rows[0]
+ assert.equal(recovered.score,1880);assert.equal(recovered.correct,1);assert.equal(recovered.win,null);assert.equal(recovered.saltoStats.rounds[0].proof.finish,p.finish)
+ assert.ok(!JSON.stringify(recovered).includes('111222333'));assert.ok(!JSON.stringify(recovered).includes('do-not-share'))
+ const pub=await publicProfile(db,a.credential);assert.ok(!JSON.stringify(pub).includes('turbo-private'));assert.ok(!JSON.stringify(pub).includes('"proof"'))
+ const bad={...item,id:'bad-race',saltoStats:{...stats,rounds:[{...stats.rounds[0],proof:{...proof,passes:9000}}]}}
+ const updated=await get('sync',{credential:a.credential,body:{rows:[bad]}});assert.ok(updated.rows.every(x=>x.id!=='bad-race'))
+})
+
+test('Bowling v2 D1 profile derives points and badges from validated pins, never stores shot controls',async t=>{
+ const {create,get,db}=setup(t),{modernBowlSettings,modernBowlLane,simulateModernBowl,settleModernBowlLane}=await import('../arcade/bowling-modern.mjs')
+ const cfg=modernBowlSettings({bowlingVariant:'quick',bowlingCPU:0}),l=modernBowlLane(0,3,cfg);for(let i=0;i<5;i++)settleModernBowlLane(l,simulateModernBowl(l.standing,{x:8,angle:0,power:.85,spin:0},cfg),i+1,cfg)
+ const stats={rules:2,format:'quick',oil:'house',ball:'medium',theme:'club',difficulty:'normal',solo:true,bumpers:false,ended:true,completed:true,win:null,records:l.records.map(r=>({...r,secret:'private-input',controls:{x:8}}))}
+ const a=await create('Bowling QA',[row('bowl-private',{mode:'bowling',score:99999,correct:99,total:3,completed:true,final:true,win:true,bowlingStats:stats,accuracy:false})]);const rec=(await get('state',{credential:a.credential})).rows[0]
+ assert.equal(rec.score,90);assert.equal(rec.bowlingStats.strikes,5);assert.equal(rec.win,null);assert.ok(!JSON.stringify(rec).includes('private-input'));assert.ok(!JSON.stringify(rec).includes('"controls"'))
+ const pub=await publicProfile(db,a.credential);assert.ok(!JSON.stringify(pub).includes('bowl-private'));assert.ok(!JSON.stringify(pub).includes('"records"'))
+ const invalid={...rec,id:'bad-bowl',bowlingStats:{...stats,records:stats.records.map((r,i)=>i?r:{...r,standing:1023})}}
+ const b=await get('sync',{credential:a.credential,body:{rows:[invalid]}});assert.ok(b.rows.every(r=>r.id!=='bad-bowl'))
+})

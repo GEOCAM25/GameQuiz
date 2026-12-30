@@ -38,7 +38,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
       if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
       // Start also carries the form's current values, so a rapid selection + tap is atomic.
       const selected=room.phase==='lobby'&&a.settings?checkedSettings(a.settings):{...room.settings};
-      const qs=['trivia','party'].includes(selected.mode)?await bank(selected.category):[];
+      const qs=['trivia','party'].includes(selected.mode)&&!(selected.mode==='trivia'&&selected.triviaRules===2&&selected.triviaPack!=='topic')?await bank(selected.category):[];
       if(room.hostId!==p.id)throw new Error('Cambió el anfitrión. Vuelve a intentarlo.');
       if(!['lobby','results'].includes(room.phase))throw new Error('La partida ya está en curso.');
       if(room.phase==='lobby'&&room.players.some(x=>x.id!==p.id&&x.connected&&!x.ready))throw new Error('Espera a que todos marquen «Estoy listo».');
@@ -54,7 +54,7 @@ export async function applyAction(room,p,a,{clock,id,limited,remove,randomSeed,b
        p.vehicle=a.vehicle
      }
      else if(a.type==='ready'){if(room.phase!=='lobby')throw new Error('La partida ya comenzó.');p.ready=!!a.ready;}
-     else if(['rush','art','blind','football','footballRole','footballTeam','ludo','race','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','domino','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
+     else if(['rush','art','blind','football','footballRole','footballTeam','ludo','race','raceProgress','golf','impostor','emote','bingo','bach','bachExtend','duelAnswer','pool','domino','bowling','pause','resume'].includes(a.type))gameAction(room,p,a,clock());
      else if(a.type==='answer')answer(room,p.id,a.value,a.roundId,clock());
      else if(a.type==='next'){if(!['reveal','bach-score'].includes(room.phase))throw new Error('Todavía no termina la ronda.');nextRound(room,clock());}
      else if(a.type==='replay'){if(!['results','karaoke'].includes(room.phase))throw new Error('Termina la partida primero.');room.phase='lobby';room.pause=null;room.pauseUsed=[];room.seed=randomSeed();room.index=-1;room.rounds=[];room.history=[];room.answers={};

@@ -1,3 +1,4 @@
+import {POOL_CLOTH} from './pool-modern-physics.mjs'
 import {PIN_LAYOUT} from './bowling.mjs'
 import {POOL_R,POOL_W,POOL_H,POOL_POCKETS,targets} from './pool.mjs'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -19,7 +20,7 @@ export function standingPins(lane,t){
 }
 
 // Trace up to the first collision. A direct line isn't a prediction of a bank shot.
-function trace(balls,start,dx,dy,limit,ignore){
+function trace(balls,start,dx,dy,limit,ignore,pocket=25){
  let length=limit,kind='stop',target=null
  for(const v of [dx>0?(POOL_W-POOL_R-start.x)/dx:(POOL_R-start.x)/dx,
                   dy>0?(POOL_H-POOL_R-start.y)/dy:(POOL_R-start.y)/dy]){
@@ -32,17 +33,17 @@ function trace(balls,start,dx,dy,limit,ignore){
    if(l<length){length=l;target=ball;kind=ball?'ball':'pocket'}
  }
  for(const b of balls)if(!b.down&&b!==start&&b!==ignore)contact(b.x,b.y,2*POOL_R,b)
- for(const [x,y] of POOL_POCKETS)contact(x,y,25,null)
+ for(const [x,y] of POOL_POCKETS)contact(x,y,pocket,null)
  return {length,target,kind}
 }
 export function poolGuide(g,angle,power){
  const b=g.balls[0],dx=Math.cos(angle),dy=Math.sin(angle)
- const reach=(power*1000)**2/(2*92)
- const hit=trace(g.balls,b,dx,dy,reach)
+ const cloth=g.rules===2?POOL_CLOTH[g.settings.poolCloth]:null,reach=(power*(g.rules===2&&g.frameShots===0?1220:1000))**2/(2*(cloth?.friction||92))
+ const hit=trace(g.balls,b,dx,dy,reach,null,cloth?.pocket||25)
  const {target,length}=hit
  if(!target)return hit
  const x=target.x-b.x-dx*length,y=target.y-b.y-dy*length,n=Math.hypot(x,y)||1
  const travel=Math.min(190,(reach-length)*(.97*(x*dx+y*dy)/n)**2)
- const next=trace(g.balls,target,x/n,y/n,travel,b)
+ const next=trace(g.balls,target,x/n,y/n,travel,b,cloth?.pocket||25)
  return {...hit,legal:targets(g,g.turn).includes(target),outgoing:{dx:x/n,dy:y/n,length:next.length}}
 }

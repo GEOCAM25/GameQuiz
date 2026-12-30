@@ -1,6 +1,6 @@
 {
   "name": "Cruci Quiz Chile",
-  "version": 1,
+  "version": 2,
   "levels": [
     {
       "id": 1,
@@ -774,6 +774,821 @@
           "answer": "MUSEO",
           "clue": "Institución que conserva y exhibe colecciones.",
           "cross": 4
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Entre montañas",
+      "secret": "ANDES",
+      "region": "Cordillera",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "CASCADA",
+          "clue": "Caída natural de agua desde una altura.",
+          "cross": 4
+        },
+        {
+          "answer": "CANTERA",
+          "clue": "Lugar donde se extraen piedras para construir.",
+          "cross": 2
+        },
+        {
+          "answer": "SENDERO",
+          "clue": "Camino angosto que se recorre a pie.",
+          "cross": 3
+        },
+        {
+          "answer": "CUMBRE",
+          "clue": "Parte más alta de una montaña.",
+          "cross": 5
+        },
+        {
+          "answer": "DESFILADERO",
+          "clue": "Paso estrecho entre montañas o paredes rocosas.",
+          "cross": 2
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Sol y arena",
+      "secret": "DESIERTO",
+      "region": "Norte",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "DROMEDARIO",
+          "clue": "Animal similar al camello que tiene una sola joroba.",
+          "cross": 5
+        },
+        {
+          "answer": "CELESTE",
+          "clue": "Color azul claro que solemos asociar con el cielo.",
+          "cross": 3
+        },
+        {
+          "answer": "SALAR",
+          "clue": "Extensión de terreno cubierta por sales minerales.",
+          "cross": 0
+        },
+        {
+          "answer": "OASIS",
+          "clue": "Lugar con agua y vegetación en medio de un desierto.",
+          "cross": 3
+        },
+        {
+          "answer": "RELOJDESOL",
+          "clue": "Instrumento que indica la hora mediante la sombra que proyecta la luz solar, escrito sin espacios.",
+          "cross": 6
+        },
+        {
+          "answer": "BRUJULA",
+          "clue": "Instrumento cuya aguja indica la dirección norte magnético.",
+          "cross": 1
+        },
+        {
+          "answer": "HORIZONTE",
+          "clue": "Línea aparente donde parecen juntarse cielo y tierra.",
+          "cross": 7
+        },
+        {
+          "answer": "ROCIO",
+          "clue": "Gotitas de agua que se condensan sobre las plantas al amanecer.",
+          "cross": 1
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "Vecinos del Pacífico",
+      "secret": "PINGUINO",
+      "region": "Costa",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "PERISCOPIO",
+          "clue": "Instrumento que permite observar por encima de un obstáculo mediante óptica.",
+          "cross": 7
+        },
+        {
+          "answer": "ACANTILADO",
+          "clue": "Costa alta que termina en una pared casi vertical frente al mar.",
+          "cross": 5
+        },
+        {
+          "answer": "BOQUERON",
+          "clue": "Pez pequeño conocido también como anchoa.",
+          "cross": 7
+        },
+        {
+          "answer": "GAVIOTA",
+          "clue": "Ave marina de patas palmeadas que vemos cerca de puertos y playas.",
+          "cross": 0
+        },
+        {
+          "answer": "BUCEO",
+          "clue": "Acción de sumergirse en el agua.",
+          "cross": 1
+        },
+        {
+          "answer": "TIMON",
+          "clue": "Pieza con la que se dirige una embarcación.",
+          "cross": 1
+        },
+        {
+          "answer": "LINTERNA",
+          "clue": "Objeto portátil que ilumina con pilas o una batería.",
+          "cross": 2
+        },
+        {
+          "answer": "CARACOL",
+          "clue": "Molusco de concha enrollada; también existen especies marinas.",
+          "cross": 5
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "A orillas del agua",
+      "secret": "LAGUNA",
+      "region": "Lagos",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "LIBELULA",
+          "clue": "Insecto volador de cuerpo alargado y dos pares de alas.",
+          "cross": 4
+        },
+        {
+          "answer": "CANOA",
+          "clue": "Embarcación pequeña que suele impulsarse con remos o palas.",
+          "cross": 1
+        },
+        {
+          "answer": "GARZA",
+          "clue": "Ave zancuda de cuello y patas largas que suele pescar en aguas poco profundas.",
+          "cross": 0
+        },
+        {
+          "answer": "JUNCAL",
+          "clue": "Lugar poblado de juncos.",
+          "cross": 1
+        },
+        {
+          "answer": "NATACION",
+          "clue": "Actividad o deporte que consiste en desplazarse nadando.",
+          "cross": 0
+        },
+        {
+          "answer": "BALSA",
+          "clue": "Embarcación de fondo plano, que puede construirse con troncos unidos.",
+          "cross": 1
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "Bosques del sur",
+      "secret": "ARAUCARIA",
+      "region": "Bosque",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "AVELLANA",
+          "clue": "Fruto seco de cáscara dura que produce el avellano.",
+          "cross": 5
+        },
+        {
+          "answer": "TREBOL",
+          "clue": "Planta cuyas hojas suelen agruparse de tres en tres.",
+          "cross": 1
+        },
+        {
+          "answer": "RAIZ",
+          "clue": "Parte de la planta que normalmente crece bajo tierra y absorbe agua.",
+          "cross": 1
+        },
+        {
+          "answer": "MUSGO",
+          "clue": "Planta diminuta que forma tapices verdes en sitios húmedos.",
+          "cross": 1
+        },
+        {
+          "answer": "CORTEZA",
+          "clue": "Capa exterior que recubre el tronco de un árbol.",
+          "cross": 0
+        },
+        {
+          "answer": "RAMAJE",
+          "clue": "Conjunto de ramas de un árbol.",
+          "cross": 3
+        },
+        {
+          "answer": "RIEGO",
+          "clue": "Acción de proporcionar agua a un cultivo.",
+          "cross": 0
+        },
+        {
+          "answer": "PINO",
+          "clue": "Árbol de hojas aciculares y conos llamados piñas.",
+          "cross": 1
+        },
+        {
+          "answer": "SEMILLA",
+          "clue": "Parte de la planta capaz de originar otra planta.",
+          "cross": 6
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Exploradores patagónicos",
+      "secret": "LENGA",
+      "region": "Patagonia",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "LADERA",
+          "clue": "Costado inclinado de una montaña.",
+          "cross": 0
+        },
+        {
+          "answer": "REFUGIO",
+          "clue": "Lugar que da protección frente al clima o al peligro.",
+          "cross": 1
+        },
+        {
+          "answer": "VENTISCA",
+          "clue": "Tormenta de nieve acompañada de viento fuerte.",
+          "cross": 2
+        },
+        {
+          "answer": "ABRIGO",
+          "clue": "Prenda exterior que protege del frío.",
+          "cross": 4
+        },
+        {
+          "answer": "HUELLA",
+          "clue": "Marca que deja un pie o una pata sobre el suelo.",
+          "cross": 5
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Canales australes",
+      "secret": "FIORDO",
+      "region": "Patagonia",
+      "difficulty": "hard",
+      "words": [
+        {
+          "answer": "FARO",
+          "clue": "Torre con una luz que orienta a las embarcaciones.",
+          "cross": 0
+        },
+        {
+          "answer": "ISLOTE",
+          "clue": "Isla muy pequeña.",
+          "cross": 0
+        },
+        {
+          "answer": "ESTRECHO",
+          "clue": "Paso angosto de agua entre dos tierras.",
+          "cross": 7
+        },
+        {
+          "answer": "MAREA",
+          "clue": "Ascenso y descenso periódico del nivel del mar.",
+          "cross": 2
+        },
+        {
+          "answer": "DIQUE",
+          "clue": "Muro que contiene el agua o protege una zona de la inundación.",
+          "cross": 0
+        },
+        {
+          "answer": "REMOLINO",
+          "clue": "Movimiento giratorio de agua o aire.",
+          "cross": 3
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Invierno blanco",
+      "secret": "NIEVE",
+      "region": "Cordillera",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "TRINEO",
+          "clue": "Vehículo que se desliza sobre la nieve mediante patines.",
+          "cross": 3
+        },
+        {
+          "answer": "ESQUI",
+          "clue": "Cada una de las tablas largas que se usan para deslizarse sobre nieve.",
+          "cross": 4
+        },
+        {
+          "answer": "CHOCOLATE",
+          "clue": "Alimento preparado a partir del cacao, también se bebe caliente.",
+          "cross": 8
+        },
+        {
+          "answer": "VIENTO",
+          "clue": "Movimiento del aire que puede sentirse en la cara.",
+          "cross": 0
+        },
+        {
+          "answer": "GUANTE",
+          "clue": "Prenda que cubre la mano y suele proteger del frío.",
+          "cross": 5
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "Muelles y caletas",
+      "secret": "PUERTO",
+      "region": "Costa",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "PUENTE",
+          "clue": "Construcción para cruzar de un lado a otro sobre un río o camino.",
+          "cross": 0
+        },
+        {
+          "answer": "BUQUE",
+          "clue": "Embarcación de gran tamaño.",
+          "cross": 1
+        },
+        {
+          "answer": "MUELLE",
+          "clue": "Estructura a orillas del agua donde atracan embarcaciones.",
+          "cross": 2
+        },
+        {
+          "answer": "REMO",
+          "clue": "Pala larga que sirve para impulsar una embarcación con los brazos.",
+          "cross": 0
+        },
+        {
+          "answer": "BITACORA",
+          "clue": "Cuaderno donde se anotan sucesos de un viaje.",
+          "cross": 2
+        },
+        {
+          "answer": "BODEGA",
+          "clue": "Espacio destinado a guardar mercancías, también dentro de un barco.",
+          "cross": 1
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Un viaje por la ciudad",
+      "secret": "METRO",
+      "region": "Ciudad",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "MAQUINISTA",
+          "clue": "Persona que conduce un tren o locomotora.",
+          "cross": 0
+        },
+        {
+          "answer": "ANDEN",
+          "clue": "Plataforma donde se espera un tren.",
+          "cross": 3
+        },
+        {
+          "answer": "BOLETO",
+          "clue": "Ticket o billete que permite realizar un viaje.",
+          "cross": 4
+        },
+        {
+          "answer": "TORNIQUETE",
+          "clue": "Barrera que gira y permite pasar a las personas de una en una.",
+          "cross": 2
+        },
+        {
+          "answer": "TRANSBORDO",
+          "clue": "Cambio de un medio de transporte o línea a otro durante un trayecto.",
+          "cross": 6
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "Manos a la obra",
+      "secret": "TALLER",
+      "region": "Oficios",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "MARTILLO",
+          "clue": "Herramienta con mango y cabeza para golpear clavos.",
+          "cross": 3
+        },
+        {
+          "answer": "ALICATE",
+          "clue": "Herramienta de dos brazos que sirve para sujetar o cortar.",
+          "cross": 4
+        },
+        {
+          "answer": "LLAVE",
+          "clue": "Herramienta que gira tuercas; también abre cerraduras.",
+          "cross": 1
+        },
+        {
+          "answer": "LIMA",
+          "clue": "Herramienta abrasiva con la que se desgastan bordes de metal o madera.",
+          "cross": 0
+        },
+        {
+          "answer": "ESCUADRA",
+          "clue": "Instrumento triangular empleado para trazar ángulos rectos.",
+          "cross": 0
+        },
+        {
+          "answer": "TORNILLO",
+          "clue": "Pieza metálica con rosca que sirve para fijar objetos.",
+          "cross": 2
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "La vida de alrededor",
+      "secret": "BARRIO",
+      "region": "Ciudad",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "BASURERO",
+          "clue": "Recipiente en el que se depositan los residuos sólidos.",
+          "cross": 0
+        },
+        {
+          "answer": "PANADERIA",
+          "clue": "Local donde se elabora o vende pan.",
+          "cross": 3
+        },
+        {
+          "answer": "VEREDA",
+          "clue": "Parte de la calle destinada a circular a pie.",
+          "cross": 2
+        },
+        {
+          "answer": "CRUCE",
+          "clue": "Lugar donde se intersectan dos caminos o calles.",
+          "cross": 1
+        },
+        {
+          "answer": "VECINO",
+          "clue": "Persona que vive cerca de otra.",
+          "cross": 3
+        },
+        {
+          "answer": "SEMAFORO",
+          "clue": "Dispositivo con luces de colores que regula el tránsito.",
+          "cross": 5
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Equipo en juego",
+      "secret": "CANCHA",
+      "region": "Deporte",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "ARCO",
+          "clue": "En fútbol, estructura con postes y travesaño donde se anotan goles.",
+          "cross": 2
+        },
+        {
+          "answer": "BALON",
+          "clue": "Pelota inflada que se usa en distintos deportes.",
+          "cross": 1
+        },
+        {
+          "answer": "ENTRENADOR",
+          "clue": "Persona que dirige los entrenamientos de un equipo deportivo.",
+          "cross": 5
+        },
+        {
+          "answer": "CAPITAN",
+          "clue": "Jugador que representa a su equipo ante el árbitro.",
+          "cross": 0
+        },
+        {
+          "answer": "HINCHA",
+          "clue": "Persona que apoya con entusiasmo a un equipo deportivo.",
+          "cross": 4
+        },
+        {
+          "answer": "ARBITRO",
+          "clue": "Persona encargada de hacer cumplir las reglas de un partido.",
+          "cross": 0
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Historias de papel",
+      "secret": "BIBLIOTECA",
+      "region": "Lectura",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "LIBRO",
+          "clue": "Conjunto de hojas encuadernadas que contienen texto o ilustraciones.",
+          "cross": 2
+        },
+        {
+          "answer": "TINTA",
+          "clue": "Líquido que se emplea para escribir o imprimir.",
+          "cross": 1
+        },
+        {
+          "answer": "FABULA",
+          "clue": "Relato breve que suele terminar en una enseñanza moral.",
+          "cross": 2
+        },
+        {
+          "answer": "LECTOR",
+          "clue": "Persona que lee.",
+          "cross": 0
+        },
+        {
+          "answer": "INDICE",
+          "clue": "Lista ordenada de los temas o capítulos de una obra.",
+          "cross": 3
+        },
+        {
+          "answer": "NOVELA",
+          "clue": "Obra narrativa extensa de ficción.",
+          "cross": 1
+        },
+        {
+          "answer": "TITULO",
+          "clue": "Nombre que identifica una obra escrita.",
+          "cross": 2
+        },
+        {
+          "answer": "ENCICLOPEDIA",
+          "clue": "Obra de consulta que reúne conocimientos sobre distintos temas.",
+          "cross": 8
+        },
+        {
+          "answer": "DICCIONARIO",
+          "clue": "Obra que recoge palabras y explica sus significados.",
+          "cross": 3
+        },
+        {
+          "answer": "PAGINA",
+          "clue": "Cada una de las caras de una hoja de un libro.",
+          "cross": 1
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Una receta de casa",
+      "secret": "COCINA",
+      "region": "Sabores",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "CUCHARA",
+          "clue": "Utensilio cóncavo para llevar líquidos o alimentos a la boca.",
+          "cross": 2
+        },
+        {
+          "answer": "OLLA",
+          "clue": "Recipiente profundo donde se cuecen alimentos.",
+          "cross": 0
+        },
+        {
+          "answer": "CUCHILLO",
+          "clue": "Utensilio de hoja afilada que sirve para cortar.",
+          "cross": 2
+        },
+        {
+          "answer": "BATIDOR",
+          "clue": "Utensilio con varillas que mezcla ingredientes.",
+          "cross": 3
+        },
+        {
+          "answer": "HORNO",
+          "clue": "Aparato cerrado donde se cocina con calor.",
+          "cross": 3
+        },
+        {
+          "answer": "SARTEN",
+          "clue": "Recipiente con mango, normalmente poco profundo, usado para freír.",
+          "cross": 1
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "Se abre el telón",
+      "secret": "TEATRO",
+      "region": "Artes",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "TELON",
+          "clue": "Cortina que oculta o descubre el escenario.",
+          "cross": 0
+        },
+        {
+          "answer": "ESCENA",
+          "clue": "Parte de una obra dramática que ocurre en un mismo lugar o momento.",
+          "cross": 3
+        },
+        {
+          "answer": "ACTOR",
+          "clue": "Persona que interpreta un personaje.",
+          "cross": 0
+        },
+        {
+          "answer": "ESTRENO",
+          "clue": "Primera presentación pública de una obra o película.",
+          "cross": 2
+        },
+        {
+          "answer": "DIRECTOR",
+          "clue": "Persona que coordina el trabajo artístico de una puesta en escena.",
+          "cross": 2
+        },
+        {
+          "answer": "VESTUARIO",
+          "clue": "Conjunto de prendas utilizadas por los intérpretes.",
+          "cross": 8
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "name": "Trazando caminos",
+      "secret": "MAPA",
+      "region": "Viajes",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "MOJON",
+          "clue": "Señal fija que marca una frontera o distancia.",
+          "cross": 0
+        },
+        {
+          "answer": "RUTA",
+          "clue": "Camino o recorrido para ir de un lugar a otro.",
+          "cross": 3
+        },
+        {
+          "answer": "PLANICIE",
+          "clue": "Extensión de terreno llano.",
+          "cross": 0
+        },
+        {
+          "answer": "ESCALA",
+          "clue": "Relación entre la distancia representada en un mapa y la distancia real.",
+          "cross": 3
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "Aire libre",
+      "secret": "PARQUE",
+      "region": "Naturaleza",
+      "difficulty": "easy",
+      "words": [
+        {
+          "answer": "PLAZA",
+          "clue": "Espacio público abierto rodeado generalmente de calles o edificios.",
+          "cross": 0
+        },
+        {
+          "answer": "ARBUSTO",
+          "clue": "Planta leñosa de menor altura que muchos árboles.",
+          "cross": 0
+        },
+        {
+          "answer": "REGADERA",
+          "clue": "Recipiente con asa y boquilla perforada para regar.",
+          "cross": 6
+        },
+        {
+          "answer": "QUINCHO",
+          "clue": "Espacio acondicionado para preparar asados y compartir.",
+          "cross": 0
+        },
+        {
+          "answer": "COLUMPIO",
+          "clue": "Asiento suspendido que se balancea hacia adelante y atrás.",
+          "cross": 3
+        },
+        {
+          "answer": "BICICLETA",
+          "clue": "Vehículo de dos ruedas que se impulsa pedaleando.",
+          "cross": 6
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "name": "Celebrar juntos",
+      "secret": "FIESTA",
+      "region": "Tradiciones",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "FAROL",
+          "clue": "Lámpara portátil o decorativa que protege su fuente de luz.",
+          "cross": 0
+        },
+        {
+          "answer": "INVITACION",
+          "clue": "Mensaje con el que se pide a alguien asistir a un evento.",
+          "cross": 3
+        },
+        {
+          "answer": "CONFETI",
+          "clue": "Pequeños trozos de papel de colores que se arrojan en celebraciones.",
+          "cross": 4
+        },
+        {
+          "answer": "SERPENTINA",
+          "clue": "Tira larga y enrollada de papel que se lanza en fiestas.",
+          "cross": 0
+        },
+        {
+          "answer": "TORTA",
+          "clue": "Pastel que en Chile suele llevar velas en un cumpleaños.",
+          "cross": 3
+        },
+        {
+          "answer": "ABRAZO",
+          "clue": "Gesto de rodear a otra persona con los brazos.",
+          "cross": 3
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "name": "El cielo de Chile",
+      "secret": "ESTRELLA",
+      "region": "Cielo nocturno",
+      "difficulty": "normal",
+      "words": [
+        {
+          "answer": "TELESCOPIO",
+          "clue": "Instrumento óptico para observar objetos muy lejanos.",
+          "cross": 3
+        },
+        {
+          "answer": "ASTEROIDE",
+          "clue": "Cuerpo rocoso menor que un planeta que orbita el Sol.",
+          "cross": 1
+        },
+        {
+          "answer": "METEORO",
+          "clue": "Fenómeno luminoso que vemos cuando material entra en la atmósfera.",
+          "cross": 2
+        },
+        {
+          "answer": "ORBITA",
+          "clue": "Trayectoria que sigue un cuerpo alrededor de otro por la gravedad.",
+          "cross": 1
+        },
+        {
+          "answer": "ECLIPSE",
+          "clue": "Ocultación total o parcial de un astro por otro.",
+          "cross": 0
+        },
+        {
+          "answer": "LUNA",
+          "clue": "Satélite natural de la Tierra.",
+          "cross": 0
+        },
+        {
+          "answer": "CONSTELACION",
+          "clue": "Región del cielo o agrupación aparente de estrellas con nombre.",
+          "cross": 6
+        },
+        {
+          "answer": "GALAXIA",
+          "clue": "Sistema enorme de estrellas, gas, polvo y otras formas de materia.",
+          "cross": 3
         }
       ]
     }

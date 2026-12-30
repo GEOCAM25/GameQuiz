@@ -5,10 +5,10 @@ export const GOLF_VIEW_LABELS={ball:'Bola',field:'Campo',top:'Cenital'};
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const normalizeAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function golfView(course){
- return {mode:'ball',yaw:Math.atan2(course.hole[1]-course.start[1],course.hole[0]-course.start[0]),zoom:1,tilt:0};
+ return {mode:'ball',yaw:Math.atan2(course.hole[1]-course.start[1],course.hole[0]-course.start[0]),zoom:1,tilt:0,...(course.rules===2?{modern:true,overviewYaw:0}: {})};
 }
 export function orbitGolf(view,dx,dy=0){
- view.yaw=normalizeAngle(view.yaw-dx*.009);
+ if(view.modern&&view.mode!=='ball')view.overviewYaw=normalizeAngle(view.overviewYaw-dx*.009);else view.yaw=normalizeAngle(view.yaw-dx*.009);
  if(view.mode!=='top')view.tilt=clamp(view.tilt+dy*.005,-.18,.45);
 }
 export function zoomGolf(view,factor){view.zoom=clamp(view.zoom*factor,.72,1.65);}
@@ -18,12 +18,12 @@ export function selectGolfView(view,mode){
 }
 export function recenterGolf(view,course,ball){
  view.yaw=Math.atan2(course.hole[1]-ball.y,course.hole[0]-ball.x);
- view.zoom=1;view.tilt=0;
+ view.zoom=1;view.tilt=0;if(view.modern)view.overviewYaw=0;
 }
 // World X = course Y - 210; world Z = 400 - course X.
 export function configureGolfCamera(T,view,low,wide,aspect,ball){
  aspect=clamp(aspect,.25,5);
- const dx=Math.sin(view.yaw),dz=-Math.cos(view.yaw);
+ const yaw=view.modern&&view.mode!=='ball'?(view.overviewYaw||0)+(aspect>1.15?Math.PI/2:0):view.yaw,dx=Math.sin(yaw),dz=-Math.cos(yaw);
  let active;
  if(view.mode==='ball'){
    const height=170+view.tilt*220,dist=236/view.zoom;
