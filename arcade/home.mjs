@@ -92,6 +92,7 @@ export function homeHTML(all,filter) {
     <input id="find-game" type="search" placeholder="Buscar un juego" aria-label="Buscar un juego" autocomplete="off">
     <button id="clear-search" aria-label="Borrar búsqueda" hidden>×</button><small id="game-count" role="status"></small>
   </div>
+  <button type="button" class="pulso-shortcut" data-action="pulso"><strong>Pulso</strong><span>Juegos, TV y radio</span><span aria-hidden="true">›</span></button>
   <div class="tabs filters">${Object.entries(filters).map(([id,[label]])=>`<button class="chip ${filter===id?'active':''}" data-filter="${id}" aria-pressed="${filter===id}">${id==='fav'?icon('heart'):''}${label}</button>`).join('')}</div>
     <div class="panel empty-state" id="no-games" hidden><h2>Sin coincidencias</h2><p>Prueba con otro nombre o cambia el filtro.</p><button class="btn btn-primary" data-filter="all" data-reset="true">Ver todos los juegos</button></div>
     ${cards(filteredGames(filter))}${classic()}`

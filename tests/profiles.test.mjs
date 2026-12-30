@@ -347,3 +347,29 @@ test('Worker empaquetado Duelo de pinceles: puntos normalizados, recuperación y
  const restored=await call('state',null,credential);assert.equal(restored.value.summary.bestGames[0].galleryBest,450);assert.equal(restored.value.summary.bestGames[0].galleryModels,undefined);assert.equal(restored.value.rows[0].score,900);
  const pub=await publicProfile(db,credential);assert.equal(pub.summary.bestGames[0].galleryWorks,1);assert.ok(!JSON.stringify(pub).includes('NO_SYNC'));assert.ok(!JSON.stringify(pub).includes('gallery-worker'))
 })
+
+test('Worker empaquetado Teclado Ciego: restaura estadísticas calculadas, difiere marcas y no expone texto privado',async t=>{
+ const {default:worker}=await import('../dist/server/index.js'),{db}=setup(t);
+ async function call(route,body,credential){
+  const response=await worker.fetch(new Request('https://game.local/api/profile/'+route,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.243','Content-Type':'application/json',...(credential?{Authorization:'Bearer '+credential}:{})},body:body?JSON.stringify(body):undefined}),{DB:db});
+  return {status:response.status,value:await response.json()}
+ }
+ const a=await call('create',{name:'Teclado Worker QA',rows:[]});assert.equal(a.status,201);const credential=a.value.credential;
+ const stats={rules:2,difficulty:'hard',variant:'race',correct:5,mistakes:1,chars:65,activeMs:60000,times:[10000,12000,8000,15000,15000],points:4001,win:true,completed:true,prompt:'NO_SYNC',wpm:999};
+ stats.points=stats.times.reduce((sum,ms)=>sum+500+Math.max(0,500-Math.floor(ms/60)),0);
+ const play=row('blind-worker-private',{mode:'blind',kind:'online',score:99999,total:99,streak:99,win:false,blindStats:stats,accuracy:true});
+ const sync=await call('sync',{rows:[play,play,{...play,id:'bad-blind',blindStats:{...stats,points:99999}}]},credential);assert.equal(sync.status,200);assert.equal(sync.value.rows.length,1);const saved=sync.value.rows[0];assert.equal(saved.score,stats.points);assert.equal(saved.total,5);assert.equal(saved.blindStats.wpm,13);assert.equal(saved.blindStats.accuracy,83);assert.equal(saved.blindStats.prompt,undefined);assert.equal(saved.win,true);
+ const recovered=await call('state',null,credential);assert.equal(recovered.status,200);assert.equal(recovered.value.rows.length,1);
+ const pub=await publicProfile(db,credential),summary=pub.summary.bestGames[0];assert.equal(summary.blindBestWpm,13);assert.equal(summary.blindCorrect,5);assert.equal(summary.blindDifficultyCount,1);assert.equal(summary.blindDifficulties,undefined);assert.doesNotMatch(JSON.stringify(pub),/NO_SYNC|blind-worker-private|blindStats/);
+});
+
+test('Worker empaquetado Fútbol Arena 3D: guarda estadísticas verificadas, normaliza puntos y no comparte detalle privado',async t=>{
+ const {default:worker}=await import('../dist/server/index.js'),{db}=setup(t);
+ async function call(route,body,credential){const response=await worker.fetch(new Request('https://game.local/api/profile/'+route,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.244','Content-Type':'application/json',...(credential?{Authorization:'Bearer '+credential}:{})},body:body?JSON.stringify(body):undefined}),{DB:db});return {status:response.status,value:await response.json()}}
+ const a=await call('create',{name:'Futbol Worker QA',rows:[]});assert.equal(a.status,201);const credential=a.value.credential;
+ const stats={rules:2,pitch:'coast',difficulty:'hard',size:5,duration:180,team:0,scoreline:[4,1],goals:3,assists:1,shots:6,passes:9,passesCompleted:8,tackles:4,saves:2,playMs:150000,possessionMs:40000,sprintMs:20000,distance:462.41,win:true,points:1000,completed:true,private:'NO_SYNC'};
+ const play=row('football-worker-private',{mode:'football',kind:'online',score:99999,total:99,win:false,footballStats:stats});
+ const sync=await call('sync',{rows:[play,play,{...play,id:'bad-football',footballStats:{...stats,passesCompleted:99}}]},credential);assert.equal(sync.status,200);assert.equal(sync.value.rows.length,1);
+ const saved=sync.value.rows[0];assert.equal(saved.score,1000);assert.equal(saved.total,1);assert.equal(saved.footballStats.distance,462.4);assert.equal(saved.footballStats.private,undefined);assert.equal(saved.win,true);
+ const state=await call('state',null,credential);assert.equal(state.value.rows.length,1);const pub=await publicProfile(db,credential),summary=pub.summary.bestGames[0];assert.equal(summary.footballGoals,3);assert.equal(summary.footballPassAccuracy,89);assert.equal(summary.footballHatTricks,1);assert.equal(summary.footballPitchCount,1);assert.equal(summary.footballPitches,undefined);assert.doesNotMatch(JSON.stringify(pub),/NO_SYNC|football-worker-private|footballStats/);
+});

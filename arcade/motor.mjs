@@ -1,3 +1,5 @@
+import {normalizeMotorRace,motorPoints} from './motor-progress.mjs'
+import {MOTOR_RULES,motorDecode,motorSector,motorDifficulty,motorWeather} from './motor-modern.mjs'
 // Distance follows the centre line. A section is [metres, final heading in degrees].
 // Repeating a heading creates a straight. Transitions connect tangentially.
 export const vehicles=[
@@ -83,8 +85,8 @@ export function pose(c,d,side=0){
  const angle=a.angle+(b.angle-a.angle)*t
  return {x:a.x+(b.x-a.x)*t+Math.cos(angle)*side,z:a.z+(b.z-a.z)*t+Math.sin(angle)*side,angle}
 }
-export function driver(i=0,vehicle='sport'){
- return {vehicle:model(vehicle).id,f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,yaw:0,wall:0,speed:0,held:null,effect:null,left:0,used:0,saves:0,burst:0,cursor:0,shots:[],boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
+export function driver(i=0,vehicle='sport',rules=1,weather='clear'){
+ return {vehicle:model(vehicle).id,...(rules===MOTOR_RULES?{rules:MOTOR_RULES,weather:motorWeather(weather),brakeFrames:0,manualDrift:0,manualSlides:0,nearMiss:0,splits:[],usedTypes:[],nitros:0,maxSpeed:0}:{}),f:0,x:[0,-4,4,-2,2][i]||0,y:0,z:0,dx:0,yaw:0,wall:0,speed:0,held:null,effect:null,left:0,used:0,saves:0,burst:0,cursor:0,shots:[],boost:0,charge:100,finish:0,hit:0,miss:0,pads:0,air:0,jumps:0,drift:0,slides:0,streak:0,best:0}
 }
 function reward(p,amount){
  p.streak++;p.best=Math.max(p.streak,p.best)
@@ -93,18 +95,18 @@ function reward(p,amount){
 export function drive(p,c,k){
  if(p.finish)return
  p.f++
- const car=model(p.vehicle),steer=k%3-1
+ k=motorDecode(k);const modern=p.rules===MOTOR_RULES;if(!Number.isInteger(k)||k<0||k>(modern?14:8))k=1;const car=model(p.vehicle),steer=k%3-1,wet=modern&&p.weather==='rain',braking=modern&&k>=9&&k<12,manual=modern&&k>=12&&k<15
  if(p.burst)p.burst--
  if(p.left&&!--p.left)p.effect=null
- if(k>=6&&p.held&&!p.effect){
-   p.effect=p.held;p.left=powers[p.held].duration;p.held=null;p.used++
+ if(k>=6&&(!modern||k<9)&&p.held&&!p.effect){
+   p.effect=p.held;p.left=powers[p.held].duration;p.held=null;p.used++;if(modern&&!p.usedTypes.includes(p.effect))p.usedTypes.push(p.effect)
    p.hit=0
    if(p.effect==='pulse'){p.charge=100;p.burst=18;p.shots.push(p.f)}
    if(p.effect==='glide')p.air=0
  }
  const flying=p.effect==='glide',fast=p.effect==='comet',safe=p.effect==='shield'
  if(!fast&&k>=3&&k<6&&p.charge>=100&&!p.boost){
-   p.charge=0;p.boost=57
+   p.charge=0;p.boost=57;if(modern)p.nitros++
  }
  if(p.hit)p.hit--
  if(p.boost)p.boost--
@@ -112,24 +114,29 @@ export function drive(p,c,k){
    if(steer!==-p.wall){p.speed=0;p.dx=0;return}
    p.wall=0;p.yaw=steer*.16;p.speed=.32
  }
- const top=fast?2.91:Math.max(flying?2.08:0,p.boost?car.nitro*1.31:car.top*1.36)
+ if(braking){p.brakeFrames++;p.boost=0;p.speed*=wet?.94:.91}
+ const top=(braking?.67:fast?2.91:Math.max(flying?2.08:0,p.boost?car.nitro*1.31:car.top*1.36))*(wet&&!fast?.96:1)
  p.speed+=Math.min(p.f<=8?.15:fast ? .19 : car.accel*1.88,(top-p.speed)*.12)
  const bend=c.points[Math.floor(p.z)].curve
  if(p.air>0)p.air--
  p.y=flying?Math.min(2.45,(87-p.left)*.29,p.left*.29):.012*p.air*(28-p.air)
  // Heading relative to the asphalt. At neutral the car follows its
  // tangent, so the moving road frame turns underneath it.
- const steering=steer*car.steer*(p.air?.38:.87)*Math.min(1,p.speed*1.8)
+ const steering=steer*car.steer*(p.air?.38:.87)*Math.min(1,p.speed*1.8)*(braking?1.22:manual?1.17:1)*(wet?.93:1)
  const turn=pose(c,p.z+Math.min(p.speed,c.length-p.z)).angle-pose(c,p.z).angle
  const prevYaw=p.yaw
  p.yaw=Math.max(-.73,Math.min(.73,p.yaw+steering-turn))
- if(steer||Math.abs(bend)<.001)p.yaw*=steer?.88:.80
+ if(steer||Math.abs(bend)<.001)p.yaw*=steer?(wet?.91:.88):(wet?.84:.80)
  p.dx=Math.sin((prevYaw+p.yaw)/2)*p.speed
  p.x+=p.dx
  // Reward holding the inside line while countering the outward drift.
- if(!p.air&&!flying&&!p.hit&&Math.abs(bend)>.011&&steer*bend>0&&Math.abs(p.x)<5.7){
+ if(!p.air&&!flying&&!p.hit&&Math.abs(bend)>.011&&steer*bend>0&&Math.abs(p.x)<5.7&&!manual){
    if(++p.drift===7){p.slides++;reward(p,24)}
- }else if(Math.abs(bend)<.007||p.hit)p.drift=0
+ }else if(Math.abs(bend)<.007||p.hit||manual)p.drift=0
+ if(manual&&!p.air&&!flying&&!p.hit&&steer&&p.speed>.74){
+  p.speed*=.986;
+  if(Math.abs(bend)>.009&&steer*bend>0&&Math.abs(p.x)<5.4){if(++p.manualDrift===10){p.manualSlides++;p.slides++;reward(p,25)}}else p.manualDrift=0;
+ }else if(modern)p.manualDrift=0;
  if(Math.abs(p.x)>5.96){
    p.x=Math.sign(p.x)*5.96
    const side=Math.sign(p.x)
@@ -141,6 +148,7 @@ export function drive(p,c,k){
  }
  const prev=p.z
  p.z+=p.speed*Math.cos(p.yaw)
+ if(modern){p.maxSpeed=Math.max(p.maxSpeed,p.speed);while(p.splits.length<3&&p.z>=motorSector(c.length,p.splits.length))p.splits.push(p.f)}
  p.charge=Math.min(100,p.charge+.26)
  while(p.cursor<c.items.length&&c.items[p.cursor].z<=p.z){
    const item=c.items[p.cursor++]
@@ -150,7 +158,7 @@ export function drive(p,c,k){
      if(!p.held&&lane===item.x)p.held=item.power
      continue
    }
-   if(Math.abs(p.x-item.x)>1.95||p.y>.96||flying)continue
+   if(Math.abs(p.x-item.x)>1.95||p.y>.96||flying){if(modern&&item.type==='block'&&!p.air&&!flying&&p.y<.96&&Math.abs(p.x-item.x)<3.15){p.nearMiss++;reward(p,12)}continue}
    if(item.type==='pad'){
      p.pads++;reward(p,43);p.speed=Math.max(p.speed,1.98)
    }else if(item.type==='ramp'){
@@ -165,13 +173,14 @@ export function drive(p,c,k){
  if(p.z>=c.length){p.z=c.length;p.finish=p.f}
 }
 // Keep the solo pack close without changing the player's physics or the last sprint.
-export function stepRival(bot,c,i,player){
+export function stepRival(bot,c,i,player,difficulty='normal'){
  let k=autoDrive(bot,c,i)
  const gap=bot.z-player.z
  if(gap>14&&k>=3&&c.length-player.z>130)k%=3
  drive(bot,c,k)
+ if(bot.rules===MOTOR_RULES&&!bot.finish){const d=motorDifficulty(difficulty);if(d==='easy')bot.speed*=.995;else if(d==='hard')bot.speed=Math.min(bot.speed*1.003,2.92)}
  if(!bot.finish&&c.length-player.z>130){
-   const lead=25+i*6
+   const lead=bot.rules===MOTOR_RULES?(difficulty==='easy'?15:difficulty==='hard'?45:25)+i*6:25+i*6
    if(gap>lead)bot.speed=Math.min(bot.speed,Math.max(1.06,player.speed-.12-i*.09))
    else if(gap< -50)bot.speed=Math.max(bot.speed,1.67-i*.07)
  }
@@ -200,13 +209,14 @@ export function pulseTarget(car,pack){
 // Resolve at common simulation frames, independent of network delay and finish order.
 // The raw controls never leave the server and are dropped before recording history.
 export function resolvePulses(room,track){
+ const q=room.rounds[room.index],rules=q?.motorRules===MOTOR_RULES?MOTOR_RULES:1;
  const entries=room.players.filter(p=>room.answers[p.id]?.controls).map(p=>({
-   player:p,answer:room.answers[p.id],car:driver(0,p.vehicle),hits:0
+   player:p,answer:room.answers[p.id],car:driver(0,p.vehicle,rules,q?.motorWeather),hits:0
  }))
  const frames=new Set(entries.flatMap(e=>e.answer.shots))
  if(entries.length>1)for(const frame of [...frames].sort((a,b)=>a-b)){
    const pack=entries.map(({car,answer})=>{
-     while(!car.finish&&car.f<frame)drive(car,track,+answer.controls[car.f])
+     while(!car.finish&&car.f<frame)drive(car,track,motorDecode(answer.controls[car.f]))
      return car
    })
    for(const e of entries)if(e.answer.shots.includes(frame)){
@@ -223,5 +233,15 @@ export function resolvePulses(room,track){
    player.score+=points-answer.points
    answer.points=answer.basePoints=points
    answer.value=(answer.elapsed/1000).toFixed(2)+' s (incluye +'+answer.penalty+' s por pulso)'
+   if(answer.motorStats)answer.motorStats=normalizeMotorRace({...answer.motorStats,penalty:answer.penalty})
  }
+}
+
+// Finish-order and points for the solo pack are reproduced from exactly the same controls.
+export function motorSoloRank(keys,q,vehicle,difficulty){
+ const c=circuits[q.track],car=driver(0,vehicle,MOTOR_RULES,q.motorWeather),rivals=vehicles.filter(v=>v.id!==car.vehicle).sort((a,b)=>b.top-a.top).slice(0,3),pack=rivals.map((v,i)=>driver(i+1,v.id,MOTOR_RULES,q.motorWeather)),delays=[0,6,14],penalties=[0,0,0];
+ for(const k of keys){if(car.finish)break;const used=car.used;drive(car,c,k);for(let i=0;i<pack.length;i++)if(!pack[i].finish&&pack[i].f<car.f-delays[i]-penalties[i]*30)stepRival(pack[i],c,i,car,difficulty);if(car.used!==used&&car.effect==='pulse'){const target=pulseTarget(car,pack),i=pack.indexOf(target);if(i>=0)penalties[i]=Math.min(3,penalties[i]+1)}}
+ if(!car.finish)return [];
+ for(let f=car.f+1;f<=2250&&pack.some(b=>!b.finish);f++)for(let i=0;i<pack.length;i++)if(!pack[i].finish&&pack[i].f<f-delays[i]-penalties[i]*30)stepRival(pack[i],c,i,car,difficulty);
+ return pack.map((b,i)=>{const frame=b.finish?b.finish+delays[i]:0,penalty=penalties[i];return {id:'bot'+i,name:['Lima','Chispa','Chicle'][i],finished:!!frame,elapsed:frame?Math.round(frame*1000/30)+1000*penalty:null,penalty,points:frame?motorPoints(frame,penalty):0}});
 }

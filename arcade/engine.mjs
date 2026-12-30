@@ -1,3 +1,5 @@
+import {motorRaceOf} from './motor-progress.mjs'
+import {MOTOR_RULES,motorWeather,motorDifficulty} from './motor-modern.mjs'
 import {CROSS_ROUTES,CROSS_PACES} from './cross-modern.mjs'
 import {SERPENT_MAPS,SERPENT_SPEEDS} from './serpent-modern.mjs'
 import {VOTE_PACKS,VOTE_ROUNDS} from './vote-prompts.mjs'
@@ -6,14 +8,14 @@ import {isRush,rushLimit} from './rush-meta.mjs'
 import {startDomino,tickDomino,dominoAction,dominoPublic,leaveDomino} from './domino.mjs'
 import {startGallery,tickGallery,galleryAction,galleryPublic,galleryLeft} from './art-game.mjs'
 import {startBlind,tickBlind,blindAction,blindPublic} from './blind.mjs'
-import {startFootball,tickFootball,footballAction,footballRole,footballPublic,footballLeft} from './football.mjs'
+import {startFootball,tickFootball,footballAction,footballRole,footballTeamAction,footballPublic,footballLeft} from './football.mjs'
 import {triviaVisual} from './trivia-images.mjs'
 import {EXTRA} from './trivia-extra.mjs'
 import {startBowling,tickBowling,bowlAction,bowlingPublic} from './bowling.mjs'
 import {startPool,tickPool,poolAction,leavePool} from './pool.mjs'
 import {startOnlineDuel,tickOnlineDuel,answerOnlineDuel,onlineDuelPublic,leaveOnlineDuel} from './duel-online.mjs'
 import {startLudo,tickLudo,leftLudo,ludoAction} from './ludo.mjs'
-import {circuits,model,resolvePulses} from './motor.mjs'
+import {circuits,model,resolvePulses,motorSoloRank} from './motor.mjs'
 import {tracks,verifyRun,raceDuration,raceBots,botFinish,raceQuota} from './race.mjs'
 import {EASY} from './easy.mjs'
 import {AVATARS,MODES,CATEGORIES,LEARN,ENGLISH,SENTENCES} from './catalog.mjs';
@@ -30,7 +32,7 @@ function choices(answer,rng){const a=new Set([answer]);for(let n=1;a.size<4;n++)
 export function triviaKey(prompt){let h=2166136261;for(const c of normalize(prompt).replace(/[^a-z0-9 ]/g,'')){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)}
 export function cleanTriviaRecent(values){return Array.isArray(values)?[...new Set(values.filter(x=>typeof x==='string'&&/^[a-z0-9]{1,7}$/.test(x)))].slice(-600):[]}
 export function mergeTriviaRecent(...groups){const seen=new Set();for(const values of groups)for(const id of cleanTriviaRecent(values)){seen.delete(id);seen.add(id)}return [...seen].slice(-600)}
-export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true,recent=[],motorStart=0}={}){
+export function makeRounds({mode='party',count=8,difficulty='normal',category='learn',seed=1,bank=[],mixEasy=true,recent=[],motorStart=0,motorRules=MOTOR_RULES,motorWeather:weather='clear'}={}){
  const rng=seeded(seed),hard=difficulty==='hard',easy=difficulty==='easy';
  const baseBank=category==='english'?ENGLISH:category==='learn'?LEARN:bank;
  const raw=mode==='trivia'?[...baseBank,...(EXTRA[category]||[])]:baseBank;
@@ -65,7 +67,7 @@ export function makeRounds({mode='party',count=8,difficulty='normal',category='l
   }
   if(kind==='bingo'||kind==='bachillerato')return {...base,prompt:kind==='bingo'?'Bingo del club':'Bachillerato · ronda '+(i+1),answer:null,explanation:'Completa el reto con tu grupo.'};
   if(kind==='ludo')return {...base,prompt:'Ludo'};
-  if(kind==='motor')return {...base,track:(i+motorStart)%circuits.length,prompt:circuits[(i+motorStart)%circuits.length].name,explanation:'Elige un cristal por carril. Pulso suma 1 s al rival más cercano hasta 65 m por delante. Escudo bloquea el ataque. Derrapa para recargar nitro.'};
+  if(kind==='motor')return {...base,motorRules,motorWeather:motorWeather(weather),track:(i+motorStart)%circuits.length,prompt:circuits[(i+motorStart)%circuits.length].name,explanation:'Elige un cristal por carril. Pulso suma 1 s al rival más cercano hasta 65 m por delante. Escudo bloquea el ataque. Derrapa para recargar nitro.'};
   if(kind==='race')return {...base,track:i%tracks.length,prompt:tracks[i%tracks.length].name,explanation:'Completa el circuito lo más rápido posible. Los controles se verifican al cruzar la meta.'};
   if(kind==='golf')return {...base,prompt:'Hoyo '+(i+1)+' · '+courseFor(i).name,course:courseFor(i),answer:'hole',explanation:'Controla la potencia. Aprovecha los rebotes: cada golpe extra reduce 120 puntos. Máximo: 8 golpes por hoyo.'};
   if(kind==='impostor')return {...base,prompt:'Impostor · ronda '+(i+1),answer:'team',explanation:'Observa las pistas y busca contradicciones. Las pistas y los votos se revelan al cerrar cada fase.'};
@@ -135,7 +137,8 @@ export function begin(room,now=Date.now(),bank=[],recent=[]){
  if(room.settings.mode==='ludo'&&(room.players.length>4||room.players.filter(p=>p.connected).length<2))throw Error('Ludo necesita de 2 a 4 personas.');
  room.pause=null;room.triviaSeen??={};
  const category=room.settings.category,availableRecent=room.settings.day||room.settings.practice?[]:mergeTriviaRecent(cleanTriviaRecent(recent),room.triviaSeen[category]);
- room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='ludo'?1:room.settings.mode==='motor'?circuits.length:room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank,recent:availableRecent});
+ if(room.settings.mode==='motor'){room.settings.motorRules=room.settings.motorRules===1?1:MOTOR_RULES;room.settings.motorSeries=[1,3,5].includes(+room.settings.motorSeries)?+room.settings.motorSeries:5;room.settings.motorDifficulty=motorDifficulty(room.settings.motorDifficulty);room.settings.motorWeather=motorWeather(room.settings.motorWeather);}
+ room.bachUsedLetters=[];room.rounds=makeRounds({...room.settings,count:room.settings.mode==='ludo'?1:room.settings.mode==='motor'?([1,3,5].includes(+room.settings.motorSeries)?+room.settings.motorSeries:circuits.length):room.settings.mode==='golf'?8:['race','bachillerato'].includes(room.settings.mode)?5:room.settings.mode==='bingo'?1:room.settings.count,seed:room.seed,bank,recent:availableRecent});
  if(['trivia','party'].includes(room.settings.mode)&&!room.settings.day&&!room.settings.practice)room.triviaSeen[category]=mergeTriviaRecent(availableRecent,room.rounds.filter(q=>q.triviaKey).map(q=>q.triviaKey));
  room.players.forEach(p=>{p.score=0;p.correct=0;p.streak=0;p.bestStreak=0;});
  room.history=[];room.index=-1;room.raceTourney=room.settings.mode==='race'?{active:[...room.players.map(p=>p.id),...(room.code==='SOLO'?raceBots:[])],finished:[],eliminated:{},closed:false,champion:null,seq:0}:null;nextRound(room,now);
@@ -195,14 +198,23 @@ export function reveal(room,now=Date.now()){
  if(room.phase!=='playing')return;
  room.phase='reveal';const q=room.rounds[room.index];
  if(q.kind==='motor')resolvePulses(room,circuits[q.track])
+ let motorRank;
+ if(q.kind==='motor'&&q.motorRules===MOTOR_RULES){
+  motorRank=room.players.map(p=>{const a=room.answers[p.id];return {id:p.id,name:p.name,finished:!!a?.correct,elapsed:a?.correct?a.elapsed:null,penalty:a?.penalty||0,points:a?.points||0}});
+  if(room.code==='SOLO')motorRank.push(...(room.answers[room.players[0]?.id]?.motorBots||[]));
+  motorRank.sort((a,b)=>Number(b.finished)-Number(a.finished)||(a.elapsed??Infinity)-(b.elapsed??Infinity)||a.id.localeCompare(b.id));
+  for(const a of Object.values(room.answers))delete a.motorBots;
+ }
  for(const p of room.players)if(!room.answers[p.id])p.streak=0;
- room.history.push({id:q.id,prompt:q.prompt,kind:q.kind,answer:q.kind==='words'?q.answer:q.kind==='reaction'?'Tocar después de la señal':q.kind==='golf'?'Embocar con el menor número de golpes':q.options?.[q.answer]||'Ronda completada',explanation:q.explanation,answers:structuredClone(room.answers)});
+ room.history.push({id:q.id,prompt:q.prompt,kind:q.kind,answer:q.kind==='words'?q.answer:q.kind==='reaction'?'Tocar después de la señal':q.kind==='golf'?'Embocar con el menor número de golpes':q.options?.[q.answer]||'Ronda completada',explanation:q.explanation,answers:structuredClone(room.answers),...(motorRank?{motorRank}: {})});
  room.deadline=q.kind==='race'?now+5500:room.settings.study?0:now+6500;
 }
 // Pauses are authoritative and use wall-clock deadlines even if everyone backgrounds the app.
 export function pauseAction(room,p,a,now=Date.now()){
+ const blind=room.settings.mode==='blind'&&room.blind?.rules===2&&room.phase==='blind'&&room.code!=='SOLO';
  const gallery=room.settings.mode==='galeria'&&room.gallery?.rules===2&&['art-draw','art-vote'].includes(room.phase)&&room.code!=='SOLO';
- if(!gallery&&(!['trivia','party'].includes(room.settings.mode)||!['playing','countdown'].includes(room.phase)))throw Error('La pausa no está disponible en este momento.');
+ if(!gallery&&!blind&&(!['trivia','party'].includes(room.settings.mode)||!['playing','countdown'].includes(room.phase)))throw Error('La pausa no está disponible en este momento.');
+ if(blind&&a.type!=='resume'&&(!room.blind.lanes[p.id]||room.blind.lanes[p.id].done))throw Error('Solo un jugador activo puede pausar.');
  if(gallery&&a.type!=='resume'){
   const g=room.gallery,eligible=room.phase==='art-draw'?g.active.includes(p.id)&&!g.drawings[p.id]:g.order.includes(p.id)&&!g.votes[p.id];
   if(!eligible)throw Error('Solo un artista que aún está participando puede pausar.')
@@ -228,13 +240,14 @@ export function tickPause(room,now){
  if(!pause.resumeAt||now<pause.resumeAt)return true;
  const shift=pause.resumeAt-pause.at;
  room.startedAt+=shift;if(room.deadline)room.deadline+=shift;
+ if(room.settings.mode==='blind'&&room.blind?.rules===2){const b=room.blind;b.startAt+=shift;b.roundAt+=shift;for(const lane of Object.values(b.lanes)){lane.wordAt+=shift;if(lane.finishedAt!==null)lane.finishedAt+=shift;if(lane.lastTry!==null)lane.lastTry+=shift;}}
  room.pause=null;return false;
 }
 export function tick(room,now=Date.now()){
  if(room.introUntil>now)return
  if(room.phase==='rush')return tickRush(room,now);
  if(room.phase.startsWith('art-')){if(room.gallery?.rules===2&&tickPause(room,now))return;return tickGallery(room,now)}
- if(room.phase==='blind'){tickBlind(room,now);return;}
+ if(room.phase==='blind'){if(room.blind?.rules===2&&tickPause(room,now))return;tickBlind(room,now);return;}
  if(room.phase==='football'){tickFootball(room,now);return;}
  if(tickPause(room,now))return;
  if(room.phase==='bowling'){tickBowling(room,now);return;}
@@ -265,10 +278,10 @@ export function snapshot(room,playerId,now=Date.now()){
   question={...safe,study:study&& ((room.pause?.at??now)<room.startedAt+q.studyMs||room.phase==='reveal')?study:null};
   if(room.phase==='reveal')Object.assign(question,{answer,explanation,study});
  }
- return {introUntil:room.introUntil||0,rush:isRush(room.settings.mode)?rushPublic(room,playerId,now):null,gallery:room.settings.mode==='galeria'?galleryPublic(room,playerId):null,blind:room.settings.mode==='blind'?blindPublic(room,playerId):null,football:room.settings.mode==='football'?footballPublic(room,playerId):null,race:room.settings.mode==='race'&&room.raceTourney?racePublic(room,playerId):null,matchId:[room.code,room.createdAt,room.rounds[0]?.id||room.seed,room.settings.mode].join(':'),pause:room.pause||null,canPause:!room.pause&&!(room.pauseUsed||[]).includes(playerId),code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{if(room.rush?.mode==='vote'&&room.rush?.socialVersion===3&&p.id!==playerId){p.score=0;p.correct=0;}const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,domino:room.settings.mode==='domino'?dominoPublic(room,playerId):null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
+ return {introUntil:room.introUntil||0,rush:isRush(room.settings.mode)?rushPublic(room,playerId,now):null,gallery:room.settings.mode==='galeria'?galleryPublic(room,playerId):null,blind:room.settings.mode==='blind'?blindPublic(room,playerId,now):null,football:room.settings.mode==='football'?footballPublic(room,playerId):null,race:room.settings.mode==='race'&&room.raceTourney?racePublic(room,playerId):null,matchId:[room.code,room.createdAt,room.rounds[0]?.id||room.seed,room.settings.mode].join(':'),pause:room.pause||null,canPause:!room.pause&&!(room.pauseUsed||[]).includes(playerId),code:room.code,settings:room.settings,phase:room.phase,hostId:room.hostId,players:room.players.map(({lastSeen,...p})=>{if(room.rush?.mode==='vote'&&room.rush?.socialVersion===3&&p.id!==playerId){p.score=0;p.correct=0;}const a=room.answers[p.id];if(a&&['playing','countdown'].includes(room.phase)){p.score-=a.points;p.correct-=a.correct?1:0;p.streak=a.priorStreak;p.bestStreak=a.priorBestStreak;}return p;}),index:room.index,total:room.rounds.length,startedAt:room.startedAt,deadline:room.deadline,question,me:playerId,answeredIds:Object.keys(room.answers),myAnswer:room.answers[playerId]?room.phase==='reveal'||room.phase==='results'?room.answers[playerId]:{submitted:true,value:room.answers[playerId].value}:null,history:room.history.map(h=>({...h,answers:undefined,mine:h.answers[playerId]||null})),messages:room.messages.filter(m=>!m.to||m.to===playerId||m.playerId===playerId),ludo:room.settings.mode==='ludo'&&room.ludo?{...room.ludo,roundId:room.rounds[0]?.id}:null,bingo:room.settings.mode==='bingo'?bingoPublic(room,playerId):null,bach:room.settings.mode==='bachillerato'?bachPublic(room,playerId):null,impostor:room.settings.mode==='impostor'?spyPublic(room,playerId):null,golf:room.settings.mode==='golf'?room.golf:null,duel:room.settings.mode==='duel-online'?onlineDuelPublic(room,playerId):null,pool:room.settings.mode==='pool'?room.pool:null,domino:room.settings.mode==='domino'?dominoPublic(room,playerId):null,bowling:room.settings.mode==='bowling'?bowlingPublic(room,playerId):null,locked:room.locked,karaoke:room.karaoke,serverNow:now,version:room.version};
 }
 export function validSettings(input={}){
- const s={};if(input.crossRoute==='random'||Object.hasOwn(CROSS_ROUTES,input.crossRoute))s.crossRoute=input.crossRoute;if(Object.hasOwn(CROSS_PACES,input.crossPace))s.crossPace=input.crossPace;if(Object.hasOwn(SERPENT_MAPS,input.snakeMap))s.snakeMap=input.snakeMap;if(Object.hasOwn(SERPENT_SPEEDS,input.snakeSpeed))s.snakeSpeed=input.snakeSpeed;if(Object.hasOwn(VOTE_PACKS,input.votePack))s.votePack=input.votePack;if(VOTE_ROUNDS.includes(+input.voteRounds))s.voteRounds=+input.voteRounds;if(['random','urban','sunset','orbital'].includes(input.towerStyle))s.towerStyle=input.towerStyle;if(['random','glacier','lava','galaxy'].includes(input.floorMap))s.floorMap=input.floorMap;if(['random','palace','garden','moon'].includes(input.crownMap))s.crownMap=input.crownMap;if(input.countIn===true)s.countIn=true;if(input.mode==='motor'&&circuits[+input.motorStart])s.motorStart=+input.motorStart;if([6,9,10].includes(+input.dominoMax))s.dominoMax=+input.dominoMax;if([2,3,4].includes(+input.dominoSeats))s.dominoSeats=+input.dominoSeats;if(['rounds','race'].includes(input.blindVariant))s.blindVariant=input.blindVariant;if([0,1,2,3,4,5].includes(+input.footballSize))s.footballSize=+input.footballSize;if([90,180,300].includes(+input.footballTime))s.footballTime=+input.footballTime;if(['normal','quick'].includes(input.bowlingVariant))s.bowlingVariant=input.bowlingVariant;if(['normal','quick'].includes(input.poolVariant))s.poolVariant=input.poolVariant;if([3,5,7].includes(+input.duelGoal))s.duelGoal=+input.duelGoal;if(['mix','numbers','sequence','stroop','trivia'].includes(input.duelTheme))s.duelTheme=input.duelTheme;if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&!m.soloOnly))s.mode=input.mode;
+ const s={};if(input.crossRoute==='random'||Object.hasOwn(CROSS_ROUTES,input.crossRoute))s.crossRoute=input.crossRoute;if(Object.hasOwn(CROSS_PACES,input.crossPace))s.crossPace=input.crossPace;if(Object.hasOwn(SERPENT_MAPS,input.snakeMap))s.snakeMap=input.snakeMap;if(Object.hasOwn(SERPENT_SPEEDS,input.snakeSpeed))s.snakeSpeed=input.snakeSpeed;if(Object.hasOwn(VOTE_PACKS,input.votePack))s.votePack=input.votePack;if(VOTE_ROUNDS.includes(+input.voteRounds))s.voteRounds=+input.voteRounds;if(['random','urban','sunset','orbital'].includes(input.towerStyle))s.towerStyle=input.towerStyle;if(['random','glacier','lava','galaxy'].includes(input.floorMap))s.floorMap=input.floorMap;if(['random','palace','garden','moon'].includes(input.crownMap))s.crownMap=input.crownMap;if(input.countIn===true)s.countIn=true;if(input.mode==='motor'&&circuits[+input.motorStart])s.motorStart=+input.motorStart;if([1,3,5].includes(+input.motorSeries))s.motorSeries=+input.motorSeries;if(['easy','normal','hard'].includes(input.motorDifficulty))s.motorDifficulty=input.motorDifficulty;if(['clear','rain','sunset'].includes(input.motorWeather))s.motorWeather=input.motorWeather;if([1,2].includes(+input.motorRules))s.motorRules=+input.motorRules;if(typeof input.motorVehicle==='string'&&model(input.motorVehicle).id===input.motorVehicle)s.motorVehicle=input.motorVehicle;if([6,9,10].includes(+input.dominoMax))s.dominoMax=+input.dominoMax;if([2,3,4].includes(+input.dominoSeats))s.dominoSeats=+input.dominoSeats;if(['rounds','race'].includes(input.blindVariant))s.blindVariant=input.blindVariant;if(['easy','normal','hard'].includes(input.blindDifficulty))s.blindDifficulty=input.blindDifficulty;if([1,2].includes(+input.blindVersion))s.blindVersion=+input.blindVersion;if([0,1,2,3,4,5].includes(+input.footballSize))s.footballSize=+input.footballSize;if([90,180,300].includes(+input.footballTime))s.footballTime=+input.footballTime;if(['copa','night','coast'].includes(input.footballPitch))s.footballPitch=input.footballPitch;if(['easy','normal','hard'].includes(input.footballDifficulty))s.footballDifficulty=input.footballDifficulty;if(['normal','quick'].includes(input.bowlingVariant))s.bowlingVariant=input.bowlingVariant;if(['normal','quick'].includes(input.poolVariant))s.poolVariant=input.poolVariant;if([3,5,7].includes(+input.duelGoal))s.duelGoal=+input.duelGoal;if(['mix','numbers','sequence','stroop','trivia'].includes(input.duelTheme))s.duelTheme=input.duelTheme;if(['quick','classic'].includes(input.variant))s.variant=input.variant;if(MODES.some(m=>m.id===input.mode&&!m.soloOnly))s.mode=input.mode;
  if([6,8,10,15,20,30].includes(+input.count))s.count=+input.count;
  if([15,25,40,60].includes(+input.time))s.time=+input.time;
  if(['easy','normal','hard'].includes(input.difficulty))s.difficulty=input.difficulty;
@@ -321,6 +334,7 @@ export function gameAction(room,p,a,now=Date.now()){
  if(a.type==='blind')return blindAction(room,p,a,now);
  if(a.type==='football')return footballAction(room,p,a,now);
  if(a.type==='footballRole')return footballRole(room,p,a);
+ if(a.type==='footballTeam')return footballTeamAction(room,p,a);
  if(a.type==='bowling')return bowlAction(room,p,a,now);
  if(a.type==='pool')return poolAction(room,p,a,now);
  if(a.type==='domino')return dominoAction(room,p,a,now);
@@ -353,6 +367,10 @@ export function gameAction(room,p,a,now=Date.now()){
    const elapsed=Math.round(run.finish*1000/30)
    const points=room.settings.mode==='motor'?Math.max(100,3200-Math.round(elapsed/20)):Math.max(100,1800-Math.round(elapsed/40))
    award(room,p,{value:(elapsed/1000).toFixed(2)+' s',elapsed,points,basePoints:points,speedBonus:0,streakBonus:0,correct:true})
+   if(room.settings.mode==='motor'&&room.rounds[room.index].motorRules===MOTOR_RULES){
+     room.answers[p.id].motorStats=motorRaceOf(run,room.rounds[room.index]);
+     if(room.code==='SOLO')room.answers[p.id].motorBots=motorSoloRank(a.keys,room.rounds[room.index],p.vehicle,motorDifficulty(room.settings.motorDifficulty));
+   }
    if(room.settings.mode==='motor'&&room.players.length>1)Object.assign(room.answers[p.id],{controls:a.keys,shots:run.shots})
    if(room.players.every(x=>room.answers[x.id]))reveal(room,now)
    return

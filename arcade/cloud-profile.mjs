@@ -1,3 +1,6 @@
+import {normalizeMotorStats} from './motor-progress.mjs'
+import {normalizeFootballStats} from './football-progress.mjs'
+import {normalizeBlindStats} from './blind-progress.mjs'
 import {normalizeGalleryStats} from './gallery-progress.mjs'
 import {normalizePartsStats} from './parts-progress.mjs'
 import {normalizeRetroStats} from './snake-retro-progress.mjs'
@@ -39,6 +42,9 @@ function chooseRow(local,remote){
  const fruitStats=local.mode==='fruit'?(normalizeFruitStats(newer.fruitStats)||normalizeFruitStats(local.fruitStats)||normalizeFruitStats(remote.fruitStats)):null;
  const towerStats=local.mode==='tower'?(normalizeTowerStats(newer.towerStats)||normalizeTowerStats(local.towerStats)||normalizeTowerStats(remote.towerStats)):null;
  const oddStats=local.mode==='odd'?(normalizeOddStats(newer.oddStats)||normalizeOddStats(local.oddStats)||normalizeOddStats(remote.oddStats)):null;
+ const motorStats=local.mode==='motor'?(normalizeMotorStats(newer.motorStats)||normalizeMotorStats(local.motorStats)||normalizeMotorStats(remote.motorStats)):null;
+ const footballStats=local.mode==='football'?(normalizeFootballStats(newer.footballStats)||normalizeFootballStats(local.footballStats)||normalizeFootballStats(remote.footballStats)):null;
+ const blindStats=local.mode==='blind'?(normalizeBlindStats(newer.blindStats)||normalizeBlindStats(local.blindStats)||normalizeBlindStats(remote.blindStats)):null;
  const galleryStats=local.mode==='galeria'?(normalizeGalleryStats(newer.galleryStats)||normalizeGalleryStats(local.galleryStats)||normalizeGalleryStats(remote.galleryStats)):null;
  const partsStats=local.mode==='partes'?(normalizePartsStats(newer.partsStats)||normalizePartsStats(local.partsStats)||normalizePartsStats(remote.partsStats)):null;
  const snakeRetroStats=local.mode==='snake'?(normalizeRetroStats(newer.snakeRetroStats)||normalizeRetroStats(local.snakeRetroStats)||normalizeRetroStats(remote.snakeRetroStats)):null;
@@ -47,7 +53,7 @@ function chooseRow(local,remote){
  const crossStats=local.mode==='cross'?(normalizeCrossStats(newer.crossStats)||normalizeCrossStats(local.crossStats)||normalizeCrossStats(remote.crossStats)):null;
  const serpentStats=local.mode==='snake-online'?(normalizeSerpentStats(newer.serpentStats)||normalizeSerpentStats(local.serpentStats)||normalizeSerpentStats(remote.serpentStats)):null;
  const voteStats=local.mode==='vote'?(normalizeVoteStats(newer.voteStats)||normalizeVoteStats(local.voteStats)||normalizeVoteStats(remote.voteStats)):null;
- return {...local,...newer,...(floorStats?{floorStats}:{}),...(fruitStats?{fruitStats}:{}),...(towerStats?{towerStats}:{}),...(oddStats?{oddStats}:{}),...(voteStats?{voteStats}:{}),...(serpentStats?{serpentStats}:{}),...(crossStats?{crossStats}:{}),...(hockeyStats?{hockeyStats}:{}),...(formulaStats?{formulaStats,total:formulaStats.laps,score:formulaStats.score,accuracy:false,kind:'solo',final:true}:{}),...(snakeRetroStats?{snakeRetroStats,total:snakeRetroStats.eaten,score:snakeRetroStats.score,accuracy:false,kind:'solo',final:true}:{}),...(galleryStats?{galleryStats,total:1,score:galleryStats.points,correct:Number(galleryStats.win===true),streak:0,accuracy:false,final:true}:{}),...(partsStats?{partsStats,total:7,score:700,correct:0,streak:0,accuracy:false,kind:'solo',final:true}:{}),id:local.id,completed:!!(local.completed||remote.completed),win:galleryStats?galleryStats.win:partsStats?null:snakeRetroStats?snakeRetroStats.win:formulaStats?formulaStats.win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
+ return {...local,...newer,...(floorStats?{floorStats}:{}),...(fruitStats?{fruitStats}:{}),...(towerStats?{towerStats}:{}),...(oddStats?{oddStats}:{}),...(voteStats?{voteStats}:{}),...(serpentStats?{serpentStats}:{}),...(crossStats?{crossStats}:{}),...(hockeyStats?{hockeyStats}:{}),...(formulaStats?{formulaStats,total:formulaStats.laps,score:formulaStats.score,accuracy:false,kind:'solo',final:true}:{}),...(snakeRetroStats?{snakeRetroStats,total:snakeRetroStats.eaten,score:snakeRetroStats.score,accuracy:false,kind:'solo',final:true}:{}),...(motorStats?{motorStats,score:motorStats.points,correct:motorStats.races.length,accuracy:false}:{}),...(footballStats?{footballStats,total:1,score:footballStats.points,correct:footballStats.goals,accuracy:false,final:true}:{}),...(blindStats?{blindStats,total:5,score:blindStats.points,correct:blindStats.correct,accuracy:false,final:true}:{}),...(galleryStats?{galleryStats,total:1,score:galleryStats.points,correct:Number(galleryStats.win===true),streak:0,accuracy:false,final:true}:{}),...(partsStats?{partsStats,total:7,score:700,correct:0,streak:0,accuracy:false,kind:'solo',final:true}:{}),id:local.id,completed:!!(local.completed||remote.completed),win:motorStats?(newer.completed?motorStats.win:null):footballStats?footballStats.win:blindStats?blindStats.win:galleryStats?galleryStats.win:partsStats?null:snakeRetroStats?snakeRetroStats.win:formulaStats?formulaStats.win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
 }
 export function mergeCloudRows(local=[],remote=[]){
  const byId=new Map();
@@ -56,6 +62,9 @@ export function mergeCloudRows(local=[],remote=[]){
 }
 const rowPayload=r=>{
  const row=Object.fromEntries(['id','mode','date','startedAt','kind','score','correct','total','streak','completed','final','revision','win','accuracy','cup','personal','key7'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
+ if(r.mode==='motor'&&r.motorStats?.rules===2){row.motorStats=normalizeMotorStats(r.motorStats)||{rules:2}}
+ if(r.mode==='football'&&r.final&&r.footballStats?.rules===2){row.footballStats=normalizeFootballStats(r.footballStats)||{rules:2,completed:false}}
+ if(r.mode==='blind'&&r.final&&r.blindStats?.rules===2){row.blindStats=normalizeBlindStats(r.blindStats)||{rules:2,completed:false}}
  if(r.mode==='galeria'&&r.final&&r.galleryStats?.rules===2){row.galleryStats=normalizeGalleryStats(r.galleryStats)||{rules:2,completed:false}}
  if(r.mode==='partes'&&r.final&&r.partsStats?.rules===2){row.partsStats=normalizePartsStats(r.partsStats)||{rules:2,completed:false}}
  if(r.mode==='snake'&&r.final&&r.snakeRetroStats?.rules===2){row.snakeRetroStats=normalizeRetroStats(r.snakeRetroStats)||{rules:2,participated:false}}

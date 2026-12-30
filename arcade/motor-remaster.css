@@ -1,0 +1,80 @@
+/* Costa Nitro v2, scoped to its own setup and gameplay. */
+.garage8 .motor-vehicle-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:2px 0 18px}
+.motor-vehicle-stats span{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#ecedff}
+.motor-vehicle-stats span>i{height:8px;border-radius:12px;background:#100b35;overflow:hidden;border:1px solid #c4bcff66}
+.motor-vehicle-stats span>i>i{display:block;height:100%;border-radius:12px;background:linear-gradient(90deg,#56d5ef,#c5ff61)}
+.garage8 select{min-height:44px;color:#27204d;background:#f6f6fc}
+.garage8 .garage-list button{min-height:44px}
+.motor-v2 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(94%,460px);gap:8px;touch-action:none;z-index:2}
+.motor-v2 .pad button,.motor-v2 .pad #jump,.motor-v2 .pad #cast{width:100%;margin:0;height:54px;min-width:0;border-radius:17px;font-size:17px;touch-action:none;user-select:none}
+.motor-v2 .pad button[data-steer="-1"]{grid-column:1;grid-row:1}
+.motor-v2 .pad button[data-steer="1"]{grid-column:2;grid-row:1}
+.motor-v2 .pad #jump{grid-column:3;grid-row:1}
+.motor-v2 .pad #motor-brake{grid-column:1;grid-row:2;background:linear-gradient(#dc657d,#a51f47)}
+.motor-v2 .pad #motor-drift{grid-column:2;grid-row:2;background:linear-gradient(#2dabc9,#146584)}
+.motor-v2 .pad #cast{grid-column:3;grid-row:2}
+.motor-v2 .pad :is(#motor-brake,#motor-drift){display:flex;flex-direction:column;justify-content:center;gap:4px}
+.motor-v2 .pad :is(#motor-brake,#motor-drift) small{font-size:10px;opacity:.9}
+.motor-v2 .pad :is(#motor-brake,#motor-drift).steering{filter:brightness(1.4);transform:translateY(4px);box-shadow:0 2px #1a1646}
+.motor-v2 .motor-instruments{position:absolute;left:50%;transform:translateX(-50%);top:calc(182px + env(safe-area-inset-top));display:flex;width:min(94%,650px);justify-content:center;flex-wrap:wrap;gap:5px;pointer-events:none}
+.motor-instruments span{font-size:11px;font-weight:800;padding:6px 9px;border-radius:10px;background:#191633dc;color:#eaf6ff;border:1px solid #bbdfff70}
+.motor-instruments span:empty{display:none}
+.motor-v2 .sport-tip{top:calc(221px + env(safe-area-inset-top));bottom:auto}
+.motor-weather-overlay{position:absolute;inset:0;pointer-events:none}
+.motor-weather-rain .motor-weather-overlay{background:repeating-linear-gradient(112deg,transparent 0px,transparent 22px,#e1f1ff30 23px,transparent 25px,transparent 47px);background-size:190px 240px;animation:motor-rain .55s linear infinite;opacity:.7}
+.motor-weather-sunset .motor-weather-overlay{box-shadow:inset 0 0 95px #ff80412b}
+@keyframes motor-rain{to{background-position:-100px 240px}}
+@media(prefers-reduced-motion:reduce){.motor-weather-rain .motor-weather-overlay{animation:none;opacity:.28}}
+.motor-result-splits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.motor-result-splits span{display:flex;flex-direction:column;gap:3px;background:#e9efff;border-radius:10px;color:#252249;padding:8px 3px}
+.motor-result-splits b{font-size:14px}
+.motor-v2 .sport-finish>div{max-height:94%;overflow:auto;overscroll-behavior:contain}
+@media(max-width:420px){.motor-v2 .motor-instruments{top:calc(191px + env(safe-area-inset-top));justify-content:flex-start}.motor-v2 .sport-tip{top:calc(223px + env(safe-area-inset-top))}}
+@media(orientation:landscape) and (max-height:535px){
+ .motor-v2 .pad{width:min(95%,950px);grid-template-columns:58px 58px 1fr 75px 75px;gap:7px}
+ .motor-v2 .pad button,.motor-v2 .pad #jump,.motor-v2 .pad #cast{height:46px}
+ .motor-v2 .pad button[data-steer="-1"]{grid-column:1;grid-row:2}
+ .motor-v2 .pad button[data-steer="1"]{grid-column:2;grid-row:2}
+ .motor-v2 .pad #jump{grid-column:4;grid-row:1}
+ .motor-v2 .pad #cast{grid-column:5;grid-row:1}
+ .motor-v2 .pad #motor-brake{grid-column:4;grid-row:2}
+ .motor-v2 .pad #motor-drift{grid-column:5;grid-row:2}
+ .motor-v2 .motor-instruments{top:calc(116px + env(safe-area-inset-top));justify-content:flex-start}
+ .motor-v2 .sport-tip{top:155px;max-width:44%}
+}
+.garage8 .motor-vehicle-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.motor-v2 :is(.sport-top,.sport-hud,.distance,.road-info,.motor-instruments,.sport-tip){z-index:1}
+.motor-lobby-settings{margin:14px 0 4px;display:grid;gap:10px}
+.motor-lobby-settings[hidden]{display:none}
+.motor-championship .panel{margin:12px 0}
+.motor-championship .leader-row b{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+.motor-championship .leader-row small{font-size:11px;font-weight:500}
+.motor-championship .motor-own{background:#ece9ff;border-radius:14px}
+.motor-rounds details{padding:12px 0;border-bottom:1px solid #e0def1}
+.motor-rounds details summary{font-weight:800;cursor:pointer}
+.motor-rounds ol{padding-left:24px;max-height:220px;overflow:auto}
+.motor-rounds p{font-size:13px;color:#4e4774}
+.motor-v2.motor-reduced .motor-weather-overlay{animation:none;opacity:.28}
+.motor-championship .leaderboard .leader-row.motor-dnf{background:#f3f3f9;border-color:#e1dff0}
+.motor-championship .leaderboard .leader-row.motor-own.motor-dnf{background:#ece9ff}
+.motor-primary-actions{margin:0 0 16px}
+.motor-championship .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:440px){.motor-championship .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.motor-championship .stats-grid .stat{padding:12px 4px}.motor-championship .stat b{font-size:22px}.motor-primary-actions .btn{min-height:44px}}
+.motor-v2 .sport-finish ol{padding-left:0;list-style:none}
+.motor-result-leave{margin-top:8px;min-height:44px}
+.motor-v2 .pad :is(#motor-brake,#motor-drift) small{color:white;font-weight:700;opacity:.85}
+@media(orientation:landscape) and (max-height:535px){
+ .motor-v2 .pad :is(#motor-brake,#motor-drift){padding:3px;font-size:13px;gap:2px;white-space:nowrap;word-break:normal}
+ .motor-v2 .pad :is(#motor-brake,#motor-drift) small{font-size:9px}
+}
+@media(hover:hover) and (pointer:fine) and (min-width:750px){
+ .motor-v2 .pad [data-key]{position:relative;padding-bottom:13px}
+ .motor-v2 .pad [data-key]:after{content:attr(data-key);position:absolute;left:0;right:0;bottom:3px;font-size:9px;opacity:.8;color:currentColor}
+}
+.motor-minimap{position:absolute;right:max(9px,env(safe-area-inset-right));bottom:calc(155px + env(safe-area-inset-bottom));width:100px;border:1px solid #dceaff8c;border-radius:13px;background:#19183ed0;padding:5px;pointer-events:none;z-index:1;text-align:center;color:#f5f7ff;font-size:9px;font-weight:800}
+.motor-minimap svg{display:block;width:100%;height:auto}
+.motor-minimap small{font-size:9px}
+@media(min-width:750px) and (min-height:536px){.motor-minimap{right:3%;width:134px}}
+@media(max-width:359px){.motor-minimap{width:82px;bottom:148px}}
+@media(orientation:landscape) and (max-height:535px){.motor-minimap{width:90px;top:102px;bottom:auto;right:10px}}
+.motor-minimap small{color:#e1edff;opacity:1}

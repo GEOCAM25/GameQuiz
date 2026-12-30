@@ -1,4 +1,7 @@
+import {normalizeMotorStats,accumulateMotorStats} from '../arcade/motor-progress.mjs'
+import {normalizeFootballStats,accumulateFootballStats} from '../arcade/football-progress.mjs'
 import {originals} from '../arcade/pulse-list.mjs'
+import {normalizeBlindStats,accumulateBlindStats} from '../arcade/blind-progress.mjs'
 import {normalizeGalleryStats,accumulateGalleryStats} from '../arcade/gallery-progress.mjs'
 import {normalizePartsStats,accumulatePartsStats} from '../arcade/parts-progress.mjs'
 import {normalizeRetroStats,accumulateRetroStats} from '../arcade/snake-retro-progress.mjs'
@@ -222,6 +225,9 @@ function cleanRow(value,now){
  if(Number.isFinite(value.revision))row.revision=int(value.revision,1000000000)
  if(Number.isFinite(value.startedAt))row.startedAt=int(value.startedAt,now+300000)
  const key=bounded(value.key7,160);if(key)row.key7=key
+ if(value.mode==='motor'&&value.motorStats?.rules===2){const stats=normalizeMotorStats(value.motorStats);if(!stats||total<stats.races.length||total>stats.series||completed!==stats.ended)return null;row.motorStats=stats;row.win=completed?stats.win:null;row.score=stats.points;row.correct=stats.races.length;row.kind=stats.solo?'solo':'online';row.accuracy=false;}
+ if(value.mode==='football'&&value.footballStats?.rules===2){const stats=normalizeFootballStats(value.footballStats);if(!completed||!stats)return null;row.footballStats=stats;row.win=stats.win;row.score=stats.points;row.total=1;row.correct=stats.goals;row.streak=0;row.final=true;row.accuracy=false;}
+ if(value.mode==='blind'&&value.blindStats?.rules===2){const stats=normalizeBlindStats(value.blindStats);if(!completed||!stats)return null;row.blindStats=stats;row.win=stats.win;row.score=stats.points;row.total=5;row.correct=stats.correct;row.streak=Math.min(row.streak,stats.correct);row.final=true;row.accuracy=false;}
  if(value.mode==='galeria'&&value.galleryStats?.rules===2){const stats=normalizeGalleryStats(value.galleryStats);if(!completed||!stats)return null;row.galleryStats=stats;row.win=stats.win;row.score=stats.points;row.total=1;row.correct=Number(stats.win===true);row.streak=0;row.final=true;row.accuracy=false;}
  if(value.mode==='partes'&&value.partsStats?.rules===2){const stats=normalizePartsStats(value.partsStats);if(!completed||!stats)return null;row.partsStats=stats;row.win=null;row.score=700;row.total=7;row.correct=0;row.streak=0;row.final=true;row.kind='solo';row.accuracy=false;}
  if(value.mode==='snake'&&value.snakeRetroStats?.rules===2){const stats=normalizeRetroStats(value.snakeRetroStats);if(!completed||!stats)return null;row.snakeRetroStats=stats;row.win=stats.win;row.score=stats.score;row.total=stats.eaten;row.correct=0;row.kind='solo';row.accuracy=false;}
@@ -240,6 +246,15 @@ function pickRecord(current,next){
  if(!current)return next
  // A verified modern race record supersedes a legacy row with the same
  // private match ID, regardless of stale totals or claimed wins.
+ if(current.mode==='motor'&&next.mode==='motor'&&(current.motorStats||next.motorStats)){
+  const chosen=!current.motorStats?next:!next.motorStats?current:next.total!==current.total?(next.total>current.total?next:current):next.completed!==current.completed?(next.completed?next:current):next.final!==current.final?(next.final?next:current):(next.revision||0)>(current.revision||0)?next:current;
+  return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}
+ }
+ if(current.mode==='football'&&next.mode==='football'&&(current.footballStats||next.footballStats)){const chosen=!current.footballStats?next:!next.footballStats?current:(next.revision||0)>(current.revision||0)?next:(next.revision||0)<(current.revision||0)?current:JSON.stringify(next.footballStats)>JSON.stringify(current.footballStats)?next:current;return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}}
+ if(current.mode==='blind'&&next.mode==='blind'&&(current.blindStats||next.blindStats)){
+  const chosen=!current.blindStats?next:!next.blindStats?current:(next.revision||0)>(current.revision||0)?next:(next.revision||0)<(current.revision||0)?current:JSON.stringify(next.blindStats)>JSON.stringify(current.blindStats)?next:current;
+  return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}
+ }
  if(current.mode==='galeria'&&next.mode==='galeria'&&(current.galleryStats||next.galleryStats)){
   const chosen=!current.galleryStats?next:!next.galleryStats?current:(next.revision||0)>(current.revision||0)?next:(next.revision||0)<(current.revision||0)?current:JSON.stringify(next.galleryStats)>JSON.stringify(current.galleryStats)?next:current;
   return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}
@@ -296,11 +311,11 @@ export function profileSummary(rows,allGames=false){
  for(const row of rows){
   const m=modes.get(row.mode)||{mode:row.mode,played:0,completed:0,wins:0,rounds:0,score:0,quizCorrect:0,quizTotal:0,accuracyPercent:null}
   for(const t of [summary,m]){t.played++;t.completed+=Number(row.completed);t.wins+=Number(row.win===true);t.rounds+=row.total;t.score+=row.score;if(row.accuracy){t.quizCorrect+=Math.min(row.correct,row.total);t.quizTotal+=row.total;t.accuracyPercent=t.quizTotal?Math.round(100*t.quizCorrect/t.quizTotal):null}}
-  if(row.mode==='floor')accumulateFloorStats(m,row);if(row.mode==='fruit')accumulateFruitStats(m,row);if(row.mode==='tower')accumulateTowerStats(m,row);if(row.mode==='odd')accumulateOddStats(m,row);if(row.mode==='vote')accumulateVoteStats(m,row);if(row.mode==='snake-online')accumulateSerpentStats(m,row);if(row.mode==='cross')accumulateCrossStats(m,row);if(row.mode==='hockey')accumulateHockeyStats(m,row);if(row.mode==='formula')accumulateFormulaStats(m,row);if(row.mode==='snake')accumulateRetroStats(m,row);if(row.mode==='partes')accumulatePartsStats(m,row);if(row.mode==='galeria')accumulateGalleryStats(m,row);modes.set(row.mode,m)
+  if(row.mode==='floor')accumulateFloorStats(m,row);if(row.mode==='fruit')accumulateFruitStats(m,row);if(row.mode==='tower')accumulateTowerStats(m,row);if(row.mode==='odd')accumulateOddStats(m,row);if(row.mode==='vote')accumulateVoteStats(m,row);if(row.mode==='snake-online')accumulateSerpentStats(m,row);if(row.mode==='cross')accumulateCrossStats(m,row);if(row.mode==='hockey')accumulateHockeyStats(m,row);if(row.mode==='formula')accumulateFormulaStats(m,row);if(row.mode==='snake')accumulateRetroStats(m,row);if(row.mode==='partes')accumulatePartsStats(m,row);if(row.mode==='galeria')accumulateGalleryStats(m,row);if(row.mode==='blind')accumulateBlindStats(m,row);if(row.mode==='football')accumulateFootballStats(m,row);if(row.mode==='motor')accumulateMotorStats(m,row);modes.set(row.mode,m)
  }
  // Points from different minigames have different units: rank by wins and
  // finished games first, not by the raw score of a racing/high-score title.
- summary.bestGames=[...modes.values()].map(({floorMaps,towerStyles,oddFamilies,votePacks,serpentMaps,crossRoutes,hockeyArenas,formulaTracks,retroModes,partsLessons,galleryModels,...publicMetrics})=>publicMetrics).sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,allGames?modes.size:3)
+ summary.bestGames=[...modes.values()].map(({floorMaps,towerStyles,oddFamilies,votePacks,serpentMaps,crossRoutes,hockeyArenas,formulaTracks,retroModes,partsLessons,galleryModels,blindDifficulties,footballPitches,motorTracks,...publicMetrics})=>publicMetrics).sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,allGames?modes.size:3)
  return summary
 }
 /** Guest admission must never impersonate the globally reserved display name.

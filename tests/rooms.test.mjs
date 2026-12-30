@@ -551,3 +551,59 @@ test('Worker empaquetado Pinceles v2: sala real, pausa, tres artistas, votación
  const actors=[host,b,c],views=[];for(let i=0;i<3;i++){const q=await call('state?since=0',null,actors[i].token,i+1);assert.equal(q.state.gallery.rank.length,0);assert.equal(q.state.gallery.votes,undefined);views.push(q.state.gallery)}
  const vot=(g,n)=>g.art.map((_,i)=>i===g.own?0:n);await a('vote',{notes:vot(views[0],4)},host.token,1);await a('vote',{notes:vot(views[1],5)},b.token,2);const final=await a('vote',{notes:vot(views[2],5)},c.token,3);assert.equal(final.state.phase,'results');assert.equal(final.state.gallery.outcome,'voted');assert.equal(final.state.gallery.rank.length,3);assert.equal(final.state.gallery.rank[0].mean,5);assert.equal(final.state.gallery.rank[0].name,'Pincel A');assert.equal(final.state.players.find(p=>p.name==='Pincel A').score,1000);assert.equal(final.state.players.find(p=>p.name==='Pincel B').score,900)
 })
+
+test('Worker empaquetado Teclado Ciego v2: sincroniza apertura sin revelar reto, pausa y respuestas independientes',async()=>{
+ const {default:worker}=await import('../dist/server/index.js'),DB=sqlite();
+ const call=async(path,body,token,ip=1)=>{
+  const r=await worker.fetch(new Request('https://game.local/api/'+path,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.'+(230+ip),'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),{DB});
+  const value=await r.json();return{status:r.status,...value}
+ };
+ const a=await call('create',{name:'Tecla WA',settings:{mode:'blind',blindDifficulty:'hard',blindVariant:'race'}},null,1);assert.equal(a.status,201);
+ const b=await call('join',{name:'Tecla WB',code:a.state.code},null,2);assert.equal(b.status,200);
+ await call('action',{type:'ready',ready:true},b.token,2);
+ const start=await call('action',{type:'start'},a.token,1);assert.equal(start.status,200);assert.equal(start.state.blind.rules,2);assert.equal(start.state.blind.difficulty,'hard');assert.equal(start.state.blind.question,null);
+ const sleeping=await call('state?since='+start.state.version,null,b.token,2);assert.equal(sleeping.state,undefined);
+ await new Promise(r=>setTimeout(r,Math.max(0,start.state.startedAt-Date.now()+40)));
+ const opened=await call('state?since='+start.state.version,null,b.token,2);assert.equal(opened.status,200);assert.ok(opened.state.blind.question);
+ const q=opened.state.blind.question;const same=await call('state',null,a.token,1);assert.deepEqual(same.state.blind.question,q);
+ const p=await call('action',{type:'pause'},b.token,2);assert.equal(p.status,200);assert.ok(p.state.pause);const blocked=await call('action',{type:'blind',roundId:q.id,value:q.prompt},a.token,1);assert.equal(blocked.status,400);
+ const resume=await call('action',{type:'resume'},b.token,2);assert.equal(resume.status,200);await new Promise(r=>setTimeout(r,Math.max(0,resume.state.pause.resumeAt-Date.now()+50)));
+ const next=await call('action',{type:'blind',roundId:q.id,value:q.prompt},a.token,1);assert.equal(next.status,200);assert.equal(next.state.blind.step,1);
+ const retry=await call('action',{type:'blind',roundId:q.id,value:q.prompt},a.token,1);assert.equal(retry.status,400);
+ const guest=await call('state',null,b.token,2);assert.equal(guest.state.blind.step,0);assert.equal(guest.state.blind.question.id,q.id);
+ for(const [member,ip] of [[a,1],[b,2]]){for(;;){const active=(await call('state',null,member.token,ip)).state;if(active.blind.done||active.phase==='results')break;const cur=active.blind.question;assert.ok(cur);const res=await call('action',{type:'blind',roundId:cur.id,value:cur.prompt},member.token,ip);assert.equal(res.status,200,res.error||'Teclado Worker')}}
+ const finalA=(await call('state',null,a.token,1)).state,finalB=(await call('state',null,b.token,2)).state;
+ assert.equal(finalA.phase,'results');assert.equal(finalB.phase,'results');assert.deepEqual(finalA.blind.board,finalB.blind.board);assert.equal(finalA.blind.board[0].id,a.state.me);assert.equal(finalA.blind.rows.length,5);assert.equal(finalB.blind.rows.length,5);assert.ok(finalA.blind.board.every(r=>r.correct===5));
+});
+
+test('Fútbol remaster D1: configuración de estadio/CPU, equipos por anfitrión, reserva y globito sincronizados',async()=>{
+ const {api,wait}=setup(),a=await api('create',{name:'Capitan F2',settings:{mode:'football',footballSize:1,footballTime:90,footballPitch:'night',footballDifficulty:'easy'}}),b=await api('join',{name:'Coral F2',code:a.state.code}),c=await api('join',{name:'Reserva F2',code:a.state.code});
+ await api('action',{type:'footballTeam',targetId:a.state.me,team:1},b.token,400);
+ await api('action',{type:'footballTeam',targetId:b.state.me,team:1},a.token);
+ await api('action',{type:'footballTeam',team:0},c.token);
+ await api('action',{type:'ready',ready:true},b.token);await api('action',{type:'ready',ready:true},c.token);
+ const start=(await api('action',{type:'start'},a.token)).state;assert.equal(start.football.rules,2);assert.equal(start.football.pitch,'night');assert.equal(start.football.difficulty,'easy');
+ const reserve=(await api('state',null,c.token)).state;assert.equal(reserve.football.role,'reserve');assert.equal(start.football.seats.find(p=>p.id===b.state.me).team,1);
+ wait(3100);const now=(await api('state',null,a.token)).state.football;assert.equal(now.phase,'playing');assert.equal(now.ball.owner,a.state.me);
+ await api('action',{type:'football',matchId:now.matchId,inputSeq:1,dx:0,dz:-1,kick:'lob',charge:1},a.token);
+ wait(350);const observed=(await api('state',null,b.token)).state.football;assert.ok(observed.ball.y>1.1);assert.equal(observed.event.kind,'lob');
+ const stats=(await api('state',null,a.token)).state.football.stats;assert.equal(stats.shots,1);assert.ok(stats.playMs>0);assert.equal((await api('state',null,c.token)).state.football.stats,null);
+});
+
+test('Fútbol D1 30 participantes: 10 activos, 19 suplentes, espectador, reemplazo y continuación del partido',async()=>{
+ const {api,wait}=setup(),host=await api('create',{name:'Capitan 30',settings:{mode:'football',footballPitch:'coast',footballSize:5,footballTime:90,footballDifficulty:'hard'}});
+ const guests=await Promise.all(Array.from({length:29},(_,i)=>api('join',{name:'Futbol '+i,code:host.state.code})));
+ await api('action',{type:'footballRole',role:'watch'},guests[28].token);await Promise.all(guests.map(p=>api('action',{type:'ready',ready:true},p.token)));
+ const started=(await api('action',{type:'start'},host.token)).state;
+ assert.equal(started.football.seats.length,10);assert.equal(started.football.reserves.length,19);assert.equal(started.football.observers.length,1);assert.equal(new Set(started.football.seats.map(s=>s.id)).size,10);
+ wait(3200);const watch=(await api('state',null,guests[28].token)).state;assert.equal(watch.football.role,'watch');assert.equal(watch.football.stats,null);
+ const initial=(await api('state',null,host.token)).state.football;assert.equal(initial.phase,'playing');assert.ok(initial.ball.owner);
+ // Explicit leave of both sides promotes same-team reserves, not observers.
+ const oldA=initial.seats.find(s=>s.team===0&&s.id!==host.state.me),oldB=initial.seats.find(s=>s.team===1);
+ for(const [old,team] of [[oldA,0],[oldB,1]]){const player=guests.find(p=>p.state.me===old.id);assert.ok(player);const reserve=initial.reserves.find(p=>p.team===team);assert.ok(reserve);await api('action',{type:'leave'},player.token);wait(200);const promoted=guests.find(p=>p.state.me===reserve.id);const their=(await api('state',null,promoted.token)).state.football;assert.equal(their.role,'player');assert.equal(their.team,team);assert.ok(their.stats)}
+ const now=(await api('state',null,host.token)).state.football;assert.equal(now.seats.length,10);assert.equal(now.reserves.length,17);assert.equal(now.observers.length,1);
+ const play=await api('action',{type:'football',matchId:now.matchId,inputSeq:1,dx:0,dz:-1,sprint:true},host.token);wait(500);const after=(await api('state',null,host.token)).state.football;assert.ok(after.stats.distance>0);assert.ok(after.stats.sprintMs>0);
+ // Host plus other active clients can poll independently and share one scoreboard.
+ const connected=after.seats.filter(p=>p.id!==host.state.me&&!p.bot).map(s=>guests.find(p=>p.state.me===s.id)).filter(Boolean);
+ const views=await Promise.all(connected.map(p=>api('state',null,p.token)));assert.ok(views.every(v=>v.state.football.score.join(',')===after.score.join(',')));
+});

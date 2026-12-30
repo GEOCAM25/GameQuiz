@@ -1,14 +1,18 @@
+import {MOTOR_SHELLS,MOTOR_SHELLS_LOW} from './motor-shell-models.mjs'
+import {MOTOR_DIFFICULTIES,MOTOR_WEATHER} from './motor-modern.mjs'
 import {stage} from './world.mjs'
 import {vehicles,model,powers,circuits} from './motor.mjs'
 import {storage} from './ui.mjs'
 
-export function buildVehicle(w,id,color,detail=true){
+export function buildVehicle(w,id,color,detail=true,modern=false){
  const {group,disc,box,orb}=w
  const g=group(),chassis=group(0,0,0,g),fire=[],wheels=[]
  const trim='#181c35',black='#0e1328',silver='#adbed9',white='#fffbe7',glass='#254469',cyan='#7cefff'
  const kart=id==='kart',formula=id==='formula',buggy=id==='buggy',truck=id==='truck'
  const radius=kart ? .51 : truck ? .662 : buggy ? .49 : formula ? .432 : .402
  const root=group(0,truck ? .44 : buggy ? .14 : formula ? -.1 : 0,0,chassis)
+ let shellResource=null;
+ if(modern){const data=(w.webgl&&detail?MOTOR_SHELLS:MOTOR_SHELLS_LOW)[id]||MOTOR_SHELLS_LOW.sport,T=w.T,geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(data.position,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normal,3));geometry.setIndex(data.index);geometry.computeBoundingSphere();const material=new T.MeshStandardMaterial({color,roughness:.34,metalness:.09});const mesh=new T.Mesh(geometry,material);root.add(mesh);shellResource=[geometry,material];}
  const block=(c,x,y,z,a,b,d)=>box(c,x,y,z,a,b,d,root)
  const puff=(c,x,y,z,a,b,d)=>orb(c,x,y,z,a,b,d,root)
  // Soft, inflated body panels read like toy cars rather than rectangular blocks.
@@ -65,9 +69,7 @@ export function buildVehicle(w,id,color,detail=true){
  if(kart){
    // Zorro Jet: open cockpit with a scarf, goggles, gloves and a rear-mounted motor.
    const fur='#ff821e',cream='#fff2cc',aqua='#11efee'
-   block(color,0,.55,0,1.30,.24,3.0)
-   puff(color,0,.59,0,.86,.27,1.99)
-   puff(color,0,.84,-1.34,.79,.25,.78)
+   if(!modern){block(color,0,.55,0,1.30,.24,3.0);puff(color,0,.59,0,.86,.27,1.99);puff(color,0,.84,-1.34,.79,.25,.78)}
    bumper(-1.97,.5,1.13);bumper(1.94,.5,1.13)
    block(aqua,0,.49,-1.95,2.32,.14,.24)
    block(aqua,0,.49,1.93,2.32,.14,.24)
@@ -102,8 +104,7 @@ export function buildVehicle(w,id,color,detail=true){
    disc(trim,0,.06,0,.787,.125,.717,head)
    disc('#f9ed49',0,.065,.72,.13,.057,.13,head).rotation.x=Math.PI/2
  }else if(formula){
-   puff(color,0,.61,-.16,.52,.31,2.08)
-   puff(color,0,.77,-1.28,.38,.20,.92)
+   if(!modern){puff(color,0,.61,-.16,.52,.31,2.08);puff(color,0,.77,-1.28,.38,.20,.92)}
    block(trim,0,.46,-2.06,2.24,.12,.53)
    block(white,0,.822,-1.34,.2,.033,1.52)
    block(black,0,.723,0,.87,.28,1.12)
@@ -121,9 +122,7 @@ export function buildVehicle(w,id,color,detail=true){
    wing(1.15,1.82,1.83)
    block(color,0,1.21,1.82,1.73,.09,.14)
  }else if(truck){
-   block(color,0,.70,0,1.85,.63,3.76)
-   puff(color,0,.89,-1.25,1.02,.41,.88)
-   puff(color,0,1.05,1.25,1.02,.29,.82)
+   if(!modern){block(color,0,.70,0,1.85,.63,3.76);puff(color,0,.89,-1.25,1.02,.41,.88);puff(color,0,1.05,1.25,1.02,.29,.82)}
    bumper(-2.03,.49,1.14);bumper(2.12,.49,1.14)
    block(trim,0,1.13,1.25,1.67,.115,1.31)
    puff(glass,0,1.43,-.39,.95,.55,.98)
@@ -145,8 +144,7 @@ export function buildVehicle(w,id,color,detail=true){
    block(trim,0,.49,2.115,2.05,.21,.24)
    block(silver,0,.87,2.037,.48,.078,.073)
  }else if(buggy){
-   puff(color,0,.68,0,.9,.3,1.87)
-   puff(color,0,.81,-1.29,.86,.26,.6)
+   if(!modern){puff(color,0,.68,0,.9,.3,1.87);puff(color,0,.81,-1.29,.86,.26,.6)}
    bumper(-1.8,.48,.98);bumper(1.88,.5,.98)
    block(trim,0,.91,.08,1.43,.2,1.78)
    block(trim,0,.7,1.83,1.46,.62,.45)
@@ -169,9 +167,7 @@ export function buildVehicle(w,id,color,detail=true){
    tube(trim,0,1.01,1.05,.57,.29,.57)
    tube(silver,0,1.16,1.05,.34,.04,.34)
  }else{
-   block(color,0,.57,0,1.76,.36,3.54)
-   puff(color,0,.72,0,1.06,.37,2.02)
-   puff(color,0,.79,-1.26,.99,.32,.85)
+   if(!modern){block(color,0,.57,0,1.76,.36,3.54);puff(color,0,.72,0,1.06,.37,2.02);puff(color,0,.79,-1.26,.99,.32,.85)}
    puff(glass,0,1.12,.16,.88,.58,1.13)
    if(detail)for(const i of [-1,1])eye(i*.32,1.19,-.91,.24)
    bumper(-2.03,.49,1.04);bumper(2.04,.49,1.04)
@@ -224,17 +220,20 @@ export function buildVehicle(w,id,color,detail=true){
  }
  function sportHint(){return id==='sport'}
  fire.forEach(o=>o.visible=false)
- return {g,chassis,fire,wheels,shade,radius,head,antenna}
+ return {g,chassis,fire,wheels,shade,radius,head,antenna,dispose(){shellResource?.forEach(r=>r.dispose())}}
 }
 
 export function preference(){return model(storage.get('gq8-vehicle','kart')).id}
 export function garageUI(){
  return `<div class="garage8" hidden>
    <div class="garage-stage"><canvas aria-label="Vista previa del vehículo en 3D"></canvas><button type="button" data-dir="-1" aria-label="Vehículo anterior">‹</button><button type="button" data-dir="1" aria-label="Vehículo siguiente">›</button></div>
-   <div class="vehicle-title" aria-live="polite"></div>
+   <div class="vehicle-title" aria-live="polite"></div><div class="motor-vehicle-stats"></div>
    <div class="garage-list">${vehicles.map(v=>`<button type="button" data-car="${v.id}">${v.kind}</button>`).join('')}</div>
    <label class="field">Primera pista<select name="motorStart">${circuits.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('')}</select></label>
-   <details class="guide9"><summary>Guía de cristales</summary>
+   <label class="field">Campeonato<select name="motorSeries"><option value="1">Exprés · 1 circuito</option><option value="3">Copa · 3 circuitos</option><option value="5" selected>Gran tour · 5 circuitos</option></select></label>
+   <label class="field">Nivel de rivales CPU<select name="motorDifficulty">${Object.entries(MOTOR_DIFFICULTIES).map(([k,v])=>'<option value="'+k+'" '+(k==='normal'?'selected':'')+'>'+v+'</option>').join('')}</select></label>
+   <label class="field">Ambientación<select name="motorWeather">${Object.entries(MOTOR_WEATHER).map(([k,v])=>'<option value="'+k+'">'+v.icon+' '+v.name+'</option>').join('')}</select></label>
+   <details class="guide9"><summary>Guía de conducción y cristales</summary><small>Freno (S/↓) en curvas cerradas. Derrape (F) mientras giras para recargar. En lluvia hay menos agarre y el freno necesita más distancia.</small>
      ${Object.values(powers).map(f=>`<div><b style="color:${f.color}">${f.icon} ${f.name}</b> ${f.tip}</div>`).join('')}
      <small>Pulso recarga el nitro y suma 1 s al rival de delante si está a 65 m o menos y sin escudo. En sala se aplica al final de la pista. Máximo 3 s por piloto.</small>
    </details>
@@ -248,7 +247,7 @@ export function garagePicker(el,id,reduced,onChange){
  const pivot=group()
  disc('#7865cd',0,-.18,0,3.14,.32,3.14,pivot)
  disc('#efeaff',0,-.02,0,3.14,.09,3.14,pivot)
- const models=vehicles.map(car=>buildVehicle(w,car.id,car.color))
+ const models=vehicles.map(car=>buildVehicle(w,car.id,car.color,true,true))
  let frame,last=0,current=0,spin=0
  function render(t){
    if(!reduced)frame=requestAnimationFrame(render)
@@ -264,7 +263,9 @@ export function garagePicker(el,id,reduced,onChange){
  function choose(v){
    current=vehicles.indexOf(v);spin=0
    models.forEach((m,i)=>m.g.visible=i===current)
-   el.querySelector('.vehicle-title').innerHTML=`<b>${v.name}</b><span>${v.perk}</span>`
+   el.querySelector('.vehicle-title').innerHTML=`<b>${v.name}</b><span>${v.perk}</span>`;
+   const stats=[['Velocidad',v.top/1.27],['Aceleración',v.accel/.034],['Agarre',(1.25-v.grip)/.68],['Resistencia',v.damage/.77]];
+   el.querySelector('.motor-vehicle-stats').innerHTML=stats.map(([name,value])=>`<span><b>${name}</b><i><i style="width:${Math.max(10,Math.min(100,value*100))}%"></i></i></span>`).join('')
    el.querySelectorAll('[data-car]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.car===v.id))
    cancelAnimationFrame(frame);last=-1000;render(performance.now())
  }
@@ -277,5 +278,5 @@ export function garagePicker(el,id,reduced,onChange){
  choose(model(id))
  const watch=new ResizeObserver(()=>{if(reduced){last=-1000;render(performance.now())}})
  watch.observe(canvas)
- return ()=>{watch.disconnect();el.onclick=null;cancelAnimationFrame(frame);w.destroy()}
+ return ()=>{watch.disconnect();el.onclick=null;cancelAnimationFrame(frame);models.forEach(m=>m.dispose());w.destroy()}
 }

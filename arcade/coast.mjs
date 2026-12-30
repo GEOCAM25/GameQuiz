@@ -4,14 +4,19 @@ import {pose,model,powers} from './motor.mjs'
 import {buildVehicle} from './garage.mjs'
 
 // All meshes use the same world frame as the simulation. Vehicles point along -Z.
-export function coast(canvas,c,people,me){
- const w=stage(canvas,c.sky),{box,disc,orb,shape,camera,group,fixed,scene}=w
+export function coast(canvas,c,people,me,options={}){
+ const modern=options.rules===2,wet=modern&&options.weather==='rain',sunset=modern&&options.weather==='sunset'
+ const sky=wet?'#738ba7':sunset?'#ef9d8b':c.sky
+ const w=stage(canvas,sky,false,{trackQuality:modern}),{box,disc,orb,shape,camera,group,fixed,scene}=w
  const parts=[],cars=new Map(),night=c.zone===2,desert=c.zone===1
  const theme=['beach','desert','city','forest','highway'][c.zone]
  canvas.style.background=night?'linear-gradient(#15174750,#88389ac7),url(arcade/media/world-cosmos.webp) center 28%/cover':theme==='beach'?'linear-gradient(#159be15c,#fff9),url(arcade/media/world-islands.webp) center 25%/cover':`linear-gradient(${c.sky}, ${night?'#f89cbf':desert?'#ffc68e':'#e1fbff'} 48%, ${c.land} 64%)`
+ if(wet){canvas.style.background='linear-gradient(#4f6889,#a5bbc8 58%,#5a788b)';scene.fog.near=22;scene.fog.far=75}
+ if(sunset){canvas.style.background='linear-gradient(#6b559f,#f2a686 46%,#ffe3ad 65%,#72719e)';scene.fog.far=95}
+ if(wet||sunset)scene.traverse(o=>{if(o.isDirectionalLight){o.color.set(wet?'#c4e1ff':'#ffba8c');o.intensity*=wet?.75:.95}})
  const random=i=>.5+.5*Math.sin(i*7.3408)
  const gems=[],sceneryMotion=[],palette=['#ff387f','#ff9430','#ffdd25','#34e59e','#03caff','#9a5dff']
- const road=['#485369','#715661','#252947','#475058','#364152'][c.zone],white='#fff9e7',mint='#22eed6'
+ const road=wet?['#384d60','#4e4657','#1b253e','#344957','#344253'][c.zone]:['#485369','#715661','#252947','#475058','#364152'][c.zone],white='#fff9e7',mint='#22eed6'
  const land=group()
  // World-space animated details are separate from the batched static scenery.
  // The course simulation is untouched: everything outside the rails is decoration.
@@ -170,6 +175,7 @@ export function coast(canvas,c,people,me){
    const g=place(z)
    const curve=c.points[z]?.curve||0
    box(road,0,-.26,0,14.45,.5,5.5,g)
+   if(wet&&z%12===0){const x=(random(z+1)-.5)*8;box('#44627b',x,.002,0,1.25+random(z)*1.7,.008,3.1,g);box('#536e84',x+.31,.009,-.55,.53,.007,1.3,g)}
    const stripe=night?'#10e2ed':theme==='forest'?'#f75638':theme==='highway'?'#ffd33d':'#ff4d5a'
    box(c.land,0,-1.58,0,90,1.1,9,g)
    for(const side of [-1,1]){
@@ -231,7 +237,7 @@ export function coast(canvas,c,people,me){
    }
    if(z%36===0&&!night){
      const cloud=group(16*Math.sin(z),14+random(z)*6,0,g)
-     for(let a=-1;a<=1;a++)orb('#fff9e9',a*4,-Math.abs(a),0,4,2.2,2,cloud)
+     for(let a=-1;a<=1;a++)orb(wet?'#a0acbf':'#fff9e9',a*4,-Math.abs(a),0,4,2.2,2,cloud)
    }
  }
  // Themed route landmarks along the long straights. Drivable width and item
@@ -289,6 +295,13 @@ export function coast(canvas,c,people,me){
        stripe.rotation.z=k*sign*.72
      }
    }
+ }
+ if(modern)for(const [i,at] of [Math.floor(c.length/3),Math.floor(c.length*2/3)].entries()){
+  const g=place(at),color=i?'#fb397e':'#25c8df',shade='#24284a';
+  for(const side of [-1,1]){box(shade,side*7.8,3.65,0,.6,7.3,.65,g);box(color,side*7.46,3.6,.08,.13,7.1,.17,g);orb(color,side*7.8,7.45,0,.39,.39,.39,g)}
+  box(shade,0,7.28,0,16.1,.63,.73,g);box(color,0,7.12,.43,15.85,.14,.15,g)
+  for(let j=-5;j<=5;j++)box(j%2?white:color,j*1.15,.021,0,1.18,.027,.56,g)
+  for(let j=0;j<=i;j++)box(color,(j-i/2)*.7,7.31,.43,.42,.35,.19,g)
  }
  for(const {type,x,z,power} of c.items){
    if(type==='gem'){
@@ -376,11 +389,11 @@ export function coast(canvas,c,people,me){
  }
  w.batch()
  const sun=disc(night?'#fff2c0':'#ffed94',0,10,-48,4.6,.4,4.6,land)
- sun.rotation.x=Math.PI/2
+ sun.rotation.x=Math.PI/2;sun.visible=!wet
  for(const person of people){
    const v=model(person.vehicle)
    const body=person.id==='record'?'#913dff':person.id===me?v.color:person.look?.color||v.color
-   const vehicle=buildVehicle(w,v.id,body,person.id===me||people.length<=6)
+   const vehicle=buildVehicle(w,v.id,body,person.id===me||people.length<=6,options.rules===2)
    cars.set(person.id,vehicle)
    if(person.id!==me){
      const flag=group(0,0,0,vehicle.chassis)
@@ -392,14 +405,14 @@ export function coast(canvas,c,people,me){
  // Moving effects are pooled and use local coordinates on the player's chassis.
  const local=cars.get(me).chassis
  const aura=group(0,1,0,local),vapor=group(0,0,0,local),blast=group(0,.65,0,local)
- const fins=group(0,.82,0,local),sparks=[]
+ const fins=group(0,.82,0,local),sparks=[],spray=[]
  for(let i=0;i<12;i++){
    const a=i*Math.PI/6,cos=Math.cos(a),sin=Math.sin(a)
    const node=box(i%2?mint:'#62bfff',2.42*sin,0,2.42*cos,1.18,.18,.16,aura)
    node.rotation.y=a
    shape('rock',white,2.42*sin,.48,2.42*cos,.094,.23,.094,aura)
    box(i%2?'#ff2da1':'#ffda45',sin,0,cos,.53,.15,.13,blast).rotation.y=a
-   sparks.push(box(i%2?'#ffe733':mint,0,0,0,.068,.08,.4,local))
+   sparks.push(box(i%2?'#ffe733':mint,0,0,0,.068,.08,.4,local));if(modern)spray.push(orb(wet?'#6f9cb7':'#aa9f93',0,0,0,.12,.13,.19,local))
  }
  for(const side of [-1,1]){
    for(let j=0;j<3;j++){
@@ -409,9 +422,10 @@ export function coast(canvas,c,people,me){
    orb('#ff5426',side*.53,.5,2.83,.3,.28,1.26,vapor)
    orb('#ffdf39',side*.53,.5,3.57,.22,.21,.99,vapor)
  }
- let bank=0,raised=false,lift=0
+ let bank=0,raised=false,lift=0,view='chase',hoodBlend=0,avg=0,quality=1,slow=0,fast=0
+ function adapt(cost){if(!modern||!w.webgl)return;avg=avg?avg*.9+cost*.1:cost;slow=avg>25?slow+1:0;fast=avg<12?fast+1:0;if(slow>=15&&quality>.65){quality=Math.max(.65,quality-.15);w.setQuality(quality);slow=fast=0}else if(fast>=90&&quality<1){quality=Math.min(1,quality+.1);w.setQuality(quality);slow=fast=0}}
  function draw(p,others,reduced,intro=0){
-   const t=reduced?0:p.f
+   const startTime=performance.now(),t=reduced?0:p.f
    for(const actor of sceneryMotion){
      actor.g.visible=actor.z>p.z-18&&actor.z<p.z+83
      if(!actor.g.visible)continue
@@ -432,12 +446,13 @@ export function coast(canvas,c,people,me){
    vapor.visible=p.effect==='comet';vapor.scale.z=1+Math.sin(t)*.12
    blast.visible=!!p.burst;blast.scale.setScalar(1.4+(18-p.burst)*.38)
    sparks.forEach((m,i)=>{
-     m.visible=!reduced&&(p.wall||p.drift>=7||p.boost>0||vapor.visible||p.burst>0)
+     m.visible=!reduced&&(p.wall||p.drift>=7||p.manualDrift>=5||p.boost>0||vapor.visible||p.burst>0)
      if(!m.visible)return
      const f=((t+i*5)%13)/13,side=i%2?1:-1
      m.position.set(side*(1+f*(1+random(i))),.29+f*random(i+1),1.4+f*3.7)
      m.scale.z=.22+f*.75
    })
+   spray.forEach((m,i)=>{const active=p.speed>.7&&(wet||p.manualDrift>=4||p.drift>=6);m.visible=!!active&&!reduced;if(!m.visible)return;const f=((t+i*3)%17)/17,side=i%2?1:-1;m.position.set(side*(.91+f*.7),.12+f*.25,1.4+f*3.4);m.scale.set(.035+f*.07,.04+f*.06,.12+f*.15)})
    if(!w.webgl)for(const part of parts)part.g.visible=part.z>p.z-17&&part.z<p.z+85
    for(const [id,{g,chassis,fire,wheels,shade,radius,guard,head,antenna}] of cars){
      const mine=id===me,r=mine?p:others.get(id)
@@ -460,19 +475,23 @@ export function coast(canvas,c,people,me){
      g.rotation.y=-pt.angle-(r.yaw??(r.dx||0)*.5)
      chassis.position.y=r.y
      chassis.rotation.x=r.air&&r.y>0?(r.air-14)*.017:0
-     chassis.rotation.z=reduced?0:-(r.dx||0)*.31
+     chassis.rotation.z=reduced?0:-(r.dx||0)*.31; if(modern&&!reduced)chassis.position.y+=Math.min(.035,Math.max(0,r.speed)*.014)*(1+Math.sin(r.z*1.7))
      shade.scale.setScalar(1-r.y*.13)
-     if(!reduced)for(const wheel of wheels)wheel.rotation.x=-r.z/radius
+     if(!reduced)for(const wheel of wheels){wheel.rotation.x=-r.z/radius;wheel.rotation.y=modern&&wheels.indexOf(wheel)%2===0?Math.max(-.3,Math.min(.3,-(r.dx||0)*.6)):0}
      for(const f of fire){
        f.visible=!!r.boost||r.effect==='comet'
        if(f.visible)f.scale.z=.58+.17*Math.cos(r.f)
      }
    }
    lift=reduced?Number(raised):lift+(Number(raised)-lift)*.18
+   const hood=view==='hood'&&intro<=0;hoodBlend=reduced?Number(hood):hoodBlend+(Number(hood)-hoodBlend)*.24
    const zoom=(p.boost||vapor.visible)&&!reduced ? .79 : 0,back=(canvas.clientWidth<canvas.clientHeight?8.95:9.45)+zoom+lift*2.25
    const from=pose(c,p.z-back,p.x*.76),aim=pose(c,p.z+11,p.x*.52)
-   camera.position.set(from.x,4.67+zoom+p.y*.47+lift*3.35,from.z)
-   camera.lookAt(aim.x,.87+p.y*.34,aim.z)
+   const cockpit=pose(c,p.z+.65,p.x),hoodAim=pose(c,p.z+22,p.x*.64)
+   const lerp=(a,b)=>a+(b-a)*hoodBlend
+   camera.position.set(lerp(from.x,cockpit.x),lerp(4.67+zoom+p.y*.47+lift*3.35,1.75+p.y),lerp(from.z,cockpit.z))
+   camera.lookAt(lerp(aim.x,hoodAim.x),lerp(.87+p.y*.34,1.85+p.y*.2),lerp(aim.z,hoodAim.z))
+   local.visible=true
    if(intro>0&&!reduced){
      const a=intro*intro*(3-2*intro)
      camera.position.set(from.x+a*6.7,4.67+lift*3.35+a*6.2,from.z+a*10)
@@ -491,7 +510,7 @@ export function coast(canvas,c,people,me){
      camera.fov+=(target-camera.fov)*.15
      camera.updateProjectionMatrix()
    }
-   w.draw()
+   w.draw();adapt(performance.now()-startTime)
  }
- return {draw,setElevated(value){raised=value},webgl:w.webgl,destroy:w.destroy}
+ return {draw,setElevated(value){raised=value;view=value?'high':'chase'},setView(value){if(['chase','high','hood'].includes(value)){view=value;raised=value==='high'}},webgl:w.webgl,destroy(){for(const car of cars.values())car.dispose?.();w.destroy()}}
 }

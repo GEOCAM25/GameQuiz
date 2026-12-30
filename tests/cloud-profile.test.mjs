@@ -242,3 +242,18 @@ test('Serpiente retro structured result syncs to a real profile and restores wit
  let pub=await publicProfile(backend,first.credential);assert.equal(pub.summary.wins,0);assert.equal(pub.summary.bestGames[0].retroModeCount,1);assert.equal(pub.summary.bestGames[0].retroModes,undefined);
  first.configure({...first.profile,shareProgress:false});await first.sync();pub=await publicProfile(backend,first.credential);assert.equal(pub.summary,null);
 });
+
+test('Teclado Ciego v2 cloud merge keeps validated final metrics over old incomplete or inflated counters',()=>{
+ const times=[1000,2000,3000,4000,5000],points=times.reduce((n,t)=>n+500+Math.max(0,500-Math.floor(t/60)),0);
+ const blindStats={rules:2,difficulty:'hard',variant:'rounds',correct:5,mistakes:0,chars:65,activeMs:15000,times,points,win:null,completed:true,prompt:'private raw prompt'};
+ const modern={id:'blind-modern',mode:'blind',kind:'online',date:1799999999000,completed:true,final:true,revision:9,score:points,total:5,correct:5,streak:5,win:null,accuracy:false,blindStats};
+ const legacy={...modern,score:999999,win:true,revision:10,total:99};delete legacy.blindStats;
+ for(const r of [mergeCloudRows([modern],[legacy])[0],mergeCloudRows([legacy],[modern])[0]]){assert.equal(r.score,points);assert.equal(r.total,5);assert.equal(r.win,null);assert.equal(r.blindStats.wpm,52);assert.equal(r.blindStats.prompt,undefined);assert.equal(r.completed,true)}
+});
+
+test('Fútbol remaster cloud merge uses normalized final match over stale counters',()=>{
+ const stats={rules:2,pitch:'night',difficulty:'normal',size:2,duration:90,team:1,scoreline:[1,2],goals:1,assists:1,shots:3,passes:5,passesCompleted:3,tackles:2,saves:1,playMs:85000,possessionMs:20000,sprintMs:15000,distance:220.01,win:true,points:600,completed:true};
+ const modern={id:'fb-modern',mode:'football',kind:'online',date:1799999999000,completed:true,final:true,revision:1000009,score:600,total:1,correct:1,streak:0,win:true,accuracy:false,footballStats:stats};
+ const stale={...modern,score:99999,win:false,revision:1000010,total:99};delete stale.footballStats;
+ for(const v of [mergeCloudRows([modern],[stale])[0],mergeCloudRows([stale],[modern])[0]]){assert.equal(v.score,600);assert.equal(v.total,1);assert.equal(v.win,true);assert.equal(v.footballStats.distance,220)}
+});

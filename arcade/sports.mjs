@@ -1,3 +1,4 @@
+import {MOTOR_RULES,motorKeysValid,motorControl,motorDecode,motorDifficulty,motorWeather,MOTOR_WEATHER,motorLiveOrder,motorRouteMap} from './motor-modern.mjs'
 import {bindSteering,raceRibbon,placeInRace} from './track-controls.mjs'
 import {avatarBadge} from './characters.mjs'
 import {esc,toast,storage} from './ui.mjs'
@@ -12,32 +13,46 @@ import {GOLF_VIEW_LABELS,normalizeAngle} from './golf-camera.mjs'
 import {bindFlick,flickPanel} from './flick.mjs'
 export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  let s=initial,disposed=false,raf,lastDraw=-100,game,busy=false,finishKey=''
- const q=s.question,motor=q.kind==='motor',golf=q.kind==='golf',salto=q.kind==='race',solo=s.code==='SOLO',level=motor?circuits[q.track]:golf?q.course:tracks[q.track],$=sel=>root.querySelector(sel)
+ const q=s.question,motor=q.kind==='motor',modernMotor=motor&&q.motorRules===MOTOR_RULES,weather=motor?motorWeather(q.motorWeather):'clear',golf=q.kind==='golf',salto=q.kind==='race',solo=s.code==='SOLO',level=motor?circuits[q.track]:golf?q.course:tracks[q.track],$=sel=>root.querySelector(sel)
  const controller=new AbortController()
  const on=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal})
  const vehicle=model(s.players.find(p=>p.id===s.me)?.vehicle)
  const rivals=vehicles.filter(v=>v!==vehicle).sort((a,b)=>b.top-a.top)
  const bots=solo&&!golf?['Lima','Chispa','Chicle'].map((name,i)=>({name,id:'bot'+i,vehicle:rivals[i].id,look:{character:['c1','c3','c9'][i],color:['#72dbb5','#ffac82','#f594bc'][i],outfit:'Deportista'}})).filter(b=>!salto||!s.race||s.race.active.includes(b.id)):[]
  const people=[...s.players.filter(p=>!salto||!s.race||s.race.active.includes(p.id)||p.id===s.me),...bots],others=new Map(),live=new Map()
- const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
+ const routeMap=modernMotor?motorRouteMap(level):null;
+ const init=motor?(i=0)=>driver(i,i?rivals[i-1].id:vehicle.id,q.motorRules||1,weather):runner,simulate=motor?drive:step,ai=motor?autoDrive:pilot
  const run=salto?raceSpawn(s.race?.active,s.me,solo):init()
- const recordKey=motor?'gq12-best-'+vehicle.id+'-'+q.track:'gq96-best-'+q.kind+'-'+q.track
+ const recordKey=motor?(modernMotor?'gq-motor-v2-'+weather+'-':'gq12-best-')+vehicle.id+'-'+q.track:'gq96-best-'+q.kind+'-'+q.track
  const saved=solo&&!golf?storage.get(recordKey,null):null
- const ghost=typeof saved==='string'&&(motor?/^[0-8]{1,2250}$/:/^[0-5]{1,2250}$/).test(saved)?init():null
+ const ghost=typeof saved==='string'&&(motor?motorKeysValid(saved,q.motorRules)&&saved.length<=2250:/^[0-5]{1,2250}$/.test(saved))?init():null
  if(ghost)people.push({id:'record',vehicle:vehicle.id,look:{character:'c27',color:'#a69afa',outfit:'Deportista'}})
  const penalties=[0,0,0]
  const delay=i=>motor?[0,6,14][i]+penalties[i]:0
- let use=false,startCue=null,goCue=false,watching=false
- let keys='',direction=0,jump=0,lastPost=-1e5,posting=false,lastTry=0,noticeUntil=0
+ let use=false,startCue=null,goCue=modernMotor&&s.phase==='playing'&&now()-s.startedAt>=900,watching=false
+ const zByFrame=[0];
+ let keys='',direction=0,jump=0,lastPost=-1e5,posting=false,lastTry=0,noticeUntil=0,brakeHeld=new Set(),driftHeld=new Set()
+ const proofSlot='gq-motor-proof-v2',proofId=[s.matchId||s.code,s.me,q.id,s.startedAt,weather,vehicle.id].join('|');
+ let lastProof=-1000;
+ function saveProof(force=false){if(!modernMotor||!keys.length||s.phase!=='playing'||s.myAnswer)return;const t=performance.now();if(force||t-lastProof>=250){lastProof=t;storage.set(proofSlot,{id:proofId,keys})}}
+ function forgetProof(){if(modernMotor&&storage.get(proofSlot,null)?.id===proofId)storage.set(proofSlot,null)}
  let angle=0,power=.5,ready=false
  const cameraKey='gq10-camera-'+q.kind
- let elevated=storage.get(cameraKey,false)===true
- let redrawRibbon,resetSteering,previousPlace=0
+ let elevated=storage.get(cameraKey,false)===true,motorView=storage.get('gq-motor-camera-v2','chase');if(!['chase','high','hood'].includes(motorView))motorView='chase'
+ let redrawRibbon,resetSteering,previousPlace=0,lastMap=-1e5,mapMarkers=[]
  if(golf)angle=Math.atan2(level.hole[1]-level.start[1],level.hole[0]-level.start[0])
  else if(salto){for(const p of people)if(p.id!==s.me)others.set(p.id,raceSpawn(s.race?.active,p.id,solo))}
  else if(solo)bots.forEach((bot,i)=>others.set(bot.id,init(i+1)))
- else for(const player of people)if(player.id!==s.me&&player.id!=='record')others.set(player.id,driver(0,player.vehicle))
- root.innerHTML=`<section class="sports ${golf?'putt':motor?'sprint driving':'sprint salto-turbo'}">
+ else for(const player of people)if(player.id!==s.me&&player.id!=='record')others.set(player.id,driver(0,player.vehicle,q.motorRules||1,weather))
+ if(modernMotor&&s.phase==='playing'&&!s.myAnswer){
+  const proof=storage.get(proofSlot,null),max=Math.min(2250,Math.max(0,Math.floor((now()-s.startedAt)*hz/1000)+3));
+  if(proof?.id===proofId&&motorKeysValid(proof.keys,MOTOR_RULES)&&proof.keys.length<=max){
+   for(const k of proof.keys){if(run.finish)break;const used=run.used;keys+=k;drive(run,level,k);zByFrame[run.f]=run.z;for(const [i,b] of bots.entries()){const bot=others.get(b.id);if(!bot.finish&&bot.f<run.f-delay(i))stepRival(bot,level,i,run,motorDifficulty(s.settings.motorDifficulty))}
+    if(solo&&run.used!==used&&run.effect==='pulse'){const pack=bots.map(b=>others.get(b.id)),i=pack.indexOf(pulseTarget(run,pack));if(i>=0)penalties[i]=Math.min(90,penalties[i]+30)}
+   }
+  }
+ }
+ root.innerHTML=`<section class="sports ${golf?'putt':motor?'sprint driving'+(modernMotor?' motor-v2 motor-weather-'+weather+(reduced?' motor-reduced':''):''):'sprint salto-turbo'}">
    <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar y tira hacia abajo para golpear.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
@@ -47,18 +62,20 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    ${golf?'':'<div class="sport-hud"><b id="sport-label"></b><b id="place"></b></div>'}
    ${salto?'<div id="race-slots" class="race-slots"></div><div class="race-start" role="status" hidden></div>':''}
    ${motor?'<div class="race-start" role="status" hidden></div><div class="road-info"><span id="road8"></span><span id="reserve9"></span><span id="combo8"></span></div>':''}
+   ${modernMotor?`<div class="motor-weather-overlay" aria-hidden="true"></div><div class="motor-instruments"><span id="motor-sector">Sector 1/3</span><span id="motor-condition">${MOTOR_WEATHER[weather].icon} ${MOTOR_WEATHER[weather].name}</span><span id="motor-gap"></span></div>`:''}
+   ${routeMap?`<div class="motor-minimap" aria-hidden="true"><svg viewBox="0 0 ${routeMap.width} ${routeMap.height}"><path d="${routeMap.path}" fill="none" stroke="#0d1030" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${routeMap.path}" fill="none" stroke="#c2def5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><g id="motor-map-rivals"></g><circle id="motor-map-self" cx="${routeMap.pointAt(0).x}" cy="${routeMap.pointAt(0).y}" r="4" fill="#ffe546" stroke="#fff" stroke-width="1.4"/></svg><small>MAPA · ${Math.round(level.length/1000*10)/10} km</small></div>`:''}
    <div class="sport-tip" role="status"></div>
    ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
       <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
       <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
    </div><div class="swing">${flickPanel('Toca para apuntar y tira ↓ y suelta')}
-   </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button>${motor?'<button id="cast" disabled><b>◇</b><small>Poder</small></button>':''}<button id="jump">${motor?'Nitro':'Saltar'}</button></div>
+   </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda" ${modernMotor?'data-key="A / ←"':''}>◀</button><button data-steer="1" aria-label="Derecha" ${modernMotor?'data-key="D / →"':''}>▶</button>${motor?'<button id="cast" title="Poder (E)" disabled><b>◇</b><small>Poder</small></button>':''}${modernMotor?'<button id="motor-brake" aria-label="Freno">Freno<small>S / ↓</small></button><button id="motor-drift" aria-label="Derrape">Derrape<small>F</small></button>':''}<button id="jump" ${modernMotor?'data-key="Espacio"':''}>${motor?'Nitro':'Saltar'}</button></div>
    <div class="distance" aria-hidden="true"><i></i>${ghost?'<b id="pace"></b>':''}</div>`}
    <div class="sport-finish" hidden></div>
  </section>`
  const cv=$('canvas'),tip=$('.sport-tip')
  window.scrollTo(0,0)
- $('.sport-out').onclick=()=>{resetSteering?.();jump=0;use=false;onExit()}
+ $('.sport-out').onclick=()=>{resetSteering?.();jump=0;use=false;brakeHeld.clear();driftHeld.clear();onExit()}
  function say(msg,ms=2000){tip.textContent=msg;noticeUntil=performance.now()+ms}
  function raceName(id){return id===s.me?'Tú':people.find(p=>p.id===id)?.name||s.players.find(p=>p.id===id)?.name||['Lima','Chispa','Chicle'][raceBots.indexOf(id)]||'Participante'}
  function drawRaceResult(){
@@ -86,26 +103,30 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    if(drawRaceResult())return
    const h=s.history.at(-1),mine=h?.mine,key=s.hostId+':'+s.phase+':'+s.players.length
    if(key===finishKey)return
-   finishKey=key
+   finishKey=key;if(modernMotor){Audio.gpEngine(null);if(s.phase==='reveal'||s.myAnswer)forgetProof()}
    const end=s.phase==='reveal',panel=$('.sport-finish')
    panel.hidden=false
+   if(modernMotor){panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Resultado del circuito');panel.tabIndex=-1;for(const el of root.querySelectorAll('.sport-top,.pad,.distance,.motor-instruments'))el.inert=true;brakeHeld.clear();driftHeld.clear();resetSteering?.()}
    const places=[...bots.map((b,i)=>({name:b.name,time:others.get(b.id).finish?others.get(b.id).finish+delay(i):Infinity})),{name:'Tú',time:run.finish||Infinity}].sort((a,b)=>a.time-b.time)
-   const won=bots.length&&run.finish&&places[0].name==='Tú'
+   const ranked=modernMotor&&end&&Array.isArray(h?.motorRank)?h.motorRank:null;const won=ranked?ranked.length>1&&ranked[0]?.id===s.me&&ranked[0].finished&&ranked[0].elapsed!==ranked[1]?.elapsed:bots.length&&run.finish&&places[0].name==='Tú'
    const record=solo&&!golf&&run.finish&&(!ghost||run.finish<saved.length)
    if(record&&end&&mine?.correct)storage.set(recordKey,keys)
    const status=won?'¡Primer lugar!':golf?(mine?.correct?'¡Dentro!':'Fin del hoyo'):mine?.correct?'¡Meta!':'Fin del tiempo'
-   const self=golf?s.golf[s.me].strokes+(s.golf[s.me].strokes===1?' golpe':' golpes'):(run.finish/hz).toFixed(2)+' s'
+   const official=modernMotor&&end?mine?.motorStats:null,display=official||run,splits=official?.splits||run.splits;
+   const self=golf?s.golf[s.me].strokes+(s.golf[s.me].strokes===1?' golpe':' golpes'):run.finish?(run.finish/hz).toFixed(2)+' s':'Sin llegar a meta'
    panel.innerHTML=`<div><small>${esc(level.name)}</small><h2>${end?status:golf?'Hoyo terminado':'¡Meta!'}</h2>
     <b>${end?(mine?.correct?esc(golf?self:mine.value)+' · ':'')+'+'+(mine?.points||0)+' puntos':self}</b>
     ${solo&&!golf&&run.finish?`<p class="record7">${record&&ghost?'¡Nuevo récord! · ':''}Mejor tiempo · ${((record?run.finish:saved.length)/hz).toFixed(2)} s</p>`:''}
-    ${motor?`<p class="stats8">Poderes ${run.used} · Saltos ${run.jumps} · Derrapes ${run.slides}</p>`:''}
-    ${bots.length?`<ol>${places.map(p=>`<li class="${p.name==='Tú'?'self7':''}">${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
+    ${motor?`<p class="stats8">Poderes ${official?.powers??run.used} · Saltos ${display.jumps} · Derrapes ${display.slides}${modernMotor?' · Casi choques '+display.nearMiss:''}</p>${modernMotor&&splits?.length?`<div class="motor-result-splits">${splits.map((v,i)=>'<span><small>Sector '+(i+1)+'</small><b>'+((v-(splits[i-1]||0))/hz).toFixed(2)+' s</b></span>').join('')}</div>`:''}`:''}
+    ${ranked?`<ol>${ranked.map((p,i)=>`<li class="${p.id===s.me?'self7':''}">${p.finished?(i&&ranked[i-1].elapsed===p.elapsed?'=':i+1+'º'):'—'} ${esc(p.id===s.me?'Tú':p.name)} <strong>${p.finished?(p.elapsed/1000).toFixed(2)+' s'+(p.penalty?' (+ '+p.penalty+' s)':''):'Sin meta'}</strong></li>`).join('')}</ol>`:bots.length?`<ol>${places.map(p=>`<li class="${p.name==='Tú'?'self7':''}">${p.name} <strong>${isFinite(p.time)?(p.time/hz).toFixed(2)+' s':'En pista'}</strong></li>`).join('')}</ol>`:
     `<ol>${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li>${avatarBadge(p.look)} ${esc(p.name)} <strong>${p.score} pts</strong></li>`).join('')}</ol>`}
-    ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}</div>`
+    ${end&&s.me===s.hostId?`<button class="btn btn-primary full" id="sport-next">${s.index===s.total-1?'Ver resultados':golf?'Siguiente hoyo':'Siguiente pista'}</button>`:`<p>${end?'Esperando al anfitrión…':'Esperando al grupo…'}</p>`}${modernMotor?'<button class="btn btn-outline full motor-result-leave" id="motor-exit">Salir de la carrera</button>':''}</div>`
+   if(modernMotor){panel.focus({preventScroll:true});$('#motor-exit').onclick=onExit;}
    if($('#sport-next'))$('#sport-next').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await send({type:'next'})}catch(err){toast(err.message);b.disabled=false}}
  }
  function update(state){
    s=state
+   if(modernMotor&&!solo){const ids=new Set(s.players.map(p=>p.id));for(const id of live.keys())if(!ids.has(id))live.delete(id);for(const id of others.keys())if(id!=='record'&&!ids.has(id))others.delete(id)}
    if(!golf&&(state.phase!=='playing'||state.race&&state.race.status!=='racing'))resetSteering?.()
    if(salto&&state.race){$('#race-slots').textContent=state.race.finished.length+' / '+state.race.quota+' clasificados';if(state.race.status!=='racing'||state.phase==='reveal')drawRaceResult();}else if(state.phase==='reveal'||state.myAnswer)drawResult()
  }
@@ -155,18 +176,17 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    })
  }
  function initRace(){
-   game=(motor?coast:course)(cv,level,people,s.me)
+   game=(motor?coast:course)(cv,level,people,s.me,{rules:q.motorRules||1,weather})
 
    redrawRibbon=raceRibbon($('.distance'),level.length)
    const cameraButton=$('#race-camera')
    const applyView=()=>{
-     cameraButton.setAttribute('aria-pressed',String(elevated))
-     game.setElevated(elevated)
+     if(modernMotor){game.setView?.(motorView);cameraButton.setAttribute('aria-label','Cámara '+({chase:'seguimiento',high:'elevada',hood:'capó'}[motorView]));cameraButton.setAttribute('aria-pressed',String(motorView!=='chase'));cameraButton.classList.toggle('motor-hood',motorView==='hood');}
+     else{cameraButton.setAttribute('aria-pressed',String(elevated));game.setElevated(elevated)}
    }
    const toggleCamera=()=>{
-     elevated=!elevated
-     storage.set(cameraKey,elevated);applyView()
-     say(elevated?'Cámara elevada':'Cámara de seguimiento',900)
+     if(modernMotor){const modes=['chase','high','hood'];motorView=modes[(modes.indexOf(motorView)+1)%modes.length];storage.set('gq-motor-camera-v2',motorView);applyView();say('Cámara '+({chase:'de seguimiento',high:'elevada',hood:'capó'}[motorView]),900)}
+     else{elevated=!elevated;storage.set(cameraKey,elevated);applyView();say(elevated?'Cámara elevada':'Cámara de seguimiento',900)}
    }
    applyView()
    cameraButton.onclick=toggleCamera
@@ -177,25 +197,30 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      $('#cast').onpointerdown=e=>{e.preventDefault();trigger()}
      $('#cast').onclick=e=>{if(e.detail===0)trigger()}
    }
+   if(modernMotor){for(const [id,held] of [['motor-brake',brakeHeld],['motor-drift',driftHeld]]){const b=$('#'+id);b.onpointerdown=e=>{if(e.button!==0||s.phase!=='playing'||run.finish)return;e.preventDefault();b.setPointerCapture(e.pointerId);held.add(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>held.delete(e.pointerId);b.onclick=e=>{if(e.detail===0){held.add('at');setTimeout(()=>held.delete('at'),220)}}}}
    $('#jump').onpointerdown=e=>{e.preventDefault();if(!salto||s.phase==='playing'&&(!s.race||s.race.status==='racing'))jump=5}
    $('#jump').onclick=e=>{if(e.detail===0&&(!salto||s.phase==='playing'&&(!s.race||s.race.status==='racing')))jump=5}
    on(window,'keydown',e=>{
-     if(e.target.matches('input,textarea')||document.querySelector('dialog[open]')||salto&&(s.phase!=='playing'||s.race&&s.race.status!=='racing'))return
+     if(modernMotor&&(s.phase!=='playing'||s.myAnswer)||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.matches('input,textarea,select')||document.querySelector('dialog[open]')||salto&&(s.phase!=='playing'||s.race&&s.race.status!=='racing'))return
      if(e.code==='KeyC'){if(!e.repeat)toggleCamera()}
+     else if(modernMotor&&['KeyS','ArrowDown'].includes(e.code)){brakeHeld.add(e.code)}
+     else if(modernMotor&&e.code==='KeyF'){driftHeld.add(e.code)}
      else if(motor&&e.code==='KeyE'){if(!e.repeat&&run.held&&!run.effect)use=true}
      else if(['Space','ArrowUp','KeyW'].includes(e.code)){if(!e.repeat&&run.effect!=='comet')jump=5}
      else return
      e.preventDefault()
    })
-   on(document,'visibilitychange',()=>{jump=0;use=false})
-   on(window,'blur',()=>{direction=jump=0;use=false})
+   on(window,'keyup',e=>{brakeHeld.delete(e.code);driftHeld.delete(e.code)})
+   on(document,'visibilitychange',()=>{jump=0;use=false;brakeHeld.clear();driftHeld.clear()})
+   on(window,'blur',()=>{direction=jump=0;use=false;brakeHeld.clear();driftHeld.clear();saveProof(true)})
+   on(window,'pagehide',()=>saveProof(true))
  }
  async function sync(ms,spectate=false){
    if(posting||solo||ms-lastPost<550||!spectate&&(!keys.length||s.myAnswer))return
    posting=true;lastPost=ms
    try{
      const result=await relay(spectate?{roundId:q.id,spectate:true}:{roundId:q.id,keys})
-     for(const p of result.runners)if(p.id!==s.me){
+     for(const p of result.runners)if(p.id!==s.me&&(!modernMotor||s.players.some(x=>x.id===p.id))){
        live.set(p.id,p)
        if(!others.has(p.id))others.set(p.id,{...p})
      }
@@ -205,17 +230,17 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  function raceFrame(ms,t){
    const goal=Math.min(2250,Math.floor((t-s.startedAt)*hz/1000))
    while(!run.finish&&run.f<goal){
-     const k=direction+1+(use?6:jump?3:0)
+     const k=modernMotor?motorControl({direction,power:use,nitro:!!jump,brake:brakeHeld.size>0,drift:driftHeld.size>0}):direction+1+(use?6:jump?3:0)
      if(!use&&jump)jump=run.y>0?jump-1:0
      use=false
      const held=run.held,used=run.used,saves=run.saves
-     const hits=run.miss,pads=run.pads,jumps=run.jumps,slides=run.slides
-     keys+=k;simulate(run,level,k)
+     const hits=run.miss,pads=run.pads,jumps=run.jumps,slides=run.slides,near=run.nearMiss,sector=run.splits?.length
+     keys+=k;simulate(run,level,k);if(modernMotor)zByFrame[run.f]=run.z
      if(motor){
        // Step opponents on the same clock even if several frames were batched.
        for(const [i,b] of bots.entries()){
          const bot=others.get(b.id)
-         if(!bot.finish&&bot.f<run.f-delay(i))stepRival(bot,level,i,run)
+         if(!bot.finish&&bot.f<run.f-delay(i))stepRival(bot,level,i,run,motorDifficulty(s.settings.motorDifficulty))
        }
        if(run.used!==used){
          let msg=powers[run.effect].name+' · '+powers[run.effect].tip
@@ -229,16 +254,18 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
              }else msg='Pulso · Nitro recargado'
            }else msg='Pulso · Impacto al cierre de pista'
          }
-         say(msg,1050);Audio.sfx('go')
+         say(msg,1050);Audio.sfx(modernMotor?'motor-power':'go')
        }else if(!held&&run.held){
          const effect=powers[run.held]
-         say(effect.name+' · '+effect.tip,1080);Audio.sfx('join')
+         say(effect.name+' · '+effect.tip,1080);Audio.sfx(modernMotor?'motor-crystal':'join')
        }else if(saves!==run.saves)say('¡Barrera rota!',650)
-       else if(run.miss!==hits){say('¡Choque!',550);Audio.sfx('wrong')}
-       else if(run.jumps!==jumps)say('¡En el aire!',740)
-       else if(run.slides!==slides)say('¡Derrape! + Nitro',750)
+       else if(run.miss!==hits){say('¡Choque!',550);Audio.sfx(modernMotor?'motor-impact':'wrong')}
+       else if(run.jumps!==jumps){say('¡En el aire!',740);if(modernMotor)Audio.sfx('motor-jump')}
+       else if(run.slides!==slides){say('¡Derrape! + Nitro',750);if(modernMotor)Audio.sfx('motor-drift')}
        else if(run.pads!==pads&&run.charge<100)say('¡Recarga!',650)
-       else if(run.boost===56)say('¡Nitro!',700)
+       else if(run.boost===56){say('¡Nitro!',700);if(modernMotor)Audio.sfx('motor-nitro')}
+       if(modernMotor&&run.nearMiss>near){say('¡Pasada milimétrica!',700);Audio.sfx('motor-near')}
+       if(modernMotor&&run.splits?.length>sector){Audio.sfx(run.finish?'motor-finish':'motor-sector');if(!run.finish)say('Sector '+(sector+1)+' completado',850)}
        continue
      }
      if(run.fall===17)say('¡Ups! Vuelve a intentarlo',900)
@@ -249,9 +276,10 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      while(!p.finish&&p.f<goal-delay(i))simulate(p,level,ai(p,level,salto?raceBots.indexOf(b.id):i))
    }
    if(ghost){
-     while(!ghost.finish&&ghost.f<goal&&ghost.f<saved.length)simulate(ghost,level,+saved[ghost.f])
+     while(!ghost.finish&&ghost.f<goal&&ghost.f<saved.length)simulate(ghost,level,motor?motorDecode(saved[ghost.f]):+saved[ghost.f])
      $('#pace').style.left=(100*ghost.z/level.length)+'%'
    }
+   if(modernMotor){saveProof();if(run.finish)Audio.gpEngine(null);else Audio.gpEngine({speed:Math.round(run.speed*108),gear:1+Math.floor(run.speed*108/42),gas:brakeHeld.size===0,braking:brakeHeld.size>0,boosting:!!run.boost,off:!!run.wall});}
    if(run.finish&&!busy&&!s.myAnswer&&s.phase==='playing'&&ms-lastTry>450){
      lastTry=ms;busy=true
      send({type:'race',roundId:q.id,keys}).catch(e=>{if(!disposed)say(e.message)}).finally(()=>busy=false)
@@ -259,15 +287,15 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    for(const [id,p] of live){
      const v=others.get(id)
      for(const k of ['x','y','z'])v[k]+=(p[k]-v[k])*.16
-     v.f++;v.finish=p.finish;v.boost=p.boost;v.air=p.air;v.dx=p.dx;v.effect=p.effect;v.left=p.left;v.burst=p.burst
+     v.f++;v.finish=p.finish;v.boost=p.boost;v.air=p.air;v.dx=p.dx;v.effect=p.effect;v.left=p.left;v.burst=p.burst;v.yaw=p.yaw??v.yaw;v.speed=p.speed??v.speed
    }
    others.delete('record')
-   const pos=placeInRace(run,others,bots.length?delay:undefined)
+   const liveOrder=modernMotor&&!solo?motorLiveOrder(run,live,zByFrame):null;const pos=liveOrder?.place??placeInRace(run,others,bots.length?delay:undefined)
    if(previousPlace>pos&&!reduced){
      $('#place').animate?.([{scale:1},{scale:1.18,offset:.4},{scale:1}],{duration:350})
    }
    previousPlace=pos
-   $('#place').textContent=pos+'º de '+(salto&&s.race?s.race.active.length:bots.length+s.players.length)
+   $('#place').textContent=(liveOrder&&!liveOrder.known&&s.players.length>1?'—':pos+'º')+' de '+(salto&&s.race?s.race.active.length:bots.length+s.players.length)
    if(motor){
      $('.driving').classList.toggle('motor-impact',!!run.wall)
      const span=level.spans.find(a=>a.end>run.z+12)||level.spans.at(-1)
@@ -290,7 +318,15 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      $('#jump').textContent=run.boost?'¡Turbo!':run.charge>=100?'Nitro ⚡':Math.floor(run.charge)+'%'
      $('#jump').disabled=run.boost>0||run.charge<100||run.effect==='comet'
      root.querySelector('.driving').classList.toggle('boosting',(!!run.boost||run.effect==='comet')&&!reduced)
+     if(modernMotor){$('#motor-brake').classList.toggle('steering',brakeHeld.size>0);$('#motor-drift').classList.toggle('steering',driftHeld.size>0);$('#motor-sector').textContent='Sector '+Math.min(3,(run.splits?.length||0)+1)+'/3';const ahead=[...others.values()].filter(p=>p.z>run.z&&!p.finish).sort((a,b)=>a.z-b.z)[0];$('#motor-gap').textContent=liveOrder?(liveOrder.gap!=null?'Rival +'+Math.round(liveOrder.gap)+' m':liveOrder.known&&pos===1?'Líder':s.players.length===1?'Contrarreloj':'Sincronizando'):ahead?'Rival +'+Math.round(ahead.z-run.z)+' m':pos===1?'Líder':''}
+
    }else $('#sport-label').textContent=Math.floor(run.z)+' / '+level.length+' m'
+   if(routeMap&&ms-lastMap>=100){
+    lastMap=ms;const mePt=routeMap.pointAt(run.z),self=$('#motor-map-self');self.setAttribute('cx',mePt.x);self.setAttribute('cy',mePt.y)
+    const nearest=[...others.values()].sort((a,b)=>Math.abs(a.z-run.z)-Math.abs(b.z-run.z)).slice(0,6),layer=$('#motor-map-rivals')
+    while(mapMarkers.length<nearest.length){const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('r','2.8');dot.setAttribute('fill','#f85bba');dot.setAttribute('stroke','#fff');dot.setAttribute('stroke-width','.8');layer.append(dot);mapMarkers.push(dot)}
+    mapMarkers.forEach((dot,i)=>{const r=nearest[i];dot.style.display=r?'':'none';if(r){const pt=routeMap.pointAt(r.z);dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y)}})
+   }
    redrawRibbon(ms,run,others)
    if(ghost)others.set('record',ghost)
    game.draw(run,others,reduced)
@@ -306,7 +342,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    if(motor){
      const count=$('.race-start'),left=s.startedAt-t
      if(s.phase==='countdown'||left>0){
-       direction=jump=0;use=false
+       direction=jump=0;use=false;brakeHeld.clear();driftHeld.clear()
        root.querySelectorAll('.pad button').forEach(b=>b.disabled=true)
        const cue=left>3000?0:Math.max(1,Math.ceil(left/1000))
        count.hidden=false;count.classList.toggle('grid-intro',!cue)
@@ -317,7 +353,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
      }
      if(!goCue&&s.phase==='playing'){
        goCue=true;Audio.sfx('go');count.hidden=false;count.classList.remove('grid-intro');count.textContent='¡YA!'
-       root.querySelectorAll('[data-steer]').forEach(b=>b.disabled=false)
+       root.querySelectorAll('[data-steer],#motor-brake,#motor-drift').forEach(b=>b.disabled=false)
        setTimeout(()=>{if(!disposed)count.hidden=true},650)
      }
    }
@@ -353,5 +389,5 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  }
  if(golf)initGolf();else initRace()
  update(s);raf=requestAnimationFrame(render)
- return {update,destroy(){disposed=true;cancelAnimationFrame(raf);controller.abort();game.destroy()}}
+ return {update,destroy(){if(modernMotor){saveProof(true);Audio.gpEngine(null)};disposed=true;cancelAnimationFrame(raf);controller.abort();game.destroy()}}
 }
