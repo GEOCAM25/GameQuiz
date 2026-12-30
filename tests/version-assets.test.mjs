@@ -10,4 +10,6 @@ test('el grafo de módulos y CSS de GitHub Pages corresponde a una sola versión
  for(const match of html.matchAll(/rel="stylesheet" href="arcade\/[^"]+"/g))assert.ok(match[0].endsWith('?v='+v+'"'))
  assert.ok(html.indexOf('type="importmap"')<html.indexOf('type="module"'))
  assert.ok(sw.includes("const ASSET_VERSION='"+v+"'"))
+ assert.ok(html.includes('<footer><strong>GameQuiz · v'+v+'</strong>'),'El pie debe mostrar la misma versión que los módulos')
+ for(const f of ['server.mjs','hosting/rooms.mjs'])assert.ok(readFileSync(f,'utf8').includes("version:'"+v+"'"),f+' API version')
 })

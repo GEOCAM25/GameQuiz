@@ -1,3 +1,4 @@
+import {netSerpentView,localSerpentView} from './serpent-view.mjs'
 import {matchSnake,movePair} from './serpent.mjs'
 import {turnSnake,snakeDelay,cols,snakeModes} from './snake.mjs'
 import {Audio} from './audio.mjs'
@@ -39,7 +40,7 @@ function bind(root,direct,index=null){
  },{signal:ctrl.signal})
  return ctrl
 }
-export function duelSnakeView(root,{back,exit,mode,difficulty,record}){
+function legacyDuelSnakeView(root,{back,exit,mode,difficulty,record}){
  const labels=['Azul','Rojo']
  let match=matchSnake(mode),timer,phase='new'
  root.innerHTML=`<section class="retro-screen sn-duel"><div class="twin duel13">
@@ -82,7 +83,9 @@ export function duelSnakeView(root,{back,exit,mode,difficulty,record}){
  paint(root,match,'Azul vs. Rojo')
  return {destroy(){clearTimeout(timer);events.abort()}}
 }
-export function netSnake(root,game,{id,send,now}){
+export function duelSnakeView(root,options){return localSerpentView(root,options)}
+export function netSnake(root,game,{id,send,now,reduced=false}){
+ if(game.serpentRules===2)return netSerpentView(root,game,{id,send,now,reduced});
  const i=game.players.findIndex(p=>p.id===id)
  root.innerHTML=`<div class="twin net13">${board(game.players.map(p=>p.name))}${pad(i,i?'Eres rojo':'Eres azul')}</div>`
  const events=bind(root,(_,dir)=>send({kind:'turn',dir}),i)

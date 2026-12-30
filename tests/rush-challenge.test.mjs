@@ -26,7 +26,7 @@ test('Los cuatro desafíos reproducibles comparten serie; las partidas online co
   const match={code:'SOLO',seed:42,settings:{mode,count:8,time:25,difficulty:'normal',category:'chile'}}
   const u=challengeURL(root+'?room=ABCDE&token=PRIVATE#x',mode,match,120)
   const data=parseChallenge(u);assert.equal(data.config.target,120);assert.equal(data.config.challengeSeed,42)
-  if(['odd','cross'].includes(mode))assert.equal(data.config.rushVersion,2)
+  if(['odd','cross'].includes(mode))assert.equal(data.config.rushVersion,3)
   assert.ok(!u.includes('PRIVATE')&&!u.includes('ABCDE'))
   assert.equal(challengeURL(root,mode,{...match,code:'ABCDE'},120),root+'?juego='+mode)
  }

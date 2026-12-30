@@ -1,7 +1,20 @@
+import {normalizeGalleryStats} from './gallery-progress.mjs'
+import {normalizePartsStats} from './parts-progress.mjs'
+import {normalizeRetroStats} from './snake-retro-progress.mjs'
+import {normalizeFormulaStats} from './formula-progress.mjs'
+import {normalizeHockeyStats} from './hockey-progress.mjs'
+import {normalizeCrossStats} from './cross-progress.mjs'
+import {normalizeSerpentStats} from './serpent-progress.mjs'
+import {normalizeVoteStats} from './vote-progress.mjs'
+import {normalizeOddStats} from './odd-progress.mjs'
+import {normalizeFloorStats} from './floor-progress.mjs'
+import {normalizeFruitStats} from './fruit-progress.mjs'
+import {normalizeTowerStats} from './tower-progress.mjs'
 import {storage} from './ui.mjs';
 import {roomRequest} from './room-request.mjs';
 import {readProgress} from './progress.mjs';
 import {sanitizeLook,characterFor} from './characters.mjs';
+import {validatePassword,makeClientSalt,checkPasswordChallenge,derivePasswordProof} from './password-proof.mjs';
 
 const cloudKey='gq-profile-cloud-v1',ledgerKey='gq95-progress-v1',profileKey='gq3-profile';
 const validRow=r=>r&&typeof r.id==='string'&&typeof r.mode==='string';
@@ -22,22 +35,52 @@ function chooseRow(local,remote){
   }
  }
  // Local history retains fields (e.g. details) which the server intentionally omits.
- return {...local,...newer,id:local.id,completed:!!(local.completed||remote.completed),win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
+ const floorStats=local.mode==='floor'?(normalizeFloorStats(newer.floorStats)||normalizeFloorStats(local.floorStats)||normalizeFloorStats(remote.floorStats)):null;
+ const fruitStats=local.mode==='fruit'?(normalizeFruitStats(newer.fruitStats)||normalizeFruitStats(local.fruitStats)||normalizeFruitStats(remote.fruitStats)):null;
+ const towerStats=local.mode==='tower'?(normalizeTowerStats(newer.towerStats)||normalizeTowerStats(local.towerStats)||normalizeTowerStats(remote.towerStats)):null;
+ const oddStats=local.mode==='odd'?(normalizeOddStats(newer.oddStats)||normalizeOddStats(local.oddStats)||normalizeOddStats(remote.oddStats)):null;
+ const galleryStats=local.mode==='galeria'?(normalizeGalleryStats(newer.galleryStats)||normalizeGalleryStats(local.galleryStats)||normalizeGalleryStats(remote.galleryStats)):null;
+ const partsStats=local.mode==='partes'?(normalizePartsStats(newer.partsStats)||normalizePartsStats(local.partsStats)||normalizePartsStats(remote.partsStats)):null;
+ const snakeRetroStats=local.mode==='snake'?(normalizeRetroStats(newer.snakeRetroStats)||normalizeRetroStats(local.snakeRetroStats)||normalizeRetroStats(remote.snakeRetroStats)):null;
+ const formulaStats=local.mode==='formula'?(normalizeFormulaStats(newer.formulaStats)||normalizeFormulaStats(local.formulaStats)||normalizeFormulaStats(remote.formulaStats)):null;
+ const hockeyStats=local.mode==='hockey'?(normalizeHockeyStats(newer.hockeyStats)||normalizeHockeyStats(local.hockeyStats)||normalizeHockeyStats(remote.hockeyStats)):null;
+ const crossStats=local.mode==='cross'?(normalizeCrossStats(newer.crossStats)||normalizeCrossStats(local.crossStats)||normalizeCrossStats(remote.crossStats)):null;
+ const serpentStats=local.mode==='snake-online'?(normalizeSerpentStats(newer.serpentStats)||normalizeSerpentStats(local.serpentStats)||normalizeSerpentStats(remote.serpentStats)):null;
+ const voteStats=local.mode==='vote'?(normalizeVoteStats(newer.voteStats)||normalizeVoteStats(local.voteStats)||normalizeVoteStats(remote.voteStats)):null;
+ return {...local,...newer,...(floorStats?{floorStats}:{}),...(fruitStats?{fruitStats}:{}),...(towerStats?{towerStats}:{}),...(oddStats?{oddStats}:{}),...(voteStats?{voteStats}:{}),...(serpentStats?{serpentStats}:{}),...(crossStats?{crossStats}:{}),...(hockeyStats?{hockeyStats}:{}),...(formulaStats?{formulaStats,total:formulaStats.laps,score:formulaStats.score,accuracy:false,kind:'solo',final:true}:{}),...(snakeRetroStats?{snakeRetroStats,total:snakeRetroStats.eaten,score:snakeRetroStats.score,accuracy:false,kind:'solo',final:true}:{}),...(galleryStats?{galleryStats,total:1,score:galleryStats.points,correct:Number(galleryStats.win===true),streak:0,accuracy:false,final:true}:{}),...(partsStats?{partsStats,total:7,score:700,correct:0,streak:0,accuracy:false,kind:'solo',final:true}:{}),id:local.id,completed:!!(local.completed||remote.completed),win:galleryStats?galleryStats.win:partsStats?null:snakeRetroStats?snakeRetroStats.win:formulaStats?formulaStats.win:newer.completed?newer.win:local.completed?local.win:remote.completed?remote.win:newer.win,personal:!!(local.personal||remote.personal),date:Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)===Infinity?Date.now():Math.min(score(local.date)||Infinity,score(remote.date)||Infinity)};
 }
 export function mergeCloudRows(local=[],remote=[]){
  const byId=new Map();
  for(const r of [...local.filter(validRow),...remote.filter(validRow)])byId.set(r.id,chooseRow(byId.get(r.id),r));
  return [...byId.values()].sort((a,b)=>score(b.date)-score(a.date));
 }
-const rowPayload=r=>Object.fromEntries(['id','mode','date','startedAt','kind','score','correct','total','streak','completed','final','revision','win','accuracy','cup','personal','key7'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
+const rowPayload=r=>{
+ const row=Object.fromEntries(['id','mode','date','startedAt','kind','score','correct','total','streak','completed','final','revision','win','accuracy','cup','personal','key7'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
+ if(r.mode==='galeria'&&r.final&&r.galleryStats?.rules===2){row.galleryStats=normalizeGalleryStats(r.galleryStats)||{rules:2,completed:false}}
+ if(r.mode==='partes'&&r.final&&r.partsStats?.rules===2){row.partsStats=normalizePartsStats(r.partsStats)||{rules:2,completed:false}}
+ if(r.mode==='snake'&&r.final&&r.snakeRetroStats?.rules===2){row.snakeRetroStats=normalizeRetroStats(r.snakeRetroStats)||{rules:2,participated:false}}
+ if(r.mode==='formula'&&r.final){const stats=normalizeFormulaStats(r.formulaStats);if(stats)row.formulaStats=stats}
+ if(r.mode==='hockey'&&r.final){const stats=normalizeHockeyStats(r.hockeyStats);if(stats)row.hockeyStats=stats}
+ if(r.mode==='cross'&&r.final){const stats=normalizeCrossStats(r.crossStats);if(stats)row.crossStats=stats}
+ if(r.mode==='snake-online'&&r.final){const stats=normalizeSerpentStats(r.serpentStats);if(stats)row.serpentStats=stats}
+ if(r.mode==='vote'&&r.final){const stats=normalizeVoteStats(r.voteStats);if(stats)row.voteStats=stats}
+ if(r.mode==='odd'&&r.completed){const stats=normalizeOddStats(r.oddStats);if(stats)row.oddStats=stats}
+ if(r.mode==='tower'&&r.completed){const stats=normalizeTowerStats(r.towerStats);if(stats)row.towerStats=stats}
+ if(r.mode==='fruit'&&r.completed){const stats=normalizeFruitStats(r.fruitStats);if(stats)row.fruitStats=stats}
+ if(r.mode==='floor'&&r.completed){const stats=normalizeFloorStats(r.floorStats);if(stats)row.floorStats=stats}
+ return row;
+};
 const fp=r=>JSON.stringify(rowPayload(r));
 const cleanRows=rows=>rows.filter(validRow).map(rowPayload);
 
-export function createCloudProfile({store=storage,request=roomRequest,onChange=()=>{},online=()=>globalThis.navigator?.onLine!==false,deferMs=1100}={}){
+export function createCloudProfile({store=storage,request=roomRequest,onChange=()=>{},online=()=>globalThis.navigator?.onLine!==false,deferMs=1100,onCredentialChange=detail=>{if(typeof globalThis.dispatchEvent==='function'&&typeof globalThis.CustomEvent==='function')globalThis.dispatchEvent(new CustomEvent('gamequiz:profile-changed',{detail}))}}={}){
  let state=store.get(cloudKey,{})||{},profile=profileValue(store.get(profileKey,{}));
  const sent=new Map();
  let active=null,timer=null,queued=false,epoch=0,loaded=false,status=state.nameConflict?'name-conflict':'local',lastError=state.nameConflict?'Ese nombre ya está ocupado. Elige otro; tus puntos están a salvo.':'',profileGeneration=0;
  function save(){store.set(cloudKey,state);store.set(profileKey,profile)}
+ function credentialType(credential=state.credential){return typeof credential==='string'&&credential.startsWith('gqs1.')?'session':credential?'recovery':null}
+ function accountId(credential){return /^gqs?1\.([a-f0-9-]{36})\.[a-f0-9]{64}$/i.exec(credential||'')?.[1]||null}
+ function changed(previous,reason){if(previous!==state.credential){onCredentialChange({reason,accountId:accountId(state.credential),previousAccountId:accountId(previous)})}}
  function notify(){onChange({status,lastError,profile:{...profile},setup:!!state.setup,credential:!!state.credential,summary:state.summary||null,nameConflict:!!state.nameConflict})}
  function setStatus(value,error=''){status=value;lastError=error;notify()}
  function setProfile(value,{pending=true}={}){profile=profileValue(value);if(pending){state.setup=true;state.dismissed=false;state.pendingProfile=true;state.nameConflict=false;lastError='';status='local';profileGeneration++;}save();notify()}
@@ -68,9 +111,9 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
     const data=await request('profile/create',{...profile,rows:cleanRows(requested)},null);
     if(scope!==epoch)return;
     if(typeof data.credential!=='string'||!data.credential)throw Error('La nube no devolvió una clave.');
-    state.credential=data.credential;loaded=true;
+    const previous=state.credential;state.credential=data.credential;loaded=true;
     if(generation===profileGeneration)state.pendingProfile=false;
-    apply(data,{generation});
+    apply(data,{generation});changed(previous,'create');
     requested.forEach(r=>sent.set(r.id,fp(r)));
    }else if(!loaded){
     const data=await request('profile/state',undefined,state.credential);
@@ -110,28 +153,103 @@ export function createCloudProfile({store=storage,request=roomRequest,onChange=(
   active=doSync().finally(()=>{active=null;if(queued){queued=false;schedule(2500)}});
   return active;
  }
- async function recover(credential){
-  credential=String(credential||'').trim();
-  if(!credential)throw Error('Escribe tu clave privada.');
-  if(credential===state.credential){loaded=false;await sync();if(status!=='synced')throw Error(lastError||'No se pudo recuperar.');return profile}
-  // Verify first, before changing any local data/account. An in-flight old-account sync
-  // is invalidated after successful authorization, not allowed to update the new account.
-  const data=await request('profile/state',undefined,credential);
-  if(!data?.profile||!Array.isArray(data.rows))throw Error('No se pudo abrir ese perfil.');
-  epoch++;clearTimeout(timer);timer=null;queued=false;
+ function backupAndClear(){
   const backups=store.get('gq-profile-device-backups',[]);
   store.set('gq-profile-device-backups',[...backups,{date:Date.now(),profile,rows:readProgress(store),legacy:store.get('gq3-history',[]),duels:store.get('gq-duel-results',[]),cup:store.get('gq-cup',null),crucigramas:store.get('gq4-cruci-chile',null)}].slice(-3));
   store.remove('gq3-history');store.remove('gq-duel-results');store.remove('gq-cup');store.remove('gq4-cruci-chile');
-  store.set(ledgerKey,{version:1,rows:mergeCloudRows([],data.rows)});
-  profile=profileValue(data.profile);state={credential,setup:true,summary:data.summary||null,revision:data.revision,lastSync:Date.now(),pendingProfile:false};loaded=true;sent.clear();data.rows.filter(validRow).forEach(r=>sent.set(r.id,fp(r)));save();setStatus('synced');return profile;
+  store.set(ledgerKey,{version:1,rows:[]});
+ }
+ function invalidate(){epoch++;clearTimeout(timer);timer=null;queued=false;sent.clear();profileGeneration++}
+ function switchAccount(data,credential,reason){
+  if(!data?.profile||!Array.isArray(data.rows)||typeof credential!=='string'||!credential)throw Error('No se pudo abrir ese perfil.');
+  const previous=state.credential,same=previous===credential||(accountId(previous)&&accountId(previous)===accountId(credential));
+  // Only an authenticated, matching account can keep pre-existing local scores.
+  invalidate();if(!same)backupAndClear();
+  mergeRows(data.rows);profile=profileValue(data.profile);
+  state={credential,setup:true,summary:data.summary||null,revision:data.revision,lastSync:Date.now(),pendingProfile:false};loaded=true;data.rows.filter(validRow).forEach(r=>sent.set(r.id,fp(r)));save();changed(previous,reason);setStatus('synced');if(due())schedule();return profile;
+ }
+ let authGeneration=0;
+ async function recover(credential){
+  credential=String(credential||'').trim();
+  if(!credential)throw Error('Escribe tu clave privada.');
+  if(credentialType(credential)==='session')throw Error('Esa es una sesión, no una clave de recuperación.');
+  const attempt=++authGeneration;
+  if(credential===state.credential){loaded=false;await sync();if(status!=='synced')throw Error(lastError||'No se pudo recuperar.');return profile}
+  const data=await request('profile/state',undefined,credential);
+  if(attempt!==authGeneration)throw Error('Se inició otro cambio de cuenta.');
+  return switchAccount(data,credential,'recover');
+ }
+ async function login(name,password){
+  const attempt=++authGeneration;name=String(name||'').trim();
+  if(!name||typeof password!=='string'||!password)throw Error('Completa tu nombre y contraseña.');
+  validatePassword(password);
+  const challenge=await request('profile/challenge?name='+encodeURIComponent(name),undefined,null);
+  if(attempt!==authGeneration)throw Error('Se inició otro cambio de cuenta.');
+  const proof=await derivePasswordProof(password,checkPasswordChallenge(challenge));
+  password='';
+  if(attempt!==authGeneration)throw Error('Se inició otro cambio de cuenta.');
+  const data=await request('profile/login',{name,proof},null);
+  if(attempt!==authGeneration)throw Error('Se inició otro cambio de cuenta.');
+  if(credentialType(data?.credential)!=='session')throw Error('La nube no confirmó tu sesión.');
+  return switchAccount(data,data.credential,'login');
+ }
+ async function security(passwordOptions){
+  const previous=state.credential;
+  if(!previous)throw Error('Primero guarda y sincroniza tu perfil.');
+  const scope=epoch;
+  const ensure=()=>{if(scope!==epoch||previous!==state.credential)throw Error('Se cambió el perfil.')};
+  let result;
+  if(passwordOptions===undefined){
+   result=await request('profile/security',undefined,previous);
+  }else{
+   let {password,currentPassword}=passwordOptions;
+   validatePassword(password,{name:profile.name,newPassword:true});
+   const clientSalt=makeClientSalt();
+   const proof=await derivePasswordProof(password,clientSalt,{name:profile.name,newPassword:true});password='';ensure();
+   let currentProof;
+   if(credentialType(previous)==='session'){
+    const challenge=await request('profile/security',undefined,previous);ensure();
+    currentProof=await derivePasswordProof(currentPassword,checkPasswordChallenge(challenge));currentPassword='';ensure();
+   }
+   result=await request('profile/security',{proof,clientSalt,...(currentProof?{currentProof}:{})},previous);
+  }
+  ensure();
+  if(result?.credential&&credentialType(result.credential)==='session'){
+   invalidate();state.credential=result.credential;loaded=false;save();changed(previous,'revoke');setStatus('synced');schedule(100);
+  }
+  // The replacement credential is internal only.
+  return {passwordEnabled:!!result.passwordEnabled,sessionExpiresAt:result.sessionExpiresAt||null,credentialType:result.credentialType||credentialType()};
+ }
+ async function logout({revoke=false,currentPassword}={}){
+  const previous=state.credential,attempt=++authGeneration;
+  if(!previous)return;
+  if(online()&&status!=='credential-error')await sync();
+  if(attempt!==authGeneration||previous!==state.credential)throw Error('Se inició otro cambio de cuenta.');
+  if(revoke){
+   let currentProof;
+   if(credentialType(previous)==='session'){
+    const challenge=await request('profile/security',undefined,previous);
+    if(attempt!==authGeneration||previous!==state.credential)throw Error('Se inició otro cambio de cuenta.');
+    currentProof=await derivePasswordProof(currentPassword,checkPasswordChallenge(challenge));currentPassword='';
+    if(attempt!==authGeneration||previous!==state.credential)throw Error('Se inició otro cambio de cuenta.');
+   }
+   await request('profile/revoke',{...(currentProof?{currentProof}:{})},previous)
+  }
+  else if(credentialType(previous)==='session'){
+   try{await request('profile/logout',{},previous)}catch(e){if(e.status!==401&&e.status!==403)throw e}
+  }
+  if(attempt!==authGeneration||previous!==state.credential)throw Error('Se inició otro cambio de cuenta.');
+  // Revoking password sessions with the recovery credential does not invalidate it.
+  if(revoke&&credentialType(previous)==='recovery')return;
+  invalidate();backupAndClear();profile=profileValue({});state={dismissed:true};loaded=false;save();changed(previous,revoke?'revoke':'logout');setStatus('local');
  }
  return {
-  get profile(){return profile},get credential(){return state.credential||''},get status(){return status},get lastError(){return lastError},get nameConflict(){return !!state.nameConflict},get summary(){return state.summary||null},
+  get profile(){return profile},get accountId(){return accountId(state.credential)},get credentialType(){return credentialType()},get recoveryCredential(){return credentialType()==='recovery'?state.credential||'':''},get credential(){return state.credential||''},get status(){return status},get lastError(){return lastError},get nameConflict(){return !!state.nameConflict},get summary(){return state.summary||null},
   get needsSetup(){return !state.setup&&!state.dismissed},get configured(){return !!state.setup},
   configure(value){setProfile(value);schedule(100);return profile},
   dismiss(){state.dismissed=true;save();notify()},
   roomFields(){return state.credential?{profileCredential:state.credential}:{}},
-  recover,sync,schedule,notify,
+  recover,login,logout,security,sync,schedule,notify,
   refresh(){loaded=false;return sync()}
  }
 }

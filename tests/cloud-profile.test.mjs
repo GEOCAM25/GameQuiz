@@ -104,3 +104,141 @@ test('duplicate rename reverts to canonical name but syncs points without duplic
  assert.equal(service.accounts.get(cloud.credential).rows.length,2);assert.equal(cloud.profile.name,'Original');
  cloud.configure({...cloud.profile,name:'Otro'});await cloud.sync();assert.equal(cloud.status,'synced');
 });
+
+test('password login never merges guest rows and events expose no secrets',async()=>{
+ const db=store(),calls=[],events=[],uuid='a'.repeat(8)+'-aaaa-aaaa-aaaa-'+'a'.repeat(12),recovery='gq1.'+uuid+'.'+'a'.repeat(64),session='gqs1.'+uuid+'.'+'b'.repeat(64),replacement='gqs1.'+uuid+'.'+'c'.repeat(64);
+ const salt='3'.repeat(64);
+ const account={profile:{name:'Cuenta',look:{},shareProgress:true},rows:[row('remote')],summary:{source:'personal'},revision:1};
+ const request=async(path,data,auth)=>{
+  calls.push({path,data,auth});if(path.startsWith('profile/challenge?name='))return {clientSalt:salt,proofVersion:1};if(path==='profile/login')return {...account,credential:session};
+  if(path==='profile/security')return {passwordEnabled:true,credentialType:'session',clientSalt:salt,proofVersion:1,...(data?{credential:replacement}:{})};
+  if(path==='profile/state'||path==='profile/sync')return account;
+  if(path==='profile/logout'||path==='profile/revoke')return {ok:true};
+  throw Error('unexpected');
+ }
+ upsertProgress(row('guest'),db);const cloud=createCloudProfile({store:db,request,onCredentialChange:event=>events.push(event)});
+ await cloud.login('Cuenta','una contraseña larga');
+ assert.equal(cloud.credential,session);assert.equal(cloud.recoveryCredential,'');assert.deepEqual(readProgress(db).map(r=>r.id),['remote']);
+ assert.equal(db.get('gq-profile-device-backups')[0].rows[0].id,'guest');
+ await assert.rejects(cloud.recover(session),/no una clave/);
+ const sec=await cloud.security();assert.equal(sec.passwordEnabled,true);
+ const sec2=await cloud.security({password:'otra contraseña muy larga',currentPassword:'una contraseña larga'});
+ assert.equal(sec2.credential,undefined);assert.equal(cloud.credential,replacement);
+ await cloud.logout();
+ assert.equal(cloud.credential,'');assert.equal(cloud.configured,false);assert.deepEqual(readProgress(db),[]);
+ assert.deepEqual(events.map(e=>e.reason),['login','revoke','logout']);
+ assert(!JSON.stringify(events).includes(session));assert(!JSON.stringify(events).includes(replacement));
+ assert(!JSON.stringify(db.get('gq-profile-cloud-v1')).includes('contraseña'));
+ assert(calls.some(c=>c.path==='profile/logout'&&c.auth===replacement));
+ const loginRequest=calls.find(c=>c.path==='profile/login'),change=calls.find(c=>c.path==='profile/security'&&c.data);
+ assert.deepEqual(Object.keys(loginRequest.data).sort(),['name','proof']);assert.match(loginRequest.data.proof,/^[a-f0-9]{64}$/);
+ assert.deepEqual(Object.keys(change.data).sort(),['clientSalt','currentProof','proof']);assert.equal(change.data.currentProof,loginRequest.data.proof);assert.match(change.data.proof,/^[a-f0-9]{64}$/);assert.notEqual(change.data.clientSalt,salt);assert(!JSON.stringify(calls).includes('contraseña'));
+ // Recover from a private gq1 code; rotating password sessions keeps the recovery credential.
+ await cloud.recover(recovery);assert.equal(cloud.recoveryCredential,recovery);
+ await cloud.logout({revoke:true});assert.equal(cloud.credential,recovery);
+});
+
+test('two-stage password proof interoperates with real profile API including rotation and revocation',async()=>{
+ const {profileAPI,createMemoryProfileDB}=await import('../hosting/profiles.mjs');
+ const backend=createMemoryProfileDB(),captured=[];
+ const request=async(path,data,auth)=>{
+  captured.push({path,data});
+  const response=await profileAPI(new Request('https://game.local/api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined}),backend);
+  const json=await response.json();if(!response.ok)throw Object.assign(Error(json.error),{status:response.status});return json;
+ };
+ const first=createCloudProfile({store:store(),request});
+ first.configure({name:'Prueba de acceso'});await first.sync();
+ const original='Una montaña de nubes y flores',next='Ocho estrellas y un buen paseo';
+ assert.equal((await first.security()).passwordEnabled,false);
+ assert.equal((await first.security({password:original})).passwordEnabled,true);
+ const second=createCloudProfile({store:store(),request});
+ await second.login(first.profile.name,original);const oldSession=second.credential;
+ assert.match(oldSession,/^gqs1\./);assert.equal(second.recoveryCredential,'');
+ await second.security({password:next,currentPassword:original});
+ assert.notEqual(second.credential,oldSession);assert.match(second.credential,/^gqs1\./);
+ await assert.rejects(request('profile/state',undefined,oldSession),e=>e.status===401);
+ await second.logout({revoke:true,currentPassword:next});assert.equal(second.credential,'');
+ const third=createCloudProfile({store:store(),request});
+ await third.login(first.profile.name,next);assert.match(third.credential,/^gqs1\./);
+ await third.logout();
+ assert.match(first.recoveryCredential,/^gq1\./);
+ assert(!JSON.stringify(captured).includes(original));assert(!JSON.stringify(captured).includes(next));
+});
+test('floor structured records sync and restore without names or arbitrary details',async()=>{
+ const db=store(),m=mock(),profile=createCloudProfile({store:db,request:m.request});
+ profile.configure({name:'Piso QA',look:{character:'c3'}});
+ const stats={map:'lava',survivalMs:24500,tiles:67,jumps:5,landings:4,forfeit:false,privateName:'Do not sync'};
+ upsertProgress(row('floor-a',1,{mode:'floor',score:400,completed:true,final:true,revision:10,detail:'private note',floorStats:stats}),db);
+ await profile.sync();const cloud=m.accounts.get('secret-1').rows[0];
+ assert.deepEqual(cloud.floorStats,{map:'lava',survivalMs:24500,tiles:67,jumps:5,landings:4,forfeit:false});
+ assert.equal(cloud.detail,undefined);assert.equal(cloud.floorStats.privateName,undefined);
+ const local={...cloud};delete local.floorStats;assert.deepEqual(mergeCloudRows([local],[cloud])[0].floorStats,cloud.floorStats);
+});
+
+test('final interrupted vote syncs private aggregate without nominees or a completion badge',async()=>{
+ const local=store(),remote=store(),m=mock(),a=createCloudProfile({store:local,request:m.request});
+ a.configure({name:'Grupo QA'});
+ const data=row('vote-interrupted',2,{mode:'vote',kind:'online',final:true,correct:1,score:10,completed:false,voteStats:{rules:3,pack:'chile',rounds:2,voted:1,forfeit:true,ballots:['private']},detail:'private target'});
+ upsertProgress(data,local);await a.sync();
+ const saved=m.accounts.get(a.credential).rows[0];assert.deepEqual(saved.voteStats,{rules:3,pack:'chile',rounds:2,voted:1,forfeit:true});assert.equal(saved.detail,undefined);assert.equal(saved.completed,false);
+ const b=createCloudProfile({store:remote,request:m.request});await b.recover(a.credential);
+ const retrieved=readProgress(remote)[0];assert.deepEqual(retrieved.voteStats,saved.voteStats);assert.equal(retrieved.completed,false);
+});
+
+test('interrupted snake duel syncs structured progress without opponent identity and without completion',async()=>{
+ const local=store(),remote=store(),m=mock(),a=createCloudProfile({store:local,request:m.request});a.configure({name:'Serpiente QA'});
+ const data=row('snake-partial',1,{mode:'snake-online',kind:'online',final:true,completed:false,correct:2,score:20,serpentStats:{rules:2,theme:'ruins',speed:'turbo',food:2,gold:0,lives:3,length:6,steps:12,walls:0,forfeit:true,opponent:'private player'},detail:'private name'});
+ upsertProgress(data,local);await a.sync();
+ const saved=m.accounts.get(a.credential).rows[0];assert.equal(saved.serpentStats.forfeit,true);assert.equal(saved.serpentStats.food,2);assert.equal(saved.completed,false);assert.equal(saved.serpentStats.opponent,undefined);assert.equal(saved.detail,undefined);
+ const b=createCloudProfile({store:remote,request:m.request});await b.recover(a.credential);assert.deepEqual(readProgress(remote)[0].serpentStats,saved.serpentStats);
+});
+
+test('cross partial result cloud sync keeps safe aggregate but not coordinates or completion',async()=>{
+ const db=store(),other=store(),m=mock(),a=createCloudProfile({store:db,request:m.request});a.configure({name:'Cruce QA'});
+ const data=row('cross-partial',1,{mode:'cross',kind:'online',final:true,completed:false,score:112,correct:1,crossStats:{rules:3,route:'festival',pace:'turbo',best:1,misses:1,safe:1,road:1,river:0,near:1,checkpoint:0,clean:1,finishMs:null,forfeit:true,coordinates:'private'},detail:'private names'});
+ upsertProgress(data,db);await a.sync();const saved=m.accounts.get(a.credential).rows[0];assert.equal(saved.crossStats.forfeit,true);assert.equal(saved.crossStats.coordinates,undefined);assert.equal(saved.detail,undefined);assert.equal(saved.completed,false);
+ const b=createCloudProfile({store:other,request:m.request});await b.recover(a.credential);assert.deepEqual(readProgress(other)[0].crossStats,saved.crossStats);
+});
+
+test('hockey match stats sync and restore without raw coordinates or rival identity',async()=>{
+ const db=store(),other=store(),m=mock(),a=createCloudProfile({store:db,request:m.request});a.configure({name:'Hockey QA'});
+ const data=row('hockey-q',2,{mode:'hockey',kind:'shared',final:true,completed:true,score:350,win:true,hockeyStats:{rules:2,participated:true,arena:'wood',skill:'normal',mode:'quick',solo:false,goals:2,conceded:1,shots:8,saves:3,hits:10,bankGoals:1,longestRally:4,maxSpeed:215,seconds:60,opponent:'Private',coordinates:[1,2]},detail:'private name'});
+ upsertProgress(data,db);await a.sync();const saved=m.accounts.get(a.credential).rows[0];assert.equal(saved.hockeyStats.score,350);assert.equal(saved.hockeyStats.win,true);assert.equal(saved.hockeyStats.opponent,undefined);assert.equal(saved.hockeyStats.coordinates,undefined);assert.equal(saved.detail,undefined);
+ const b=createCloudProfile({store:other,request:m.request});await b.recover(a.credential);assert.deepEqual(readProgress(other)[0].hockeyStats,saved.hockeyStats);
+});
+
+test('Fórmula time trial synchronizes through real profile API and restores without a false victory',async()=>{
+ const {profileAPI,createMemoryProfileDB,publicProfile,mergeProfileRows}=await import('../hosting/profiles.mjs');
+ const backend=createMemoryProfileDB(),request=async(path,data,auth)=>{
+  const result=await profileAPI(new Request('https://game.local/api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined}),backend);
+  const json=await result.json();if(!result.ok)throw Object.assign(Error(json.error),{status:result.status});return json;
+ };
+ const a=store(),b=store(),first=createCloudProfile({store:a,request});
+ first.configure({name:'Fórmula QA',look:{character:'c12'},shareProgress:true});
+ const modern=row('race-gp',1,{mode:'formula',final:true,completed:true,score:999,win:true,formulaStats:{rules:2,participated:true,mode:'time',difficulty:'normal',track:3,cup:false,laps:1,timeMs:23000,bestLapMs:23000,position:1,cleanLaps:1,collisions:0,offMs:0,peakKmh:310,boostMs:1000,overtakes:0,opponents:0,sectors:[7000,8000,8000],coordinates:[1,2]},detail:'private diagnostic'});
+ const legacy=row('race-gp',5,{mode:'formula',completed:true,final:true,score:999999,win:true});
+ upsertProgress(modern,a);await first.sync();
+ const second=createCloudProfile({store:b,request});await second.recover(first.credential);
+ const recovered=readProgress(b)[0];assert.equal(recovered.win,null);assert.equal(recovered.total,1);assert.equal(recovered.score,994);assert.equal(recovered.formulaStats.coordinates,undefined);assert.equal(recovered.detail,undefined);
+ for(const r of [mergeProfileRows([legacy],[modern])[0],mergeProfileRows([modern],[legacy])[0],mergeCloudRows([legacy],[modern])[0],mergeCloudRows([modern],[legacy])[0]]){assert.equal(r.win,null);assert.equal(r.score,994);assert.equal(r.total,1)}
+ let pub=await publicProfile(backend,first.credential);assert.equal(pub.summary.wins,0);assert.equal(pub.summary.bestGames[0].formulaTrackCount,1);assert.equal(pub.summary.bestGames[0].formulaTracks,undefined);
+ first.configure({...first.profile,shareProgress:false});await first.sync();pub=await publicProfile(backend,first.credential);assert.equal(pub.summary,null);
+ await second.recover(first.credential);assert.deepEqual(readProgress(b)[0].formulaStats,recovered.formulaStats);
+});
+
+test('Serpiente retro structured result syncs to a real profile and restores without false victory',async()=>{
+ const {profileAPI,createMemoryProfileDB,publicProfile,mergeProfileRows}=await import('../hosting/profiles.mjs');
+ const backend=createMemoryProfileDB(),request=async(path,data,auth)=>{
+  const result=await profileAPI(new Request('https://game.local/api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:data?JSON.stringify(data):undefined}),backend);
+  const json=await result.json();if(!result.ok)throw Object.assign(Error(json.error),{status:result.status});return json;
+ };
+ const a=store(),b=store(),first=createCloudProfile({store:a,request});first.configure({name:'Retro QA',look:{character:'c6'},shareProgress:true});
+ const modern=row('retro-id',5,{mode:'snake',kind:'solo',completed:true,final:true,win:true,score:999999,snakeRetroStats:{rules:2,mode:'wrap',difficulty:'normal',points:75,bonusPoints:5,eaten:5,gold:1,stars:0,ice:0,bestCombo:3,steps:60,turns:15,wallsAdded:0,length:9,wraps:3,won:false,reason:'body',participated:true,coordinates:[1,2]},detail:'secret notes'});
+ const legacy=row('retro-id',50,{mode:'snake',completed:true,final:true,win:true,score:999999});
+ upsertProgress(modern,a);await first.sync();
+ const second=createCloudProfile({store:b,request});await second.recover(first.credential);
+ const recovered=readProgress(b)[0];const {retroPersonalBest}=await import('../arcade/snake-retro-progress.mjs');assert.equal(retroPersonalBest(readProgress(b),'wrap','normal'),75);assert.equal(retroPersonalBest(readProgress(b),'wrap','easy'),0);assert.match(first.accountId,/^[a-f0-9-]{36}$/i);assert.equal(second.accountId,first.accountId);assert.equal(recovered.win,null);assert.equal(recovered.score,75);assert.equal(recovered.total,5);assert.equal(recovered.snakeRetroStats.coordinates,undefined);assert.equal(recovered.detail,undefined);
+ for(const value of [mergeProfileRows([legacy],[modern])[0],mergeProfileRows([modern],[legacy])[0],mergeCloudRows([legacy],[modern])[0],mergeCloudRows([modern],[legacy])[0]]){assert.equal(value.score,75);assert.equal(value.win,null);assert.equal(value.total,5)}
+ let pub=await publicProfile(backend,first.credential);assert.equal(pub.summary.wins,0);assert.equal(pub.summary.bestGames[0].retroModeCount,1);assert.equal(pub.summary.bestGames[0].retroModes,undefined);
+ first.configure({...first.profile,shareProgress:false});await first.sync();pub=await publicProfile(backend,first.credential);assert.equal(pub.summary,null);
+});

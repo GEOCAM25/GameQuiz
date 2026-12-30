@@ -1,6 +1,6 @@
 import {studioMaterial} from './studio.mjs'
 // Shared low-poly stage. Static props use one instanced draw per mesh/material.
-export function stage(canvas,sky,ortho=false){
+export function stage(canvas,sky,ortho=false,options={}){
  const T=window.THREE,scene=new T.Scene(),camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.1,4000):new T.PerspectiveCamera(59,1,.1,125)
  let gl
  try{
@@ -59,7 +59,13 @@ export function stage(canvas,sky,ortho=false){
    }
    fixed.clear()
  }
- let width,height,quality=1,slow=0,fast=0,lastCost=0
+ let width,height,quality=1,slow=0,fast=0,lastCost=0,externalQuality=1
+ // Opt-in per scene; defaults stay unchanged for all older games.
+ function setQuality(value){
+   const next=Number.isFinite(value)?Math.min(1,Math.max(.55,value)):1;
+   if(Math.abs(next-externalQuality)>.015){externalQuality=next;width=undefined}
+   return externalQuality;
+ }
  function adapt(cost){
    lastCost=lastCost ? .86*lastCost+.14*cost : cost
    slow=lastCost>31?slow+1:0
@@ -72,7 +78,9 @@ export function stage(canvas,sky,ortho=false){
      width=canvas.clientWidth;height=canvas.clientHeight
      if(!width||!height)return
      const maxPixels=ortho?1320000:790000
-     const ratio=gl?Math.min(devicePixelRatio||1,1.9):Math.min(devicePixelRatio||1,2,Math.sqrt(maxPixels/(width*height)))*quality
+     const hardwareRatio=Math.min(devicePixelRatio||1,1.9);
+     const ratio=gl?Math.max(.55,hardwareRatio*externalQuality):Math.min(devicePixelRatio||1,2,Math.sqrt(maxPixels/(width*height)))*quality;
+     if(options.trackQuality)canvas.dataset.renderScale=ratio.toFixed(2);
      if(gl){gl.setPixelRatio(ratio);gl.setSize(width,height,false)}
      else{canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio))}
      camera.aspect=width/height
@@ -87,7 +95,7 @@ export function stage(canvas,sky,ortho=false){
    for(const m of materials.values())m.dispose()
    batches.forEach(m=>m.dispose());gl?.dispose()
  }
- return {scene,T,camera,group,box,disc,shape,orb,fixed,draw,batch,destroy,webgl:!!gl}
+ return {scene,T,camera,group,box,disc,shape,orb,fixed,draw,batch,destroy,setQuality,webgl:!!gl}
 }
 
 // Draw the same geometry with interpolated vertex lighting and a depth buffer
@@ -112,7 +120,7 @@ function paint(ctx,scene,camera,scratch){
    const geometry=mesh.geometry,pos=geometry.attributes.position,norm=geometry.attributes.normal,idx=geometry.index?.array
    const mat=mesh.material
    let color=colors.get(mat)
-   if(!color){color=mat.color.clone().convertLinearToSRGB();colors.set(mat,color)}
+   if(!color){color=mat.color.clone().convertLinearToSRGB();colors.set(mat,color)}else if(mat.userData?.dynamicColor)color.copy(mat.color).convertLinearToSRGB();
    const gloss=1-(mat.roughness??.75)
    normal.getNormalMatrix(mesh.matrixWorld)
    model.multiplyMatrices(view,mesh.matrixWorld)

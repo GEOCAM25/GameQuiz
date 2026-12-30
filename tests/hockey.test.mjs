@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {serve,stepRink} from '../arcade/hockey.mjs'
+import {serve,stepRink,hockeyView} from '../arcade/hockey.mjs'
 import {journey} from '../arcade/levels.mjs'
 import {homeHTML} from '../arcade/home.mjs'
 import {personalHTML} from '../arcade/leaderboard.mjs'
@@ -10,6 +10,7 @@ import {recordRoomProgress,readProgress} from '../arcade/progress.mjs'
 import {profileAPI,createMemoryProfileDB} from '../hosting/profiles.mjs'
 
 test('Hockey · goles, bandas y mazos en su mitad',()=>{
+ assert.equal(typeof hockeyView,'function','legacy cache entrypoint still imports the named view');
  for(const d of [-1,1]){
   const g=serve(d)
   Object.assign(g.puck,{x:0,y:78*d,vy:150*d})

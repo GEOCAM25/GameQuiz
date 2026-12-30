@@ -52,3 +52,30 @@ test('Sorteo: exportación conserva acentos y neutraliza fórmulas de planillas'
  assert.equal(raffleText(results),'Sorteo · GameQuiz\n1. María "Peña" · =SUMA(1;2)\n2. @usuario');
  assert.equal(raffleCSV(results),'\ufeff"Puesto";"Nombre";"Premio"\r\n"1";"María ""Peña""";"\'=SUMA(1;2)"\r\n"2";"\'@usuario";""');
 });
+
+import {RAFFLE_MODES,raffleShowPlan,commitRaffleDraw,sanitizeRaffleDraft,emptyRaffleDraft,readRaffleDraft,saveRaffleDraft,RAFFLE_STORAGE_KEY} from '../arcade/raffle-tool.mjs';
+test('Todos los espectáculos se comprometen al mismo resultado sin azar adicional',()=>{
+ const names=Array.from({length:30},(_,i)=>'Persona '+i),prizes=['Uno','Dos'];
+ const expected=drawRaffle(names,2,prizes,fake([29,0]));
+ for(const mode of RAFFLE_MODES){
+  const r=fake([29,0]),plan=raffleShowPlan(names,2,prizes,mode,r);
+  assert.deepEqual(plan.results,expected);assert.equal(r.calls,2);assert.equal(plan.display[plan.winnerIndex],expected[0].name);
+  assert.equal(plan.durationMs,8000);assert.equal(plan.sampled,true);
+  assert.equal(raffleShowPlan(names,2,prizes,mode,fake([29,0]),true).durationMs,500);
+ }
+ assert.throws(()=>raffleShowPlan(names,1,[],'unknown',fake([0])),/desconocido/);
+});
+test('Resultado comprometido persistente antes de animar, historial independiente y compatible con borradores antiguos',()=>{
+ const old={names:'Ana\nBeto\nCata',prizes:'Premio',count:2,results:[]};
+ assert.equal(sanitizeRaffleDraft(old).mode,'wheel');
+ const plan=raffleShowPlan(['Ana','Beto','Cata'],2,['Premio'],'race',fake([1,1]));
+ const committed=commitRaffleDraw(old,plan,1234);
+ assert.deepEqual(committed.results,plan.results);assert.equal(committed.history.length,1);
+ assert.equal(committed.updatedAt,1234);assert.equal(committed.history[0].mode,'race');
+ const edited=sanitizeRaffleDraft({...committed,names:'Otra',count:1});
+ assert.deepEqual(edited.results,[]);assert.deepEqual(edited.history,committed.history);
+ const firstGlobal=globalThis.localStorage;
+ const data=new Map();globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+ try{assert.ok(saveRaffleDraft(committed,{notify:false}));assert.equal(data.size,1);assert.ok(data.has(RAFFLE_STORAGE_KEY));assert.deepEqual(readRaffleDraft(),committed);assert.ok(saveRaffleDraft({...emptyRaffleDraft(),updatedAt:2000},{notify:false}));assert.deepEqual(readRaffleDraft().results,[]);}
+ finally{if(firstGlobal)globalThis.localStorage=firstGlobal;else delete globalThis.localStorage;}
+});

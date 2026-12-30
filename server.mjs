@@ -1,3 +1,8 @@
+import {raffleBackupAPI} from './hosting/raffle-backup.mjs';
+import {lifeHistoryAPI} from './hosting/life-history.mjs';
+import {shoppingAPI,createMemoryShoppingDB,createSQLiteShoppingDB} from './hosting/shopping.mjs';
+import {eventAPI,createMemoryEventDB,createSQLiteEventDB} from './hosting/events.mjs';
+import {pollAPI,createMemoryPollDB,createSQLitePollDB} from './hosting/polls.mjs';
 // Game Quiz 3 · one authoritative process · Node.js 22 or newer · no runtime dependencies.
 import http from 'node:http';
 import {randomBytes,randomInt} from 'node:crypto';
@@ -16,7 +21,7 @@ const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset
 const id=()=>randomBytes(24).toString('base64url');
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>codes[randomInt(codes.length)]).join('');
-export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQLiteProfileDB(new DatabaseSync(':memory:')),secretSantaDB=createMemorySecretSantaDB()}={}){
+export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQLiteProfileDB(new DatabaseSync(':memory:')),secretSantaDB=createMemorySecretSantaDB(),shoppingDB=createMemoryShoppingDB(),eventDB=createMemoryEventDB(),pollDB=createMemoryPollDB()}={}){
  const rooms=new Map(),sessions=new Map(),limits=new Map(),banks=new Map();
  function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));}
  function limited(key,max,span){const n=clock(),l=limits.get(key)||{n:0,t:n};if(n-l.t>span){l.t=n;l.n=0;}l.n++;limits.set(key,l);return l.n>max;}
@@ -30,7 +35,46 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQ
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   try{
    const url=new URL(req.url,'http://localhost'),route=url.pathname;
+   if(route==='/api/life-history'){
+     const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+     const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers});
+     const out=await lifeHistoryAPI(request);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+   }
+   if(route==='/api/raffle-backup'){
+     const parts=[];let size=0;
+     for await(const chunk of req){size+=chunk.length;if(size>512*1024)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
+     const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+     const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(parts)})});
+     const out=await raffleBackupAPI(request,profileDB,clock);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+   }
    if(route.startsWith('/api/')){
+    if(route.startsWith('/api/polls/')){
+      const parts=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>16384)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
+      const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+      // Do not trust caller-provided proxy headers on the standalone Node server.
+      headers.set('CF-Connecting-IP',req.socket.remoteAddress||'local');
+      const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(parts)})});
+      const out=await pollAPI(request,pollDB,clock);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+    }
+    if(route.startsWith('/api/events/')){
+      const parts=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>16384)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
+      const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+      // Do not trust caller-provided proxy headers on the standalone Node server.
+      headers.set('CF-Connecting-IP',req.socket.remoteAddress||'local');
+      const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(parts)})});
+      const out=await eventAPI(request,eventDB,clock);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+    }
+    if(route.startsWith('/api/shopping/')){
+      const parts=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>32768)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
+      const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
+      // Do not trust caller-provided proxy headers on the standalone Node server.
+      headers.set('CF-Connecting-IP',req.socket.remoteAddress||'local');
+      const request=new Request('http://'+(req.headers.host||'localhost')+req.url,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(parts)})});
+      const out=await shoppingAPI(request,shoppingDB,clock);res.writeHead(out.status,Object.fromEntries(out.headers));return res.end(Buffer.from(await out.arrayBuffer()));
+    }
     if(route.startsWith('/api/secret-santa/')){
       const parts=[];let size=0;
       for await(const chunk of req){size+=chunk.length;if(size>16384)return json(res,413,{error:'Solicitud demasiado grande.'});parts.push(chunk);}
@@ -49,7 +93,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQ
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'13.0.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'14.0.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -146,7 +190,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQ
  return {server,rooms,sessions,close:async()=>{clearInterval(interval);clearInterval(pulse);for(const s of sessions.values())s.stream?.end();server.closeAllConnections();await new Promise(r=>server.close(r));}};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const port=Number(process.env.PORT)||3000;const profileSQL=new DatabaseSync(process.env.GAMEQUIZ_PROFILES_DB||path.join(ROOT,'.gamequiz-profiles.sqlite'));const {server}=createGameServer({profileDB:createSQLiteProfileDB(profileSQL),secretSantaDB:createSQLiteSecretSantaDB(profileSQL)});
+ const port=Number(process.env.PORT)||3000;const profileSQL=new DatabaseSync(process.env.GAMEQUIZ_PROFILES_DB||path.join(ROOT,'.gamequiz-profiles.sqlite'));const {server}=createGameServer({profileDB:createSQLiteProfileDB(profileSQL),secretSantaDB:createSQLiteSecretSantaDB(profileSQL),shoppingDB:createSQLiteShoppingDB(profileSQL),eventDB:createSQLiteEventDB(profileSQL),pollDB:createSQLitePollDB(profileSQL)});
  server.on('close',()=>profileSQL.close());
  server.listen(port,'0.0.0.0',()=>{
   console.log(`\n  GAME QUIZ 5 · listo para jugar\n  En este equipo: http://localhost:${port}\n`);

@@ -8,6 +8,7 @@ const seeded=['fruit','tower','odd','cross','blind','trivia','numbers','words','
 // Express score challenges must reproduce a solo round. An online score can
 // depend on opponents and is not a fair target for an unseeded game.
 const canShareMark=(id,match,points)=>!!match&&(!isRush(id)||match.code==='SOLO')&&Number.isSafeInteger(points)&&points>=0&&points<=999999999&&[...seeded,...timed].includes(id)
+const oddRule=match=>match.rush?(match.rush.oddRules??match.rush.socialVersion??1):([1,2].includes(match.settings.rushVersion)?match.settings.rushVersion:3);
 const label=id=>id==='duel'?'Duelo en mesa':MODES.find(g=>g.id===id)?.name
 export function challengeURL(url,id,match,points){
  const u=cleanShareURL(url)
@@ -17,19 +18,19 @@ export function challengeURL(url,id,match,points){
    p.set('marca',points)
    for(const k of ['count','time','difficulty','category'])if(match.settings[k]!=null)p.set(k,match.settings[k])
    if(id==='blind')p.set('blindVariant',match.settings.blindVariant||'rounds');
-   if(match.code==='SOLO'&&seeded.includes(id)){p.set('serie',match.seed);if(['odd','cross'].includes(id))p.set('reglas',match.settings.rushVersion===1?'1':'2');}
+   if(match.code==='SOLO'&&seeded.includes(id)){p.set('serie',match.seed);if(id==='cross'&&match.rush?.crossRules===3){p.set('ruta',match.rush.route);p.set('ritmo',match.rush.pace);}if(id==='tower'&&match.rush?.towerRules===2&&['urban','sunset','orbital'].includes(match.rush.towerStyle))p.set('estilo',match.rush.towerStyle);if(['odd','cross','fruit','tower'].includes(id))p.set('reglas',id==='odd'?String(oddRule(match)):id==='cross'?String(match.rush?(match.rush.crossRules===3?3:match.settings.rushVersion===1?1:2):[1,2].includes(match.settings.rushVersion)?match.settings.rushVersion:3):id==='fruit'&&match.rush?(match.rush.fruitRules===2?'2':'1'):id==='tower'&&match.rush?(match.rush.towerRules===2?'2':'1'):(match.settings.rushVersion===1?'1':'2'));}
  }
  return u.href
 }
 export function parseChallenge(url){
  const p=new URL(url).searchParams,id=p.get('juego')
  if(!label(id))return null
- const config=validSettings({mode:id,count:p.get('count'),time:p.get('time'),difficulty:p.get('difficulty'),category:p.get('category'),blindVariant:p.get('blindVariant')})
+ const config=validSettings({mode:id,count:p.get('count'),time:p.get('time'),difficulty:p.get('difficulty'),category:p.get('category'),blindVariant:p.get('blindVariant'),towerStyle:id==='tower'?p.get('estilo'):null,crossRoute:id==='cross'?p.get('ruta'):null,crossPace:id==='cross'?p.get('ritmo'):null})
  const seed=p.get('serie')
  if(seeded.includes(id)&&/^\d{1,10}$/.test(seed??'')&&+seed<2147483648)config.challengeSeed=+seed
  const mark=p.get('marca')
  if([...timed,...seeded].includes(id)&&/^\d{1,9}$/.test(mark??''))config.target=+mark
- if(['odd','cross'].includes(id)&&config.challengeSeed!=null&&config.target!=null)config.rushVersion=p.get('reglas')==='2'?2:1
+ if(['odd','cross','fruit','tower'].includes(id)&&config.challengeSeed!=null&&config.target!=null)config.rushVersion=['odd','cross'].includes(id)&&p.get('reglas')==='3'?3:p.get('reglas')==='2'?2:1
  return {id,config}
 }
 export async function dare(id,match,points){

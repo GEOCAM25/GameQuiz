@@ -187,3 +187,163 @@ for(const memory of [false,true])test('Teclado Ciego · puesto 21, medallas y pr
  await get('public?name=Prueba%20Sol',{},404)
  assert.equal((await get('leaderboard?mode=blind',{credential})).mine,null)
 })
+
+test('floor achievements are recovered through private profile state and published only as safe aggregates',async t=>{
+ const {db,create,get}=setup(t);
+ const floor=(id,map,ms,extra={})=>row(id,{mode:'floor',accuracy:false,total:1,correct:0,score:300,win:false,detail:'private name and note',floorStats:{map,survivalMs:ms,tiles:45,jumps:5,landings:3,forfeit:false,secret:'private opponent',...extra}});
+ const account=await create('Piso perfil QA',[floor('floor-x','glacier',26000),floor('floor-y','lava',13000)]);
+ const credential=account.credential;
+ const recovered=await get('state',{credential});assert.equal(recovered.rows.length,2);assert.ok(recovered.rows.every(r=>r.floorStats&&r.floorStats.secret===undefined&&r.detail===undefined));
+ const third=floor('floor-z','galaxy',14500),abandoned=floor('floor-abandoned','glacier',60000,{forfeit:true,landings:4});abandoned.win=true;
+ const next=await get('sync',{credential,body:{rows:[third,abandoned]}});assert.equal(next.rows.length,4);
+ assert.equal(next.rows.find(r=>r.id==='floor-abandoned').win,null);
+ const pub=await publicProfile(db,credential),summary=pub.summary.bestGames.find(g=>g.mode==='floor');
+ assert.equal(summary.floorBestMs,26000);assert.equal(summary.floorBestLandings,3);assert.equal(summary.floorMapsCount,3);
+ assert.ok(!JSON.stringify(pub).includes('floor-x')&&!JSON.stringify(pub).includes('private opponent')&&!JSON.stringify(pub).includes('floorMaps"'));
+ await get('state',{},401);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Piso perfil QA',shareProgress:false},revision:next.revision}});
+ assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ assert.equal((await get('state',{credential})).rows.length,4);
+});
+
+test('Corta frutas recovers private harvest fields and exposes only opted-in aggregate medals',async t=>{
+ const {db,create,get}=setup(t),record=(id,cut,bombs,types)=>row(id,{mode:'fruit',accuracy:false,total:1,correct:1,score:cut*50,win:false,detail:'private raw log',fruitStats:{rules:2,total:65,cut,bombs,combo:cut,types,stars:2,burst:4,secret:'private gesture'}});
+ const account=await create('Cosecha perfil QA',[record('fruit-private-a',18,0,6)]),credential=account.credential;
+ const synced=await get('sync',{credential,body:{rows:[record('fruit-private-b',42,2,9)]}});
+ assert.equal(synced.rows.length,2);
+ assert.ok(synced.rows.every(r=>r.fruitStats&&!Object.hasOwn(r.fruitStats,'secret')&&!Object.hasOwn(r,'detail')));
+ const pub=await publicProfile(db,credential),best=pub.summary.bestGames.find(g=>g.mode==='fruit');
+ assert.equal(best.fruitBestCut,42);assert.equal(best.fruitBestSafe,18);assert.equal(best.fruitBestCombo,42);assert.equal(best.fruitBestTypes,9);
+ assert.doesNotMatch(JSON.stringify(pub),/fruit-private|private gesture|"fruitStats"/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Cosecha perfil QA',shareProgress:false},revision:synced.revision}});
+ assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ const recovered=await get('state',{credential});assert.equal(recovered.rows.length,2);assert.equal(recovered.rows.find(r=>r.id==='fruit-private-b').fruitStats.cut,42);
+});
+
+test('tower personal records recover private metrics and expose only safe opt-in aggregate achievements',async t=>{
+ const {db,create,get}=setup(t),record=(id,floors,width,style)=>row(id,{mode:'tower',accuracy:false,total:1,correct:1,score:floors*150,win:false,detail:'private construction log',towerStats:{rules:2,floors,perfect:floors,streak:floors,width,failed:false,precision:98,style,secret:'private coordinates'}});
+ const account=await create('Torre perfil QA',[record('tower-private-a',5,100,'urban')]),credential=account.credential;
+ const sync=await get('sync',{credential,body:{rows:[record('tower-private-b',20,81,'orbital')]}});
+ assert.equal(sync.rows.length,2);assert.ok(sync.rows.every(r=>r.towerStats&&!Object.hasOwn(r.towerStats,'secret')&&!Object.hasOwn(r,'detail')));
+ const pub=await publicProfile(db,credential),g=pub.summary.bestGames.find(g=>g.mode==='tower');
+ assert.equal(g.towerBestHeight,20);assert.equal(g.towerStableWidth,81);assert.equal(g.towerBestStreak,20);assert.equal(g.towerStylesCount,2);
+ assert.doesNotMatch(JSON.stringify(pub),/tower-private|private coordinates|"towerStats"|"towerStyles"/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Torre perfil QA',shareProgress:false},revision:sync.revision}});
+ assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ assert.equal((await get('state',{credential})).rows.find(r=>r.id==='tower-private-b').towerStats.floors,20);
+});
+
+test('Encuentra al diferente guarda métricas acotadas y permite ocultar sus medallas públicas',async t=>{
+ const {db,create,get}=setup(t),record=(id,correct,wrong,themes)=>row(id,{mode:'odd',accuracy:false,total:correct+wrong,correct,score:correct*100,win:false,detail:'private answer locations',oddStats:{rules:3,correct,wrong,streak:correct,clean:correct,bonus:Math.floor(correct/5),themes,fastestMs:500,secret:'private answer positions'}});
+ const account=await create('Detective perfil QA',[record('odd-private-a',8,0,['orbit','garden','machines','treasure'])]),credential=account.credential;
+ const sync=await get('sync',{credential,body:{rows:[record('odd-private-b',16,2,['shapes','numbers','letters','island'])]}});
+ assert.equal(sync.rows.length,2);assert.ok(sync.rows.every(r=>r.oddStats&&!Object.hasOwn(r.oddStats,'secret')&&!Object.hasOwn(r,'detail')));
+ const pub=await publicProfile(db,credential),g=pub.summary.bestGames.find(g=>g.mode==='odd');
+ assert.equal(g.oddBestCorrect,16);assert.equal(g.oddBestStreak,16);assert.equal(g.oddBestBonus,3);assert.equal(g.oddBestAccuracy,100);assert.equal(g.oddFamilyCount,8);
+ assert.doesNotMatch(JSON.stringify(pub),/odd-private|private answer|"oddStats"|"oddFamilies"/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Detective perfil QA',shareProgress:false},revision:sync.revision}});
+ assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ const recovered=await get('state',{credential});assert.equal(recovered.rows.length,2);assert.equal(recovered.rows.find(r=>r.id==='odd-private-b').oddStats.accuracy,89);
+});
+
+test('vote sync retains safe aggregate participation even if interrupted, clamps untrusted fields, supports private profiles',async t=>{
+ const {db,create,get}=setup(t),record=(id,voted,rounds,pack,forfeit=false)=>row(id,{mode:'vote',kind:'online',accuracy:true,total:999,correct:999,score:99999,win:true,detail:'private ballots',final:true,voteStats:{rules:3,pack,rounds,voted,forfeit,ballots:[{by:'secret',targetId:'private'}]}});
+ const a=await create('Pandilla perfil QA',[record('vote-private-a',8,8,'chile')]),credential=a.credential;
+ const sync=await get('sync',{credential,body:{rows:[record('vote-private-b',4,4,'familia'),record('vote-private-c',2,2,'mix',true),record('vote-private-d',0,4,'fiesta')] }});
+ assert.equal(sync.rows.length,4);assert.ok(sync.rows.every(v=>!Object.hasOwn(v,'detail')&&v.win===null&&v.accuracy===false&&v.score===10*v.correct));
+ const interrupted=sync.rows.find(v=>v.id==='vote-private-c');assert.equal(interrupted.completed,false);assert.equal(interrupted.voteStats.forfeit,true);assert.equal(interrupted.score,20);
+ assert.ok(sync.rows.every(v=>v.voteStats&&!Object.hasOwn(v.voteStats,'ballots')));
+ const pub=await publicProfile(db,credential),g=pub.summary.bestGames.find(v=>v.mode==='vote');assert.equal(g.voteTotalParticipations,12);assert.equal(g.voteBestComplete,8);assert.equal(g.votePackCount,2);assert.equal(g.completed,2);assert.equal(g.wins,0);
+ assert.doesNotMatch(JSON.stringify(pub),/vote-private|private ballots|"voteStats"|"votePacks"|"ballots"/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Pandilla perfil QA',shareProgress:false},revision:sync.revision}});assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ const recovery=await get('state',{credential});assert.equal(recovery.rows.find(v=>v.id==='vote-private-c').voteStats.voted,2);
+});
+
+test('snake-duel profile persists structured records with privacy, no victory on forfeit, and opt-out',async t=>{
+ const {db,create,get}=setup(t),record=(id,theme,food,gold,lives,steps,forfeit=false)=>row(id,{mode:'snake-online',kind:'online',final:true,total:1,accuracy:false,score:food*10,win:true,detail:'private rival',serpentStats:{rules:2,theme,speed:'normal',food,gold,lives,length:food+4,steps,walls:8,forfeit,opponent:'secret player'}});
+ const a=await create('Serpiente perfil QA',[record('snake-private-a','neon',12,3,3,70)]),credential=a.credential;
+ const sync=await get('sync',{credential,body:{rows:[record('snake-private-b','ruins',9,1,2,55),record('snake-private-c','oasis',20,2,1,80),record('snake-private-forfeit','oasis',99,9,3,90,true)]}});
+ assert.equal(sync.rows.length,4);assert.ok(sync.rows.every(r=>r.serpentStats&&!Object.hasOwn(r.serpentStats,'opponent')&&!Object.hasOwn(r,'detail')));
+ const stopped=sync.rows.find(r=>r.id==='snake-private-forfeit');assert.equal(stopped.completed,false);assert.equal(stopped.win,null);
+ const pub=await publicProfile(db,credential),g=pub.summary.bestGames.find(g=>g.mode==='snake-online');
+ assert.equal(g.serpentBestFood,20);assert.equal(g.serpentGold,6);assert.equal(g.serpentMapCount,3);assert.equal(g.serpentFlawless,true);
+ assert.doesNotMatch(JSON.stringify(pub),/snake-private|secret player|serpentStats|serpentMaps/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Serpiente perfil QA',shareProgress:false},revision:sync.revision}});assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ const recovered=await get('state',{credential});assert.equal(recovered.rows.find(r=>r.id==='snake-private-c').serpentStats.food,20);
+});
+
+test('Cross v3 cloud records expose only aggregate course medals, preserve forfeit and respect hiding',async t=>{
+ const {db,create,get}=setup(t),record=(id,route,ms,misses,forfeit=false)=>row(id,{mode:'cross',kind:'online',final:true,total:1,accuracy:false,score:4400,win:true,detail:'private rival',crossStats:{rules:3,route,pace:'normal',best:24,misses,safe:30,road:14,river:8,near:2,checkpoint:20,clean:20,finishMs:ms,forfeit,coordinates:'private location'}});
+ const a=await create('Cruce perfil QA',[record('cross-private-a','lagoon',25000,0)]),credential=a.credential;
+ const sync=await get('sync',{credential,body:{rows:[record('cross-private-b','boulevard',28000,2),record('cross-private-c','festival',31000,1),record('cross-private-forfeit','festival',10000,0,true)]}});
+ assert.equal(sync.rows.length,4);assert.ok(sync.rows.every(r=>!Object.hasOwn(r,'detail')&&!Object.hasOwn(r.crossStats,'coordinates')));
+ const stopped=sync.rows.find(r=>r.id==='cross-private-forfeit');assert.equal(stopped.completed,false);assert.equal(stopped.win,null);
+ const pub=await publicProfile(db,credential),g=pub.summary.bestGames.find(x=>x.mode==='cross');
+ assert.equal(g.crossRouteCount,3);assert.equal(g.crossFastestMs,25000);assert.equal(g.crossFlawless,true);assert.equal(g.crossSafe,90);
+ assert.doesNotMatch(JSON.stringify(pub),/cross-private|private location|crossStats|crossRoutes/);
+ const hidden=await get('sync',{credential,body:{profile:{name:'Cruce perfil QA',shareProgress:false},revision:sync.revision}});assert.equal(hidden.profile.shareProgress,false);assert.equal((await publicProfile(db,credential)).summary,null);
+ assert.equal((await get('state',{credential})).rows.find(r=>r.id==='cross-private-a').crossStats.finishMs,25000);
+});
+
+test('Fórmula D1 validates impossible times, preserves real aggregates and private track history',async t=>{
+ const {db,create,get}=setup(t),make=(id,track,mode,laps,timeMs,bestLapMs,position,cleanLaps)=>row(id,{mode:'formula',final:true,kind:'solo',score:999999,total:99,win:true,accuracy:true,detail:'private race',formulaStats:{rules:2,participated:true,mode,difficulty:'normal',track,cup:false,laps,timeMs,bestLapMs,position,cleanLaps,collisions:0,offMs:0,peakKmh:320,boostMs:1500,overtakes:2,opponents:mode==='time'?0:5,sectors:[7000,7000,bestLapMs-14000],coordinates:[10,20]}});
+ const crono=make('gp-private-time',0,'time',1,22000,22000,1,1),win=make('gp-private-win',1,'standard',3,70500,23000,1,3),loss=make('gp-private-loss',2,'sprint',1,25000,25000,2,1),endurance=make('gp-private-endurance',3,'endurance',5,115500,22000,1,5);
+ const fake=make('gp-fake',0,'time',1,1000,1000,1,1),account=await create('Piloto QA',[crono,win,loss,endurance,fake]);
+ assert.equal(account.rows.length,4);assert.equal(account.rows.find(r=>r.id===crono.id).win,null);assert.equal(account.rows.find(r=>r.id===loss.id).win,false);
+ for(const v of account.rows){assert.ok(v.score<3000);assert.equal(v.total,v.formulaStats.laps);assert.equal(v.accuracy,false);assert.equal(v.detail,undefined);assert.equal(v.formulaStats.coordinates,undefined)}
+ const pub=await publicProfile(db,account.credential),g=pub.summary.bestGames.find(x=>x.mode==='formula');assert.equal(g.formulaWins,2);assert.equal(g.formulaTrackCount,4);assert.equal(g.formulaCleanRace,true);assert.equal(g.formulaPeak,320);assert.doesNotMatch(JSON.stringify(pub),/gp-private|coordinates|formulaTracks|formulaStats/);
+ const privateState=await get('sync',{credential:account.credential,body:{profile:{name:'Piloto QA',shareProgress:false},revision:account.revision}});
+ assert.equal(privateState.profile.shareProgress,false);assert.equal((await publicProfile(db,account.credential)).summary,null);assert.equal((await get('state',{credential:account.credential})).rows.length,4);
+});
+
+test('Retro solo D1 keeps three mode aggregates, no invented win or unrelated duel rewrite',async t=>{
+ const {db,create,get}=setup(t);
+ const make=(id,mode,reason,wraps=0)=>row(id,{mode:'snake',final:true,kind:'solo',score:8000,total:100,win:true,accuracy:true,detail:'private retro note',snakeRetroStats:{rules:2,mode,difficulty:'normal',points:70,bonusPoints:0,eaten:5,gold:1,stars:0,ice:0,bestCombo:1,steps:90,turns:25,wallsAdded:0,length:9,wraps,won:false,reason,participated:true,coordinates:[42]}});
+ const rows=[make('retro-classic','classic','edge'),make('retro-wrap','wrap','body',2),make('retro-maze','maze','wall'),row('old-local-duel',{mode:'snake',kind:'shared',total:18,score:0,win:null,final:true})];
+ const malformed=make('fake-retro','wrap','edge',0),a=await create('Retro D1 QA',[...rows,malformed]);assert.equal(a.rows.length,4);
+ const modern=a.rows.filter(v=>v.snakeRetroStats);assert.equal(modern.length,3);assert.ok(modern.every(v=>v.win===null&&v.score===70&&v.total===5&&v.accuracy===false&&!Object.hasOwn(v.snakeRetroStats,'coordinates')));
+ const local=a.rows.find(v=>v.id==='old-local-duel');assert.equal(local.kind,'shared');assert.equal(local.total,18);assert.equal(local.snakeRetroStats,undefined);
+ const pub=await publicProfile(db,a.credential),g=pub.summary.bestGames.find(x=>x.mode==='snake');assert.equal(g.retroModeCount,3);assert.equal(g.retroGold,3);assert.equal(g.retroBest,5);assert.equal(g.wins,0);assert.doesNotMatch(JSON.stringify(pub),/retro-classic|retro-wrap|retro-maze|coordinates|snakeRetroStats|retroModes/);
+ await get('sync',{credential:a.credential,body:{profile:{name:'Retro D1 QA',shareProgress:false},revision:a.revision}});assert.equal((await publicProfile(db,a.credential)).summary,null);assert.equal((await get('state',{credential:a.credential})).rows.length,4);
+});
+
+test('Dibujo sorpresa: recuperación real, dos cuentas, deduplicación y privacidad sin vectores en memoria y D1',async t=>{
+ for(const memory of [true,false]){
+  const {db,create,get}=setup(t,{memory}),a=await create('Arte A'),b=await create('Arte B');
+  const id='partes:obra-privada-1234',stats={rules:2,lesson:11,parts:7,strokes:40,colors:7,points:700,completed:true,layers:['vector privado ficticio'],image:'png privado ficticio'};
+  const drawing=row(id,{mode:'partes',score:99999,total:99,streak:99,correct:99,win:true,partsStats:stats,accuracy:true,layers:['vector privado ficticio']});
+  await get('sync',{credential:a.credential,body:{rows:[drawing,drawing]}});
+  const restored=await get('state',{credential:a.credential}),other=await get('state',{credential:b.credential});
+  assert.equal(other.rows.length,0);assert.equal(restored.rows.length,1);const r=restored.rows[0];assert.equal(r.score,700);assert.equal(r.total,7);assert.equal(r.streak,0);assert.equal(r.win,null);assert.equal(r.partsStats.colors,7);assert.equal(r.partsStats.layers,undefined);assert.equal(r.partsStats.image,undefined);assert.equal(r.layers,undefined);
+  const pub=await publicProfile(db,a.credential),g=pub.summary.bestGames[0];assert.equal(g.partsWorks,1);assert.equal(g.partsLessonCount,1);assert.equal(g.partsLessons,undefined);assert.ok(!JSON.stringify(pub).includes(id));assert.ok(!JSON.stringify(pub).includes('privado ficticio'));
+  await get('sync',{credential:a.credential,body:{profile:{name:'Arte A',shareProgress:false},revision:restored.revision,rows:[drawing]}});
+  assert.equal((await publicProfile(db,a.credential)).summary,null);assert.equal((await get('state',{credential:a.credential})).rows.length,1)
+ }
+})
+
+test('Worker publicado empaquetado: Dibujo sorpresa sincroniza métrica válida y rechaza contenido privado',async t=>{
+ const {default:worker}=await import('../dist/server/index.js'),{db}=setup(t);
+ const call=async(route,body,credential)=>{
+  const response=await worker.fetch(new Request('https://game.local/api/profile/'+route,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.241','Content-Type':'application/json',...(credential?{Authorization:'Bearer '+credential}:{})},body:body?JSON.stringify(body):undefined}),{DB:db});
+  return {status:response.status,value:await response.json()}
+ };
+ const account=await call('create',{name:'Artista Worker QA',rows:[]});assert.equal(account.status,201);
+ const credential=account.value.credential,id='partes:obra-worker-1111';
+ const drawing=row(id,{mode:'partes',score:700,total:7,win:null,accuracy:false,partsStats:{rules:2,lesson:9,parts:7,strokes:14,colors:7,points:700,completed:true,image:'NO_SYNCHRONIZE'}});
+ const sync=await call('sync',{rows:[drawing,drawing]},credential);assert.equal(sync.status,200);assert.equal(sync.value.rows.length,1);assert.equal(sync.value.rows[0].partsStats.strokes,14);assert.equal(sync.value.rows[0].partsStats.image,undefined);
+ const recovered=await call('state',null,credential);assert.equal(recovered.status,200);assert.equal(recovered.value.summary.bestGames[0].partsWorks,1);assert.equal(recovered.value.rows[0].score,700)
+})
+
+test('Worker empaquetado Duelo de pinceles: puntos normalizados, recuperación y privacidad de dibujo y notas',async t=>{
+ const {default:worker}=await import('../dist/server/index.js'),{db}=setup(t);
+ async function call(route,body,credential){
+  const response=await worker.fetch(new Request('https://game.local/api/profile/'+route,{method:body?'POST':'GET',headers:{'CF-Connecting-IP':'192.0.2.242','Content-Type':'application/json',...(credential?{Authorization:'Bearer '+credential}:{})},body:body?JSON.stringify(body):undefined}),{DB:db});
+  return {status:response.status,value:await response.json()}
+ }
+ const account=await call('create',{name:'Pincel Worker QA',rows:[]});assert.equal(account.status,201);const credential=account.value.credential;
+ const stats={rules:2,model:4,artists:3,ballots:3,count:2,sum:9,strokes:19,voted:true,win:true,points:900,completed:true,lines:['NO_SYNC'],notes:[5,4,0],author:'NO_SYNC'};
+ const drawing=row('gallery-worker',{mode:'galeria',kind:'online',score:999999,correct:999,streak:99,total:99,win:false,accuracy:true,galleryStats:stats,lines:['NO_SYNC']});
+ const r=await call('sync',{rows:[drawing,drawing]},credential);assert.equal(r.status,200);assert.equal(r.value.rows.length,1);assert.equal(r.value.rows[0].score,900);assert.equal(r.value.rows[0].total,1);assert.equal(r.value.rows[0].win,true);assert.equal(r.value.rows[0].galleryStats.lines,undefined);assert.equal(r.value.rows[0].galleryStats.notes,undefined);
+ const restored=await call('state',null,credential);assert.equal(restored.value.summary.bestGames[0].galleryBest,450);assert.equal(restored.value.summary.bestGames[0].galleryModels,undefined);assert.equal(restored.value.rows[0].score,900);
+ const pub=await publicProfile(db,credential);assert.equal(pub.summary.bestGames[0].galleryWorks,1);assert.ok(!JSON.stringify(pub).includes('NO_SYNC'));assert.ok(!JSON.stringify(pub).includes('gallery-worker'))
+})

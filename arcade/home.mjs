@@ -25,7 +25,7 @@ export function favorite(id) {
   return on
 }
 
-export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id==='snake-online'?'snake':id)+'.webp'
+export const coverPath=id=>'arcade/media/'+(id==='duel-online'?'duel':id)+'.webp'
 const aliases={bomb:'bomba patata caliente pasar supervivencia',crown:'corona persecucion atrapar rey',floor:'piso plataforma lava baldosas caer',fruit:'cortar fruta ninja deslizar combos',tower:'torre apilar bloques',odd:'diferencia distinto emoji buscar intruso',vote:'amigos votar preguntas fiesta',cross:'ranita rana cruzar calle carretera rio',domino:'dominó chancho doble fichas mesa puntos',hockey:'hockey de mesa air tejo disco aire dos jugadores',blind:'teclado ciego escribir mecanografia qwerty palabras frases rapidez',formula:'formula 1 f1 carreras autos monoplazas',snake:'culebra snake nokia viborita',partes:'dibujar por partes pasos dibujo',galeria:'concurso dibujo dibujos dibujar votar arte',football:'futbol pelota soccer',motor:'carreras autos kart',race:'carreras obstaculos',pool:'billar',bowling:'bolos',cruci:'crucigrama',golf:'golf',stroop:'colores',bachillerato:'stop',words:'ingles',karaoke:'musica cantar',numbers:'matematica',balance:'matematica',trivia:'preguntas'}
 const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 function title(id){return names[id]||(id==='duel'?'Duelo en mesa':MODES.find(m=>m.id===id).name)}

@@ -1,6 +1,9 @@
+import {galleryStatsOf,galleryProgressDetail,galleryLocalOwner,galleryNameKey} from './gallery-progress.mjs'
+import {galleryModernView} from './gallery-modern-view.mjs'
+import {partsModernView} from './parts-view-modern.mjs'
 import {artHistory,artPoint} from './art-history.mjs'
 import {models,LIMIT,validArt,startGallery,galleryAction,galleryPublic} from './art-game.mjs'
-import {esc,toast,storage} from './ui.mjs'
+import {esc,toast,storage,modal} from './ui.mjs'
 import {Audio} from './audio.mjs'
 
 const colors=['#23223d','#eb4056','#ff9435','#ffd539','#2db674','#2298ec','#854cee','#ed65ad','#ffffff']
@@ -114,65 +117,14 @@ function downloadPaper(canvas){
  const ctx=out.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,640);ctx.drawImage(canvas,0,0)
  const a=document.createElement('a');a.download='Mi-dibujo-GameQuiz.png';a.href=out.toDataURL();a.click()
 }
-const lessons=[
- ['Gatito','🐱',['Dos ojos curiosos|Uno a cada lado, un poco más arriba del centro.','Una nariz pequeña|Un triángulo invertido en el centro.','Una boca feliz|Dos curvas justo debajo de la nariz.','La cabeza|Un óvalo grande que rodee todo el centro.','Las orejas|Dos triángulos arriba, uno a cada lado.','Los bigotes|Tres líneas a cada lado de la cara.','Un toque personal|Ponle rayas, un lazo o una corona.']],
- ['Robot','🤖',['Ojos luminosos|Dos cuadrados a media altura.','Boca de metal|Una rejilla ancha debajo del centro.','Cabeza|Un rectángulo grande con esquinas redondas.','Antena|Una línea arriba, rematada con una bolita.','Auriculares|Dos círculos en los extremos izquierdo y derecho.','Botones|Tres botones de colores en la frente.','Cuello|Un pequeño resorte en el borde de abajo.']],
- ['Paisaje','🌋',['Las montañas|Dibuja dos cumbres en el centro.','El sol|Un círculo en la esquina superior derecha.','Las nubes|Unas curvas en la parte alta.','El lago|Un óvalo que ocupe la parte de abajo.','Un velero|Un barquito pequeño en el tercio inferior.','El bosque|Tres pinos en la orilla izquierda.','El cielo|Añade aves o un arcoíris arriba.']],
- ['Perrito','🐶',['Dos ojos|Dos círculos arriba del centro.','Nariz|Un óvalo bajo los ojos.','Hocico|Dos curvas cerca de la nariz.','Cabeza|Una forma redonda alrededor.','Orejas|Dos formas largas a ambos lados.','Cuerpo|Un óvalo debajo de la cara.','Detalle|Agrega collar, manchas o una pelota.']],
- ['Cohete','🚀',['Ventana|Un círculo cerca del centro superior.','Cabina|Un cuerpo largo y puntiagudo.','Alas|Dos triángulos en la parte inferior.','Motor|Un rectángulo debajo del cohete.','Fuego|Llamas ondulantes que salen del motor.','Estrellas|Puntos y estrellas alrededor.','Planeta|Un planeta al fondo con anillos.']],
- ['Monstruo','👾',['Tres ojos|Alinea tres ojos grandes a media altura.','Una sonrisa|Un arco ancho en la mitad inferior.','Colmillos|Dientes puntiagudos bajo el centro.','Silueta|Un cuerpo peludo que ocupe casi todo el papel.','Cuernos|Dos espirales en la parte superior.','Patitas|Cuatro patas cortas en el borde inferior.','Manchas|Reparte manchas de colores por el cuerpo.']]
-]
-export function partsView(root,{exit,record,reduced}){
- let n=0,steps=[],index=0,read,stop
- const draftKey=i=>'gq-steps-v1-'+i
- function draft(i){
-   const d=storage.get(draftKey(i),null)
-   return Number.isInteger(d?.index)&&d.index>=0&&d.index<7&&Array.isArray(d.steps)&&d.steps.length===7&&d.steps.every(layer=>Array.isArray(layer)&&(!layer.length||validArt(layer)))&&d.steps.slice(0,d.index).every(validArt)?d:null
- }
- const $=s=>root.querySelector(s)
- function page(html){
-   stop?.()
-   root.innerHTML=`<section class="art-screen parts"><div class="atelier"><header><button data-out aria-label="Salir del dibujo">×</button><b>Dibujo sorpresa</b><span>${steps.length?lessons[n][1]:'✎'}</span></header>${html}</div></section>`
-   $('[data-out]').onclick=exit
- }
- function menu(){
-   steps=[];index=0
-   page(`<div class="art-welcome"><h1>¿Qué dibujamos?</h1><p>Cada paso se oculta al avanzar. Juntamos las siete partes al final. Puedes salir y continuar en este dispositivo.</p></div><div class="lesson-grid">${lessons.map(([name,icon],i)=>`<button data-lesson="${i}"><span>${icon}</span>${name}${draft(i)?`<small>Seguir · paso ${draft(i).index+1}</small>`:''}</button>`).join('')}</div>`)
-   root.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{n=+b.dataset.lesson;const saved=draft(n);index=saved?.index||0;steps=saved?.steps||Array.from({length:7},()=>[]);step()})
- }
- function step(){
-   const [title,help]=lessons[n][2][index].split('|')
-   page(`<div class="step-meter">Paso ${index+1} de 7 <span>${steps.map((_,i)=>`<i class="${i<=index?'on':''}"></i>`).join('')}</span></div><h1>${title}</h1><p>${help}</p>${padHTML()}<div class="art-actions"><button id="back">Atrás</button><button class="art-go" id="more">${index===6?'Revelar dibujo':'Siguiente'}</button></div>`)
-   read=editor($('.atelier'),steps[index],lines=>{steps[index]=lines;$('#more').disabled=!validArt(lines)
-     if(steps.some(validArt)){
-       const copy=steps.map(x=>validArt(x)?x:[])
-       storage.set(draftKey(n),{index,steps:copy})
-     }else storage.remove(draftKey(n))
-   })
-   $('#back').onclick=()=>{if(index===0)menu();else{index--;step()}}
-   $('#more').onclick=()=>{steps[index]=read();if(++index<7)step();else finish()}
- }
- function finish(){
-   storage.remove(draftKey(n))
-   record(700,7,lessons[n][0]+' · 7 partes')
-   page(`<h1>¡Tu obra completa!</h1><p>${lessons[n][0]} · Siete partes en un lienzo</p>${board}<div class="art-actions"><button id="again">Repetir montaje</button><button id="save">Guardar PNG</button><button data-dare="partes">Compartir juego</button></div><button class="art-go" id="another">Otro dibujo</button>`)
-   const cv=$('.paper')
-   function reveal(){
-     stop?.();$('#save').disabled=true
-     stop=replayPaper(cv,steps,reduced?0:3600,()=>{$('#save').disabled=false;Audio.sfx('win')})
-   }
-   $('#save').onclick=()=>downloadPaper(cv);$('#again').onclick=reveal;$('#another').onclick=menu;reveal()
- }
- menu()
- return {destroy(){stop?.()}}
-}
+export function partsView(root,options){return partsModernView(root,options)}
 
 // The reference never contains player input. A common square composition is
 // used for the selection cards, enlarged preview, drawing and judging.
 function reference(i){
  return `<span class="model-art${i>=9?' trip':''}" style="--x:${i%3*50}%;--y:${Math.floor(i%9/3)*50}%" role="img" aria-label="${models[i]}"></span>`
 }
-export function galleryView(root,initial,{send,onExit,now}){
+function legacyGalleryView(root,initial,{send,onExit,now}){
  let s=initial,signature='',timer,read,draftKey,auto=false,busy=false,notes=[],stopReplay
  const $=q=>root.querySelector(q)
  const local=s.code==='SOLO'
@@ -284,36 +236,43 @@ export function galleryView(root,initial,{send,onExit,now}){
  return {update,destroy(){clearInterval(timer);stopReplay?.();if(draftKey&&s.gallery?.submitted)storage.set(draftKey,null)}}
 }
 
-export function passGallery(root,{exit,record}){
+export function galleryView(root,initial,options){return initial.gallery?.rules===2?galleryModernView(root,initial,options):legacyGalleryView(root,initial,options)}
+
+export function passGallery(root,{exit,record,reduced=false,profile}){
  let inner,room,actor,names
+ const nameKey=galleryNameKey
+ function safeExit(){const d=modal('¿Salir del concurso?','<p>La ronda local terminará. Los dibujos que aún no se han revelado no se conservarán.</p><div class="dialog-actions"><button id="gallery-stay" class="btn btn-outline">Seguir jugando</button><button id="gallery-leave-ok" class="btn btn-danger">Salir</button></div>');d.querySelector('#gallery-stay').onclick=()=>d.close();d.querySelector('#gallery-leave-ok').onclick=()=>{d.close();exit()}}
  function setup(){
    inner?.destroy()
-   root.innerHTML=`<section class="art-screen gallery"><div class="atelier"><header><button id="out">×</button><b>Un teléfono para todos</b></header><h1>¿Quiénes dibujan?</h1><p>Escribe de 2 a 8 nombres, uno por línea. El primero elige el modelo.</p><textarea rows="6" aria-label="Nombres">Jugador 1
-Jugador 2</textarea><button class="art-go">Comenzar</button></div></section>`
+   root.innerHTML=`<section class="art-screen gallery-v2"><div class="gallery-desk"><header class="gallery-head"><button id="out" aria-label="Salir del concurso">×</button><div><b>Duelo de pinceles</b><small>UN TELÉFONO PARA TODOS</small></div><span>🎨</span></header><div class="gallery-local"><h1>¿Quiénes dibujan?</h1><p>De 2 a 8 artistas, un nombre por línea. El primero elige el modelo.</p><textarea rows="6" aria-label="Nombres">${esc((names||['Jugador 1','Jugador 2']).join('\n'))}</textarea><button class="gallery-primary art-go">Comenzar</button></div></div></section>`
    root.querySelector('#out').onclick=exit
    root.querySelector('.art-go').onclick=()=>{
      names=root.querySelector('textarea').value.split('\n').map(x=>x.trim().slice(0,20)).filter(Boolean)
-     if(names.length<2||names.length>8||new Set(names.map(x=>x.toLowerCase())).size!==names.length)return toast('Usa entre 2 y 8 nombres diferentes.')
+     if(names.length<2||names.length>8||new Set(names.map(nameKey)).size!==names.length)return toast('Usa entre 2 y 8 nombres diferentes.')
      room={code:'SOLO',hostId:'p0',settings:{mode:'galeria'},players:names.map((name,i)=>({name,id:'p'+i,connected:true}))}
      startGallery(room,Date.now());show(0)
    }
  }
  function show(i){
    inner?.destroy();actor=room.players[i]
-   inner=galleryView(root,{...room,me:actor.id,gallery:galleryPublic(room,actor.id)},{send,onExit:exit,now:Date.now})
+   inner=galleryView(root,{...room,me:actor.id,gallery:galleryPublic(room,actor.id)},{send,onExit:room.phase==='results'?exit:safeExit,now:Date.now,reduced})
  }
  async function send(a){
-   if(a.type==='replay'){setup();return}
+   if(a.type==='replay'){if(a.same){startGallery(room,Date.now());show(0)}else setup();return}
    galleryAction(room,actor,a,Date.now())
    if(a.kind==='pick'){show(0);return}
    if(room.phase==='results'){
-     if(room.gallery.rank.length)record(0,1,'Concurso compartido · '+names.length+' artistas','shared')
+     if(room.gallery.outcome==='voted'){
+     const owner=galleryLocalOwner(room.players,profile?.name),stats=owner?galleryStatsOf({...room,me:owner.id,gallery:galleryPublic(room,owner.id)}):null;
+     if(stats)record(stats.points,1,galleryProgressDetail(stats),'shared',stats.win,stats,room.rounds[0].id);
+     else record(0,1,'Concurso compartido · '+names.length+' artistas','shared',null,null,room.rounds[0].id)
+    }
      show(0);return
    }
    inner.destroy()
    const next=(names.indexOf(actor.name)+1)%names.length
-   root.innerHTML=`<section class="art-screen gallery"><div class="atelier"><h1>Pásale el teléfono a ${esc(names[next])}</h1><p>${room.phase==='art-draw'?'Dibuja sin mostrar tu obra.':'¡Hora de votar! Las notas son privadas.'}</p><button class="art-go">Estoy listo</button><button id="leave">Salir del concurso</button></div></section>`
-   root.querySelector('#leave').onclick=exit;root.querySelector('.art-go').onclick=()=>show(next)
+   root.innerHTML=`<section class="art-screen gallery-v2"><div class="gallery-desk"><div class="gallery-local gallery-pass"><span aria-hidden="true">🤝</span><h1>Pásale el teléfono a ${esc(names[next])}</h1><p>${room.phase==='art-draw'?'Dibuja sin mostrar tu obra.':'¡Hora de votar! Las notas son privadas.'}</p><button class="gallery-primary art-go">Estoy listo</button><button id="leave">Salir del concurso</button></div></div></section>`
+   root.querySelector('#leave').onclick=safeExit;root.querySelector('.art-go').onclick=()=>show(next)
  }
  setup()
  return {destroy(){inner?.destroy()}}

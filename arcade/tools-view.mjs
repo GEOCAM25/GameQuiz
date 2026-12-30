@@ -1,3 +1,10 @@
+import {renderLifeTool} from "./life-tool.mjs";
+import {renderCountdownTool} from './countdown-tool.mjs';
+import {renderShoppingTool} from './shopping-tool.mjs';
+import {renderPdfTool} from './pdf-tool.mjs';
+import {renderScannerTool} from './scanner-tool.mjs';
+import {renderEventTool} from './event-tool.mjs';
+import {renderPollTool} from './poll-tool.mjs';
 import {renderDiceTool} from './dice-tool.mjs';
 import {renderWheelTool} from './wheel-tool.mjs';
 import {renderRaffleTool} from './raffle-tool.mjs';
@@ -14,16 +21,23 @@ import {cleanShareURL,sharePayload} from './share.mjs';
 const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
 
 export const TOOL_CATALOG=Object.freeze([
+ {id:'vida',new:true,title:'Tu historia de vida',desc:'Descubre tu edad, estadísticas y qué pasó el día que naciste.',kind:'Parcial sin conexión',cover:'tool-life.svg',keywords:'nacimiento edad historia natal estadísticas curiosidades efemérides noticias'},
+ {id: 'encuestas', new:true, title: 'Encuestas', desc: 'Crea votaciones y comparte el resultado en vivo.', kind: 'En línea', cover: 'tool-poll.svg', keywords: 'votos opciones preguntas'},
+ {id: 'eventos', new:true, title: 'Organizador de eventos', desc: 'Invita a tu grupo y recibe confirmaciones de asistencia.', kind: 'En línea', cover: 'tool-event.svg', keywords: 'asistencia confirmar agenda reuniones invitados'},
+ {id: 'escaner', new:true, title: 'Escáner de documentos', desc: 'Escanea, recorta y convierte varias fotos en PDF.', kind: 'Sin conexión', cover: 'tool-scanner.svg', keywords: 'fotos documentos escaner camara perspectiva digitalizar'},
+ {id: 'pdf', new:true, title: 'Herramientas PDF', desc: 'Une, separa, ordena y gira páginas de documentos.', kind: 'Sin conexión', cover: 'tool-pdf.svg', keywords: 'pdf unir separarlos páginas archivos documentos'},
+ {id: 'compras', new:true, title: 'Lista de compras', desc: 'Comparte tu lista y marca productos entre todos.', kind: 'En línea', cover: 'tool-shopping.svg', keywords: 'supermercado productos lista compras grupo carrito'},
+ {id: 'contador', new:true, title: 'Contador de días', desc: 'Cuenta los días para tus fechas importantes y compártelas.', kind: 'Sin conexión', cover: 'tool-countdown.svg', keywords: 'cumpleaños aniversario vacaciones fecha cuenta regresiva dias'},
  {id:'qr',title:'Generador QR',desc:'Enlaces, textos y códigos para copiar.',kind:'Sin conexión',cover:'tool-qr.svg',keywords:'codigo escanear url'},
  {id:'invitacion',title:'Invitaciones',desc:'Tarjetas animadas para tus eventos.',kind:'Sin conexión',cover:'tool-invitation.svg',keywords:'cumpleaños carta fiesta boda'},
  {id:'amigo-secreto',title:'Amigo secreto',desc:'Sorteos con un código privado por persona.',kind:'En línea',cover:'tool-secret.svg',keywords:'regalo sorteo nombres navidad'},
  {id:'dados',title:'Dados 3D',desc:'Lanza hasta tres dados al mismo tiempo.',kind:'Sin conexión',cover:'tool-dice.svg',keywords:'azar lanzar decidir mesa'},
- {id:'ruleta',new:true,title:'Ruleta de decisiones',desc:'Agrega opciones, gira y deja que el azar elija.',kind:'Sin conexión',cover:'tool-wheel.svg',keywords:'ruleta sorteo azar decisiones'},
- {id:'sorteos',new:true,title:'Sorteos y premios',desc:'Elige ganadores al azar sin repetir.',kind:'Sin conexión',cover:'tool-raffle.svg',keywords:'sorteo rifas premios nombres'},
- {id:'gastos',new:true,title:'Dividir gastos',desc:'Calcula quién debe pagar y cuánto, en CLP.',kind:'Sin conexión',cover:'tool-expenses.svg',keywords:'pesos chilenos dinero cuenta dividir gastos amigos'},
- {id:'torneos',new:true,title:'Torneos y marcadores',desc:'Arma llaves y registra los resultados.',kind:'Sin conexión',cover:'tool-tournament.svg',keywords:'campeonato campeonato cup eliminacion futbol'},
- {id:'cronometro',new:true,title:'Cronómetro y temporizador',desc:'Mide tiempos, vueltas y cuenta regresiva.',kind:'Sin conexión',cover:'tool-timer.svg',keywords:'reloj alarma cronometro temporizador'},
- {id:'memes',new:true,title:'Memes y stickers',desc:'Crea imágenes divertidas y compártelas.',kind:'Sin conexión',cover:'tool-meme.svg',keywords:'foto imagen png pegatinas editar texto'}
+ {id:'ruleta',title:'Ruleta de decisiones',desc:'Agrega opciones, gira y deja que el azar elija.',kind:'Sin conexión',cover:'tool-wheel.svg',keywords:'ruleta sorteo azar decisiones'},
+ {id:'sorteos',title:'Sorteos y premios',desc:'Elige ganadores al azar sin repetir.',kind:'Sin conexión',cover:'tool-raffle.svg',keywords:'sorteo rifas premios nombres'},
+ {id:'gastos',title:'Dividir gastos',desc:'Calcula quién debe pagar y cuánto, en CLP.',kind:'Sin conexión',cover:'tool-expenses.svg',keywords:'pesos chilenos dinero cuenta dividir gastos amigos'},
+ {id:'torneos',title:'Torneos y marcadores',desc:'Arma llaves y registra los resultados.',kind:'Sin conexión',cover:'tool-tournament.svg',keywords:'campeonato campeonato cup eliminacion futbol'},
+ {id:'cronometro',title:'Cronómetro y temporizador',desc:'Mide tiempos, vueltas y cuenta regresiva.',kind:'Sin conexión',cover:'tool-timer.svg',keywords:'reloj alarma cronometro temporizador'},
+ {id:'memes',title:'Memes y stickers',desc:'Crea imágenes divertidas y compártelas.',kind:'Sin conexión',cover:'tool-meme.svg',keywords:'foto imagen png pegatinas editar texto'}
 ]);
 export const isTool=id=>TOOL_CATALOG.some(tool=>tool.id===id);
 export function toolURL(url,id){
@@ -73,7 +87,7 @@ function renderToolPage(root,selected,onBack){
    root.querySelector('#tools-back').onclick=onBack;
    root.querySelector('#tool-detail-share').onclick=()=>sharePayload({title:t.title+' · GameQuiz',text:'Mira esta herramienta: '+t.title+' 🛠️',url:toolURL(location.href,selected)},'Comparte '+t.title);
  };
- const newTool={ruleta:renderWheelTool,sorteos:renderRaffleTool,gastos:renderExpensesTool,torneos:renderTournamentTool,cronometro:renderTimerTool,memes:renderMemeTool}[selected];
+ const newTool={vida:renderLifeTool,'contador':renderCountdownTool,'compras':renderShoppingTool,'pdf':renderPdfTool,'escaner':renderScannerTool,'eventos':renderEventTool,'encuestas':renderPollTool,ruleta:renderWheelTool,sorteos:renderRaffleTool,gastos:renderExpensesTool,torneos:renderTournamentTool,cronometro:renderTimerTool,memes:renderMemeTool}[selected];
  if(newTool){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();return newTool(root.querySelector('#extra-tool-root'));}
  if(selected==='dados'||selected==='amigo-secreto'){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();const slot=root.querySelector('#extra-tool-root');if(selected==='dados')return renderDiceTool(slot);else return renderSecretSanta(slot)}
  if(selected==='invitacion'){root.innerHTML=`<div class="tools-shell">${header}<div id="invite-editor-root"></div></div>`;bindTabs();return renderInviteCreator(root.querySelector('#invite-editor-root'))}

@@ -2,6 +2,8 @@
 // All accepting/scoring decisions are server-side; snapshots contain no answer
 // index, private seed, individual ballots, or future questions.
 import {sanitizeLook} from './characters.mjs'
+import {oddBoard,oddAccuracy} from './odd-puzzles.mjs'
+import {votePack,voteRoundCount,voteDuration,selectVotePrompts} from './vote-prompts.mjs'
 
 export const ODD_MS=30000,VOTE_MS=60000;
 const VOTE_ROUNDS=4;
@@ -75,19 +77,26 @@ function bounds(mode,startAt,endAt){startAt=+startAt;endAt=+endAt;if(!Number.isF
 export function createSocial(mode,players,seed,startAt,endAt,solo=false,version=2){
  if(!['odd','vote'].includes(mode))throw Error('Juego exprés inválido.');
  if(!Array.isArray(players)||players.length<1||players.length>30)throw Error('Se necesitan de 1 a 30 jugadores.');
- const g={mode,...bounds(mode,startAt,endAt),seed:hash(seed),seq:0,started:false,finished:false,winners:[],players:players.map(player),solo:!!solo,socialVersion:mode==='odd'&&version===1?1:2};
+ const modernVote=mode==='vote'&&version?.version===3;
+ const rules=modernVote?3:mode==='odd'&&[1,3].includes(version)?version:2;
+ const g={mode,...bounds(mode,startAt,endAt),seed:hash(seed),seq:0,started:false,finished:false,winners:[],players:players.map(player),solo:!!solo,socialVersion:rules};
+ if(mode==='odd'&&g.socialVersion===3)for(const p of g.players)Object.assign(p,{attempt:0,misses:[],themes:[],bonusCorrect:0,cleanBoards:0,fastestMs:null,boardAt:g.startAt});
  if(mode==='vote'){
   if(solo||players.length<2||players.some(p=>p.bot))throw Error('Invita a tus amigos para jugar.')
-  const random=rng(g.seed),selected=shuffle(VOTE_THEMES,random).map(t=>({theme:t.theme,label:t.label,icon:t.icon,prompt:t.prompts[Math.floor(random()*t.prompts.length)]})),duration=g.endAt-g.startAt;
-  g.rounds=Array.from({length:VOTE_ROUNDS},(_,i)=>{
-   const at=g.startAt+Math.floor(duration*i/VOTE_ROUNDS),end=g.startAt+Math.floor(duration*(i+1)/VOTE_ROUNDS);
-   return {round:i,...selected[i],at,voteEnds:at+Math.floor((end-at)*.70),end,ballots:[],revealed:false};
+  if(modernVote&&(players.length>12||new Set(players.map(p=>p.id)).size!==players.length))throw Error('Se necesitan de 2 a 12 amigos distintos.');
+  const random=rng(g.seed),roundCount=modernVote?voteRoundCount(version.rounds):VOTE_ROUNDS;
+  if(modernVote){g.votePack=votePack(version.pack);g.endAt=g.startAt+voteDuration(roundCount);g.voteRounds=roundCount;}
+  const selected=modernVote?selectVotePrompts(g.votePack,roundCount,random,version.recent):shuffle(VOTE_THEMES,random).map(t=>({theme:t.theme,label:t.label,icon:t.icon,prompt:t.prompts[Math.floor(random()*t.prompts.length)]})),duration=g.endAt-g.startAt;
+  g.rounds=Array.from({length:roundCount},(_,i)=>{
+   const at=g.startAt+Math.floor(duration*i/roundCount),end=g.startAt+Math.floor(duration*(i+1)/roundCount);
+   return {round:i,...selected[i],at,voteEnds:at+Math.floor((end-at)*(modernVote?.74:.70)),end,ballots:[],revealed:false};
   });
   g.cursor=-1;g.stage='countdown';
  }
  return g;
 }
 function boardFor(g,p){
+ if(g.socialVersion===3)return oddBoard(g.seed,p.boardNo);
  const n=p.boardNo,difficulty=Math.min(3,Math.floor(n/3)),size=3+difficulty;
  const random=rng(hash(g.seed+':odd:'+n)),range=difficulty>=2?[24,pairs.length]:difficulty===1?[8,32]:[0,24];
  let pair,theme='emoji',label='Figuras',bonus=false;
@@ -102,6 +111,15 @@ function boardFor(g,p){
  const reverse=random()>.5,normal=pair[reverse?1:0],odd=pair[reverse?0:1],answer=Math.floor(random()*size*size);
  return {board:n,size,theme,label,bonus,tiles:Array.from({length:size*size},(_,i)=>i===answer?odd:normal),answer};
 }
+function voteSeats(g){return g.players.filter(p=>!p.left&&!p.bot);}
+function validBallots(g,r){const ids=new Set(voteSeats(g).map(p=>p.id));return r.ballots.filter(b=>ids.has(b.by)&&ids.has(b.targetId));}
+function freezeVote(g,r,at){
+ if(r.revealed)return;
+ const valid=validBallots(g,r),result=tallies(g,r);
+ r.revealed=true;r.revealAt=at;r.result={counts:result.counts.map(x=>({...x})),leaders:[...result.leaders],submitted:valid.length,eligible:voteSeats(g).length};
+ // Kept only in authoritative state. Never serialize validVoters to clients.
+ r.validVoters=valid.map(b=>b.by);g.seq++;
+}
 function finish(g){
  if(g.finished)return;
  g.finished=true;g.seq++;
@@ -112,7 +130,7 @@ function finish(g){
   // public; defer individual credit until the game is over. This prevents
   // polling either the player's score or the shared ranking to infer who
   // cast the latest ballot. No ballot choices are ever published individually.
-  if(g.socialVersion===2)for(const p of g.players){p.correct=g.rounds.reduce((n,r)=>n+Number(r.ballots.some(b=>b.by===p.id)),0);p.score=p.correct*10;}
+  if(g.socialVersion===2||g.socialVersion===3)for(const p of g.players){p.correct=g.rounds.reduce((n,r)=>n+Number(g.socialVersion===3?!!r.validVoters?.includes(p.id):r.ballots.some(b=>b.by===p.id)),0);p.score=p.correct*10;}
   g.stage='finished';g.winners=[]
  }
 }
@@ -125,7 +143,14 @@ export function tickSocial(g,now){
   for(const r of g.rounds){
    if(capped<r.at)break;
    cursor=r.round;
-   if(capped>=r.voteEnds){if(!r.revealed){r.revealed=true;g.seq++;}stage='reveal'}else{stage='vote';break}
+   if(g.socialVersion===3){
+    if(!r.revealed){
+     const active=voteSeats(g),valid=validBallots(g,r),all=active.length>=2&&valid.length===active.length;
+     const earlyAt=all?Math.max(r.at+4000,...valid.map(b=>b.at||r.at)):Infinity,revealAt=Math.min(r.voteEnds,earlyAt);
+     if(capped>=revealAt)freezeVote(g,r,revealAt);
+    }
+    if(r.revealed)stage='reveal';else{stage='vote';break;}
+   }else if(capped>=r.voteEnds){if(!r.revealed){r.revealed=true;g.seq++;}stage='reveal'}else{stage='vote';break}
   }
   if(cursor!==g.cursor||stage!==g.stage){g.cursor=cursor;g.stage=stage;g.seq++;}
  }
@@ -139,29 +164,47 @@ export function actionSocial(g,id,input,now){
  if(!p||!input||typeof input!=='object')throw Error('Jugador o acción inválida.');
  if(g.mode==='odd'){
   if(input.kind!=='pick'||input.board!==p.boardNo||!Number.isInteger(input.index))throw Error('Este reto ya cambió.');
+  const modern=g.socialVersion===3;
+  if(modern&&input.attempt===undefined)throw Error('Actualiza GameQuiz y vuelve a entrar para jugar esta versión.');
+  if(modern&&input.attempt!==p.attempt)throw Error('Esta ficha ya fue procesada.');
   if(now<p.readyAt)throw Error('Espera un instante.');
   const b=boardFor(g,p);
   if(input.index<0||input.index>=b.tiles.length)throw Error('Esa ficha no existe.');
+  if(modern&&p.misses.includes(input.index))throw Error('Ya descartaste esa ficha.');
+  if(modern)p.attempt++;
   if(input.index===b.answer){
    p.streak++;p.bestStreak=Math.max(p.bestStreak,p.streak);p.correct++;
    const points=(100+Math.min(250,(p.streak-1)*25)+Math.min(90,(b.size-3)*30))*(b.bonus?2:1);
-   p.score+=points;p.boardNo++;p.readyAt=now+180;
+   p.score+=points;p.boardNo++;p.readyAt=now+(modern?240:180);
+   if(modern){const duration=Math.max(0,now-p.boardAt);if(!p.misses.length){p.cleanBoards++;p.fastestMs=p.fastestMs==null?duration:Math.min(p.fastestMs,duration);}if(!p.themes.includes(b.theme))p.themes.push(b.theme);if(b.bonus)p.bonusCorrect++;p.misses=[];p.boardAt=p.readyAt;}
    p.last={kind:'correct',board:b.board,index:input.index,points,bonus:b.bonus,at:now};
   }else{
-   p.wrong++;p.streak=0;p.score=Math.max(0,p.score-40);p.readyAt=now+650;
-   p.last={kind:'wrong',board:b.board,index:input.index,points:-40,at:now};
+   const penalty=Math.min(40,p.score);p.wrong++;p.streak=0;p.score=Math.max(0,p.score-40);p.readyAt=now+650;
+   if(modern)p.misses.push(input.index);
+   p.last={kind:'wrong',board:b.board,index:input.index,points:modern?(penalty?-penalty:0):-40,at:now};
   }
  }else{
   const r=g.rounds[g.cursor];
   if(input.kind!=='vote'||!r||input.round!==r.round||g.stage!=='vote'||now<r.at||now>=r.voteEnds)throw Error('Esta votación ya cerró.');
   if(!g.players.some(q=>q.id===input.targetId&&!q.left))throw Error('Elige un participante válido.');
-  if(r.ballots.some(b=>b.by===id))throw Error('Solo puedes votar una vez por pregunta.');
-  r.ballots.push({by:id,targetId:input.targetId});if(g.socialVersion!==2){p.correct++;p.score+=10;}p.last={kind:'vote',round:r.round,at:now};
+  const modern=g.socialVersion===3,previous=r.ballots.find(b=>b.by===id);
+  // A vanished nominee invalidates the open ballot; the voter may replace
+  // it once with a current participant. Revealed tallies are immutable.
+  if(previous&&(!modern||g.players.some(q=>q.id===previous.targetId&&!q.left)))throw Error('Solo puedes votar una vez por pregunta.');
+  if(previous)r.ballots=r.ballots.filter(b=>b.by!==id);
+  r.ballots.push({by:id,targetId:input.targetId,...(modern?{at:now}:{})});
+  if(![2,3].includes(g.socialVersion)){p.correct++;p.score+=10;}p.last={kind:'vote',round:r.round,at:now};
+  if(modern)tickSocial(g,now);
  }
  g.seq++;return g;
 }
-function publicPlayers(g){
- return g.players.map(p=>({id:p.id,name:p.name,look:p.look,bot:p.bot,left:!!p.left,score:p.score,correct:p.correct,streak:p.streak,bestStreak:p.bestStreak,wrong:p.wrong}));
+export function finishVoteEarly(g,now){
+ if(g?.mode!=='vote'||g.socialVersion!==3||g.finished)return false;
+ g.forfeit=true;g.endedAt=Math.max(g.startAt,Math.min(g.endAt,now));finish(g);return true;
+}
+function publicPlayers(g,id){
+ const privateVote=g.mode==='vote'&&g.socialVersion===3;
+ return g.players.map(p=>({id:p.id,name:p.name,look:p.look,bot:p.bot,left:!!p.left,score:privateVote&&p.id!==id?0:p.score,correct:privateVote&&p.id!==id?0:p.correct,streak:p.streak,bestStreak:p.bestStreak,wrong:p.wrong}));
 }
 function tallies(g,r){
  const active=g.players.filter(p=>!p.left),ids=new Set(active.map(p=>p.id));const counts=active.map(p=>({id:p.id,count:r.ballots.filter(b=>ids.has(b.by)&&b.targetId===p.id).length})).sort((a,b)=>b.count-a.count);
@@ -170,17 +213,26 @@ function tallies(g,r){
 }
 export function publicSocial(g,id,now){
  if(!g)return null;
- const p=g.players.find(x=>x.id===id),pub={mode:g.mode,startAt:g.startAt,endAt:g.endAt,seq:g.seq,finished:g.finished,players:publicPlayers(g),winners:[...g.winners],solo:g.solo};
+ const p=g.players.find(x=>x.id===id),pub={mode:g.mode,startAt:g.startAt,endAt:g.endAt,seq:g.seq,finished:g.finished,players:publicPlayers(g,id),winners:[...g.winners],solo:g.solo};
  if(g.mode==='odd'){
   const b=p&&!p.left&&!g.finished&&now>=g.startAt&&now<g.endAt?boardFor(g,p):null;
-  return {...pub,board:b?{board:b.board,size:b.size,theme:b.theme,label:b.label,bonus:b.bonus,tiles:b.tiles}:null,my:{readyAt:p?.readyAt||0,last:p?.last??null},};
+  const modern=g.socialVersion===3;
+  return {...pub,oddRules:modern?3:g.socialVersion===2?2:1,board:b?{board:b.board,size:b.size,theme:b.theme,label:b.label,bonus:b.bonus,tiles:b.tiles,...(modern?{level:b.level}:{})}:null,my:{readyAt:p?.readyAt||0,last:p?.last?{...p.last}:null,...(modern&&p?{attempt:p.attempt,misses:[...p.misses],stats:{accuracy:oddAccuracy(p.correct,p.wrong),themes:[...p.themes],bonusCorrect:p.bonusCorrect,cleanBoards:p.cleanBoards,fastestMs:p.fastestMs}}:{})},};
  }
+ const modernVote=g.socialVersion===3;
+ const rules=modernVote?{voteRules:3,votePack:g.votePack,voteRounds:g.voteRounds,forfeit:!!g.forfeit,endedAt:g.endedAt??null}:{};
  const r=g.rounds[g.cursor];
- if(!r)return {...pub,vote:null};
+ if(!r)return {...pub,...rules,vote:null,...(g.finished?{recap:[],...(modernVote?{my:{voted:0,total:0}}:{})}:{})};
  const mine=r.ballots.find(b=>b.by===id);
  // No per-person ballots, names of voters, or partial target counts ever
  // cross the wire before reveal. The local player's choice is echoed privately.
  const reveal=r.revealed;
+ if(modernVote){
+  const ownValid=mine&&(reveal?r.validVoters?.includes(id):g.players.some(q=>q.id===mine.targetId&&!q.left)),result=reveal?r.result:null;
+  const recap=g.finished?g.rounds.filter(x=>x.revealed).map(x=>({round:x.round,prompt:x.prompt,theme:x.theme,label:x.label,icon:x.icon,counts:x.result.counts.map(c=>({...c})),leaders:[...x.result.leaders],submitted:x.result.submitted,eligible:x.result.eligible})):[];
+  return {...pub,...rules,vote:{round:r.round,total:g.rounds.length,prompt:r.prompt,theme:r.theme,label:r.label,icon:r.icon,at:r.at,voteEnds:r.revealAt??r.voteEnds,end:r.end,stage:g.finished?'finished':reveal?'reveal':'vote',submitted:result?.submitted??validBallots(g,r).length,eligible:result?.eligible??voteSeats(g).length,myTarget:ownValid?mine.targetId:null,invalidated:!!mine&&!ownValid,...(result?{counts:result.counts.map(c=>({...c})),leaders:[...result.leaders]}:{})},
+   ...(g.finished?{recap,my:{voted:p?.correct||0,total:recap.length}}:{})};
+ }
  return {...pub,vote:{round:r.round,total:g.rounds.length,prompt:r.prompt,theme:r.theme||'equipo',label:r.label||'La pandilla',icon:r.icon||'💭',at:r.at,voteEnds:r.voteEnds,end:r.end,stage:g.finished?'finished':reveal?'reveal':'vote',submitted:r.ballots.filter(b=>g.players.some(p=>p.id===b.by&&!p.left)&&g.players.some(p=>p.id===b.targetId&&!p.left)).length,myTarget:mine?.targetId??null,...(reveal?tallies(g,r):{})},
    ...(g.finished?{recap:g.rounds.filter(x=>x.revealed).map(x=>({round:x.round,prompt:x.prompt,theme:x.theme||'equipo',label:x.label||'La pandilla',icon:x.icon||'💭',...tallies(g,x)}))}:{})};
 }

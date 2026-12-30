@@ -1,0 +1,12 @@
+import {HOCKEY_ARENAS,HOCKEY_SKILLS,HOCKEY_MODES} from './hockey-core.mjs'
+const int=(v,max)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):null;
+export function normalizeHockeyStats(v){
+ if(!v||typeof v!=='object'||v.rules!==2||v.participated!==true||!Object.hasOwn(HOCKEY_ARENAS,v.arena)||!Object.hasOwn(HOCKEY_SKILLS,v.skill)||!Object.hasOwn(HOCKEY_MODES,v.mode))return null;
+ const goals=int(v.goals,150),conceded=int(v.conceded,150),shots=int(v.shots,5000),saves=int(v.saves,5000),hits=int(v.hits,5000),bankGoals=int(v.bankGoals,150),longestRally=int(v.longestRally,5000),maxSpeed=int(v.maxSpeed,240),seconds=int(v.seconds,HOCKEY_MODES[v.mode].seconds||180);
+ if([goals,conceded,shots,saves,hits,bankGoals,longestRally,maxSpeed,seconds].includes(null))return null;
+ const win=goals===conceded?null:goals>conceded;
+ return {rules:2,participated:true,arena:v.arena,skill:v.skill,mode:v.mode,solo:v.solo===true,goals,conceded,shots:Math.min(shots,hits),saves:Math.min(saves,hits),hits,bankGoals:Math.min(bankGoals,goals),longestRally,maxSpeed,seconds,clean:win===true&&conceded===0,win,score:goals*100+(win===true?150:0)};
+}
+export function hockeyProgressDetail(v){const s=normalizeHockeyStats(v);if(!s)return '';return HOCKEY_ARENAS[s.arena].name+' · Rojo '+s.goals+' : '+s.conceded+' Azul · '+s.saves+' atajadas · '+(s.solo?HOCKEY_SKILLS[s.skill].name:'Duelo local')}
+export function accumulateHockeyStats(a,row){const s=row?.completed?normalizeHockeyStats(row.hockeyStats):null;if(!s)return a;a.hockeyGoals=(a.hockeyGoals||0)+s.goals;a.hockeySaves=(a.hockeySaves||0)+s.saves;a.hockeyBanks=(a.hockeyBanks||0)+s.bankGoals;a.hockeyRally=Math.max(a.hockeyRally||0,s.longestRally);a.hockeyClean=!!a.hockeyClean||s.clean;a.hockeyExpert=!!a.hockeyExpert||s.solo&&s.skill==='expert'&&s.win===true;a.hockeyArenas=[...new Set([...(a.hockeyArenas||[]),s.arena])].sort();a.hockeyArenaCount=a.hockeyArenas.length;return a;}
+export function hockeyAchievementMedals(g,pending=false){if(g?.mode!=='hockey')return[];return [{mark:'🏒',name:'Goleador de hielo · 20 goles',earned:g.hockeyGoals>=20},{mark:'🧤',name:'Portería invicta · victoria sin recibir',earned:!!g.hockeyClean},{mark:'🎯',name:'Rebote maestro · 5 goles de banda',earned:g.hockeyBanks>=5},{mark:'🗺️',name:'Tour de pistas · 3 arenas',earned:g.hockeyArenaCount>=3},{mark:'⚡',name:'Desafío experto · vence a la máquina',earned:!!g.hockeyExpert}].filter(m=>pending||m.earned)}

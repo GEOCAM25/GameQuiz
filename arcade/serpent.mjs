@@ -1,4 +1,5 @@
 import {snakeDuel,advanceDuel,turnSnake,cols} from './snake.mjs'
+import {createSerpentOnline,tickSerpentOnline,inputSerpentOnline,publicSerpent} from './serpent-modern.mjs';
 
 // Between lives the board keeps its obstacles. The two start lanes stay clear.
 const reserve=new Set([5,6,7,8,9,10].flatMap(y=>Array.from({length:24},(_,x)=>y*cols+x)))
@@ -37,10 +38,12 @@ export function movePair(m,rng=Math.random){
  }
  if(++m.steps%17===0)obstacle(m,rng)
 }
-export function onlinePair(mode,players,seed,startAt,endAt){
+export function onlinePair(mode,players,seed,startAt,endAt,solo=false,config){
+ if(config?.version===2)return createSerpentOnline(mode,players,seed,startAt,endAt,config);
  return {mode,players,seq:0,startAt,endAt,next:startAt+320,match:matchSnake(),finished:false}
 }
 export function pairTick(g,t){
+ if(g.serpentRules===2)return tickSerpentOnline(g,t);
  while(!g.finished&&g.next<=t){
   movePair(g.match)
   g.seq++
@@ -53,12 +56,14 @@ export function pairTick(g,t){
   }
  }
 }
-export function pairInput(g,id,a){
+export function pairInput(g,id,a,now){
+ if(g.serpentRules===2)return inputSerpentOnline(g,id,a,now);
  if(a.kind!=='turn'||![0,1,2,3].includes(a.dir))throw Error('Dirección inválida')
  const i=g.players.findIndex(p=>p.id===id)
  if(i<0)throw Error('No participas en este duelo')
  turnSnake(g.match.board.snakes[i],a.dir);g.seq++
 }
-export function pairPublic(g){
+export function pairPublic(g,id){
+ if(g.serpentRules===2)return publicSerpent(g,id);
  return {players:g.players,match:{...g.match,board:{...g.match.board,snakes:g.match.board.snakes.map(({queue,...s})=>s)}},next:g.next}
 }

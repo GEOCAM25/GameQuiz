@@ -1,3 +1,16 @@
+import {originals} from '../arcade/pulse-list.mjs'
+import {normalizeGalleryStats,accumulateGalleryStats} from '../arcade/gallery-progress.mjs'
+import {normalizePartsStats,accumulatePartsStats} from '../arcade/parts-progress.mjs'
+import {normalizeRetroStats,accumulateRetroStats} from '../arcade/snake-retro-progress.mjs'
+import {normalizeFormulaStats,accumulateFormulaStats} from '../arcade/formula-progress.mjs'
+import {normalizeHockeyStats,accumulateHockeyStats} from '../arcade/hockey-progress.mjs'
+import {normalizeCrossStats,accumulateCrossStats} from '../arcade/cross-progress.mjs'
+import {normalizeSerpentStats,accumulateSerpentStats} from '../arcade/serpent-progress.mjs'
+import {normalizeVoteStats,accumulateVoteStats} from '../arcade/vote-progress.mjs'
+import {normalizeOddStats,accumulateOddStats} from '../arcade/odd-progress.mjs'
+import {normalizeFloorStats,accumulateFloorStats} from '../arcade/floor-progress.mjs'
+import {normalizeFruitStats,accumulateFruitStats} from '../arcade/fruit-progress.mjs'
+import {normalizeTowerStats,accumulateTowerStats} from '../arcade/tower-progress.mjs'
 import {sanitizeLook,characterFor} from '../arcade/characters.mjs'
 import {MODES} from '../arcade/catalog.mjs'
 
@@ -9,6 +22,27 @@ const kinds=new Set(['solo','online','shared','legacy'])
 const encoder=new TextEncoder()
 const feedSchema=`CREATE TABLE IF NOT EXISTS game_feed (game TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL, stamp TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(game,kind,owner,stamp))`
 const createSchema=`CREATE TABLE IF NOT EXISTS game_profiles (id TEXT PRIMARY KEY NOT NULL, auth_hash TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, name_key TEXT NOT NULL)`
+// Independent security tables allow legacy recovery keys to remain valid.
+const securitySchema='CREATE TABLE IF NOT EXISTS game_profile_security (profile_id TEXT PRIMARY KEY NOT NULL, salt TEXT NOT NULL, client_salt TEXT NOT NULL, password_hash TEXT NOT NULL, iterations INTEGER NOT NULL, generation TEXT NOT NULL, changed_at INTEGER NOT NULL)'
+const sessionsSchema='CREATE TABLE IF NOT EXISTS game_profile_sessions (token_hash TEXT PRIMARY KEY NOT NULL, profile_id TEXT NOT NULL, generation TEXT NOT NULL, expires_at INTEGER NOT NULL)'
+const sessionsIndex='CREATE INDEX IF NOT EXISTS game_profile_sessions_owner ON game_profile_sessions(profile_id,expires_at)'
+const attemptsSchema='CREATE TABLE IF NOT EXISTS game_profile_attempts (bucket TEXT PRIMARY KEY NOT NULL, count INTEGER NOT NULL, expires_at INTEGER NOT NULL)'
+const attemptsIndex='CREATE INDEX IF NOT EXISTS game_profile_attempts_expiry ON game_profile_attempts(expires_at)'
+const challengeSchema='CREATE TABLE IF NOT EXISTS game_profile_challenge_key (id INTEGER PRIMARY KEY CHECK(id=1), secret TEXT NOT NULL)'
+const lookupChallengeKey='SELECT secret FROM game_profile_challenge_key WHERE id=1'
+const insertChallengeKey='INSERT OR IGNORE INTO game_profile_challenge_key(id,secret) VALUES(1,?)'
+const lookupNameSecurity='SELECT p.id,s.salt,s.client_salt,s.password_hash,s.iterations,s.generation FROM game_profiles p LEFT JOIN game_profile_security s ON p.id=s.profile_id WHERE p.name_key=?'
+const securitySQL='SELECT salt,client_salt,password_hash,iterations,generation FROM game_profile_security WHERE profile_id=?'
+const sessionSQL='SELECT s.profile_id,s.expires_at FROM game_profile_sessions s JOIN game_profile_security a ON a.profile_id=s.profile_id AND a.generation=s.generation WHERE s.token_hash=? AND s.profile_id=? AND s.expires_at>?'
+const securityInsert='INSERT OR IGNORE INTO game_profile_security(profile_id,salt,client_salt,password_hash,iterations,generation,changed_at) VALUES(?,?,?,?,?,?,?)'
+const securityUpdate='UPDATE game_profile_security SET salt=?,client_salt=?,password_hash=?,iterations=?,generation=?,changed_at=? WHERE profile_id=? AND generation=?'
+const generationUpdate='UPDATE game_profile_security SET generation=?,changed_at=? WHERE profile_id=? AND generation=?'
+const sessionInsert='INSERT INTO game_profile_sessions(token_hash,profile_id,generation,expires_at) SELECT ?,profile_id,generation,? FROM game_profile_security WHERE profile_id=? AND generation=?'
+const sessionRemove='DELETE FROM game_profile_sessions WHERE token_hash=? AND profile_id=?'
+const sessionPrune='DELETE FROM game_profile_sessions WHERE profile_id=? AND (expires_at<=? OR generation<>(SELECT generation FROM game_profile_security WHERE profile_id=?))'
+const attemptSQL='INSERT INTO game_profile_attempts(bucket,count,expires_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=CASE WHEN expires_at<=? THEN 1 ELSE MIN(count+1,1000) END,expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING count'
+const attemptPrune='DELETE FROM game_profile_attempts WHERE expires_at<=?'
+const PASSWORD_ITERATIONS=100000, SESSION_LIFETIME=90*86400000
 const selectSQL='SELECT id, auth_hash, revision, updated_at, payload FROM game_profiles WHERE id = ?'
 const insertSQL='INSERT OR IGNORE INTO game_profiles (id, auth_hash, revision, updated_at, payload, name_key) VALUES (?, ?, 0, ?, ?, ?)'
 const updateSQL='UPDATE OR IGNORE game_profiles SET revision = revision + 1, updated_at = ?, payload = ?, name_key = ? WHERE id = ? AND revision = ?'
@@ -49,18 +83,127 @@ const changed=(result)=>Boolean(result?.meta?.changes)
 const safeProfile=(value)=>{const name=cleanName(value?.name);if(!name||!nameKey(name))throw Error('Escribe tu nombre para guardar tu perfil.');return {name,look:sanitizeLook(value?.look),shareProgress:value?.shareProgress!==false}}
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('')
 const tokenFor=(id,key)=>'gq1.'+id+'.'+key
-const parseCredential=(value)=>typeof value==='string'?/^gq1\.([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.([a-f0-9]{64})$/.exec(value.trim()):null
+const parseCredential=(value)=>typeof value==='string'?/^(gq1|gqs1)\.([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.([a-f0-9]{64})$/.exec(value.trim()):null
 const recoverAuth=(request)=>(request.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'')
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(value))),byte=>byte.toString(16).padStart(2,'0')).join('')}
 function equalVerifier(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let mismatch=0;for(let i=0;i<a.length;i++)mismatch|=a.charCodeAt(i)^b.charCodeAt(i);return mismatch===0}
 
-async function find(db,credential){
+async function find(db,credential,clock=Date.now){
  const parsed=parseCredential(credential);if(!parsed||!db)return null
- const [,id,key]=parsed
- const row=await db.prepare(selectSQL).bind(id).first(),hash=await digest(key)
- if(!row||!equalVerifier(row.auth_hash,hash))return null
+ const [,kind,id,key]=parsed
+ const hash=await digest(key)
+ const row=await db.prepare(selectSQL).bind(id).first()
+ if(!row)return null
+ let sessionExpiresAt=null
+ if(kind==='gq1'){if(!equalVerifier(row.auth_hash,hash))return null}
+ else{
+  const session=await db.prepare(sessionSQL).bind(hash,id,clock()).first()
+  if(!session)return null
+  sessionExpiresAt=session.expires_at
+ }
  const payload=JSON.parse(row.payload)
- return {id,revision:row.revision,profile:payload.profile,rows:payload.rows||[],updatedAt:row.updated_at}
+ return {id,revision:row.revision,profile:payload.profile,rows:payload.rows||[],updatedAt:row.updated_at,credentialType:kind==='gq1'?'recovery':'session',sessionExpiresAt}
+}
+/** Private APIs can verify owner without disclosing rows or credentials. */
+export async function authenticatedProfileId(db,credential,clock=Date.now){return (await find(db,credential,clock))?.id||null}
+const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('')
+const unhex=h=>Uint8Array.from(h.match(/../g),v=>parseInt(v,16))
+const validProof=p=>typeof p==='string'&&/^[a-f0-9]{64}$/.test(p)
+// Client-side PBKDF2 (600,000 SHA-256 iterations, NFC password,
+// domain-separated public client_salt) precedes independently salted server
+// PBKDF2 (100,000 SHA-256 iterations, decoded raw proof bytes). The proof is a
+// password-equivalent credential: only HTTPS, never persisted or returned.
+// Offline DB guesses require both stages; no server-side work-factor downgrade.
+async function passwordHash(proof,salt,iterations=PASSWORD_ITERATIONS){
+ if(iterations!==PASSWORD_ITERATIONS||!validProof(salt)||!validProof(proof))throw Error('Invalid verifier')
+ const key=await crypto.subtle.importKey('raw',unhex(proof),'PBKDF2',false,['deriveBits'])
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhex(salt),iterations},key,256))
+}
+async function dummyChallenge(db,name){
+ let k=await db.prepare(lookupChallengeKey).bind().first()
+ if(!k){await db.prepare(insertChallengeKey).bind(secret()).run();k=await db.prepare(lookupChallengeKey).bind().first()}
+ const key=await crypto.subtle.importKey('raw',unhex(k.secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ return hex(await crypto.subtle.sign('HMAC',key,encoder.encode('GameQuiz dummy proof v1\0'+name)))
+}
+async function passwordChallenge(db,name,ip,clock){
+ const now=clock(),period=15*60000,key=nameKey(name)
+ if(!await reserveAttempt(db,'challenge-ip:'+ip,80,now,period))return authThrottled()
+ if(!await reserveAttempt(db,'challenge-pair:'+ip+':'+key,20,now,period))return authThrottled()
+ // Identical response shape and stable salt for unknown, unset and real accounts.
+ const row=await db.prepare(lookupNameSecurity).bind(key).first()
+ const dummy=await dummyChallenge(db,key)
+ return json({clientSalt:row?.client_salt||dummy,proofVersion:1})
+}
+const badLogin=()=>fail('Nombre o contraseña incorrectos, o no disponible. Revisa tus datos.',401)
+async function reserveAttempt(db,bucket,max,now,period){
+ // Atomic D1 UPSERT; expired buckets are renewed on first request, never extended by blocked attempts.
+ const key=await digest('gamequiz-auth:'+bucket)
+ const row=await db.prepare(attemptSQL).bind(key,now+period,now,now).first()
+ return !!row&&row.count<=max
+}
+async function authAttempts(db,ip,name,clock){
+ const now=clock(),period=15*60000
+ const allowedIP=await reserveAttempt(db,'ip:'+ip,40,now,period)
+ if(!allowedIP)return false
+ const allowedPair=await reserveAttempt(db,'pair:'+ip+':'+name,6,now,period)
+ if(!allowedPair)return false
+ const allowedName=await reserveAttempt(db,'name:'+name,20,now,period)
+ if(crypto.getRandomValues(new Uint8Array(1))[0]<8)await db.prepare(attemptPrune).bind(now).run()
+ return allowedName
+}
+const authThrottled=()=>json({error:'Demasiados intentos. Espera hasta 15 minutos o usa tu clave privada de recuperación.',code:'AUTH_RATE_LIMIT'},429)
+async function securityRow(db,id){return await db.prepare(securitySQL).bind(id).first()}
+function securityStatus(record,security){return {passwordEnabled:!!security,clientSalt:security?.client_salt||null,proofVersion:1,credentialType:record.credentialType,sessionExpiresAt:record.sessionExpiresAt}}
+async function issueSession(db,id,generation,clock){
+ const key=secret(),expires=clock()+SESSION_LIFETIME,hash=await digest(key)
+ if(!changed(await db.prepare(sessionInsert).bind(hash,expires,id,generation).run()))return null
+ return {credential:'gqs1.'+id+'.'+key,sessionExpiresAt:expires}
+}
+async function login(request,db,data,clock,ip){
+ const key=nameKey(data.name),proof=data.proof
+ if(!await authAttempts(db,ip,key,clock))return authThrottled()
+ const security=await db.prepare(lookupNameSecurity).bind(key).first()
+ // Unknown names and non-password profiles perform the same expensive hash as existing profiles.
+ const pass=await passwordHash(validProof(proof)?proof:'0'.repeat(64),security?.salt||'0'.repeat(64),security?.iterations||PASSWORD_ITERATIONS)
+ if(!security?.password_hash||!validProof(proof)||!equalVerifier(pass,security.password_hash))return badLogin()
+ const session=await issueSession(db,security.id,security.generation,clock)
+ if(!session)return badLogin()
+ const record=await find(db,session.credential,clock)
+ if(!record)return badLogin()
+ await db.prepare(sessionPrune).bind(record.id,clock(),record.id).run()
+ return json({...responseState(record),...session})
+}
+async function manageSecurity(request,db,record,route,data,clock,ip){
+ if(route.endsWith('/logout')){
+  const parsed=parseCredential(recoverAuth(request))
+  if(record.credentialType==='session')await db.prepare(sessionRemove).bind(await digest(parsed[3]),record.id).run()
+  return json({ok:true})
+ }
+ const current=await securityRow(db,record.id)
+ if(request.method==='GET')return json(securityStatus(record,current))
+ // Only the private recovery key or the current password can modify security.
+ if(record.credentialType==='session'){
+  if(!await authAttempts(db,ip,'security:'+record.id,clock))return authThrottled()
+  const proof=data.currentProof
+  if(!current||!validProof(proof)||!equalVerifier(await passwordHash(proof,current.salt,current.iterations),current.password_hash))return badLogin()
+ }
+ const generation=secret()
+ if(route.endsWith('/revoke')){
+  if(current){
+   if(!changed(await db.prepare(generationUpdate).bind(generation,clock(),record.id,current.generation).run()))return fail('La seguridad cambió. Vuelve a intentarlo.',409)
+   await db.prepare(sessionPrune).bind(record.id,clock(),record.id).run()
+  }
+  return json({ok:true,recoveryKeyStillValid:true,signInAgain:record.credentialType==='session'})
+ }
+ const {proof,clientSalt}=data
+ if(!validProof(proof)||!validProof(clientSalt)||/^([a-f0-9])\1+$/.test(clientSalt))return fail('Genera una frase de contraseña fuerte desde GameQuiz y vuelve a intentarlo.',400)
+ const salt=secret(),hash=await passwordHash(proof,salt)
+ const result=current?await db.prepare(securityUpdate).bind(salt,clientSalt,hash,PASSWORD_ITERATIONS,generation,clock(),record.id,current.generation).run():await db.prepare(securityInsert).bind(record.id,salt,clientSalt,hash,PASSWORD_ITERATIONS,generation,clock()).run()
+ if(!changed(result))return fail('La seguridad cambió. Vuelve a intentarlo.',409)
+ await db.prepare(sessionPrune).bind(record.id,clock(),record.id).run()
+ const replacement=record.credentialType==='session'?await issueSession(db,record.id,generation,clock):null
+ if(record.credentialType==='session'&&!replacement)return fail('Contraseña actualizada. Vuelve a iniciar sesión.',409)
+ return json({...securityStatus(record,{client_salt:clientSalt}),...replacement})
 }
 
 // No personal names/notes/messages/opponent details in the synced records.
@@ -79,10 +222,39 @@ function cleanRow(value,now){
  if(Number.isFinite(value.revision))row.revision=int(value.revision,1000000000)
  if(Number.isFinite(value.startedAt))row.startedAt=int(value.startedAt,now+300000)
  const key=bounded(value.key7,160);if(key)row.key7=key
+ if(value.mode==='galeria'&&value.galleryStats?.rules===2){const stats=normalizeGalleryStats(value.galleryStats);if(!completed||!stats)return null;row.galleryStats=stats;row.win=stats.win;row.score=stats.points;row.total=1;row.correct=Number(stats.win===true);row.streak=0;row.final=true;row.accuracy=false;}
+ if(value.mode==='partes'&&value.partsStats?.rules===2){const stats=normalizePartsStats(value.partsStats);if(!completed||!stats)return null;row.partsStats=stats;row.win=null;row.score=700;row.total=7;row.correct=0;row.streak=0;row.final=true;row.kind='solo';row.accuracy=false;}
+ if(value.mode==='snake'&&value.snakeRetroStats?.rules===2){const stats=normalizeRetroStats(value.snakeRetroStats);if(!completed||!stats)return null;row.snakeRetroStats=stats;row.win=stats.win;row.score=stats.score;row.total=stats.eaten;row.correct=0;row.kind='solo';row.accuracy=false;}
+ if(value.mode==='formula'&&completed){const stats=normalizeFormulaStats(value.formulaStats);if(value.formulaStats?.rules===2&&!stats)return null;if(stats){row.formulaStats=stats;row.win=stats.win;row.score=stats.score;row.total=stats.laps;row.kind='solo';row.accuracy=false;}}
+ if(value.mode==='hockey'&&completed){const stats=normalizeHockeyStats(value.hockeyStats);if(value.hockeyStats?.rules===2&&!stats)return null;if(stats){row.hockeyStats=stats;row.win=stats.win;row.score=stats.score;row.total=stats.goals+stats.conceded;row.kind=stats.solo?'solo':'shared';row.accuracy=false;}}
+ if(value.mode==='cross'){const stats=normalizeCrossStats(value.crossStats);if(stats){row.crossStats=stats;if(stats.forfeit){row.completed=false;row.win=null}row.accuracy=false;}}
+ if(value.mode==='snake-online'){const stats=normalizeSerpentStats(value.serpentStats);if(stats){row.serpentStats=stats;if(stats.forfeit){row.completed=false;row.win=null}row.accuracy=false;}}
+ if(value.mode==='vote'){const stats=normalizeVoteStats(value.voteStats);if(stats){row.voteStats=stats;row.completed=completed&&!stats.forfeit&&stats.voted>0;row.total=stats.rounds;row.correct=stats.voted;row.score=stats.voted*10;row.win=null;row.accuracy=false;}}
+ if(value.mode==='odd'&&completed){const stats=normalizeOddStats(value.oddStats);if(stats)row.oddStats=stats}
+ if(value.mode==='tower'&&completed){const stats=normalizeTowerStats(value.towerStats);if(stats)row.towerStats=stats}
+ if(value.mode==='fruit'&&completed){const stats=normalizeFruitStats(value.fruitStats);if(stats)row.fruitStats=stats}
+ if(value.mode==='floor'&&completed){const stats=normalizeFloorStats(value.floorStats);if(stats){row.floorStats=stats;if(stats.forfeit)row.win=null}}
  return row
 }
 function pickRecord(current,next){
  if(!current)return next
+ // A verified modern race record supersedes a legacy row with the same
+ // private match ID, regardless of stale totals or claimed wins.
+ if(current.mode==='galeria'&&next.mode==='galeria'&&(current.galleryStats||next.galleryStats)){
+  const chosen=!current.galleryStats?next:!next.galleryStats?current:(next.revision||0)>(current.revision||0)?next:(next.revision||0)<(current.revision||0)?current:JSON.stringify(next.galleryStats)>JSON.stringify(current.galleryStats)?next:current;
+  return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}
+ }
+ if(current.mode==='partes'&&next.mode==='partes'&&(current.partsStats||next.partsStats)){
+  const chosen=!current.partsStats?next:!next.partsStats?current:(next.revision||0)>(current.revision||0)?next:(next.revision||0)<(current.revision||0)?current:JSON.stringify(next.partsStats)>JSON.stringify(current.partsStats)?next:current;
+  return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true}
+ }
+ if(current.mode==='snake'&&next.mode==='snake'&&Boolean(current.snakeRetroStats)!==Boolean(next.snakeRetroStats)){
+  const chosen=current.snakeRetroStats?current:next;return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true};
+ }
+ if(current.mode==='formula'&&next.mode==='formula'&&Boolean(current.formulaStats)!==Boolean(next.formulaStats)){
+  const chosen=current.formulaStats?current:next;
+  return {...chosen,date:Math.min(current.date,next.date),personal:current.personal===true||next.personal===true};
+ }
  // Prefer the most progressed/final state rather than adding totals from two
  // devices. A stale partial snapshot cannot regress a completed game.
  if(current.total>next.total)return current
@@ -97,6 +269,15 @@ function pickRecord(current,next){
  const winner=(b)=>[b.score,b.correct,b.streak,b.win===true?2:b.win===false?1:0,b.date]
  const a=winner(current),b=winner(next)
  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return b[i]>a[i]?next:current
+ if(current.mode==='formula'&&!current.formulaStats&&next.formulaStats)return {...current,formulaStats:next.formulaStats};
+ if(current.mode==='hockey'&&!current.hockeyStats&&next.hockeyStats)return {...current,hockeyStats:next.hockeyStats};
+ if(current.mode==='cross'&&!current.crossStats&&next.crossStats)return {...current,crossStats:next.crossStats};
+ if(current.mode==='snake-online'&&!current.serpentStats&&next.serpentStats)return {...current,serpentStats:next.serpentStats};
+ if(current.mode==='vote'&&!current.voteStats&&next.voteStats)return {...current,voteStats:next.voteStats};
+ if(current.mode==='odd'&&!current.oddStats&&next.oddStats)return {...current,oddStats:next.oddStats};
+ if(current.mode==='tower'&&!current.towerStats&&next.towerStats)return {...current,towerStats:next.towerStats};
+ if(current.mode==='fruit'&&!current.fruitStats&&next.fruitStats)return {...current,fruitStats:next.fruitStats};
+ if(current.mode==='floor'&&!current.floorStats&&next.floorStats)return {...current,floorStats:next.floorStats};
  return current
 }
 export function mergeProfileRows(previous=[],incoming=[],clock=Date.now()){
@@ -115,11 +296,11 @@ export function profileSummary(rows,allGames=false){
  for(const row of rows){
   const m=modes.get(row.mode)||{mode:row.mode,played:0,completed:0,wins:0,rounds:0,score:0,quizCorrect:0,quizTotal:0,accuracyPercent:null}
   for(const t of [summary,m]){t.played++;t.completed+=Number(row.completed);t.wins+=Number(row.win===true);t.rounds+=row.total;t.score+=row.score;if(row.accuracy){t.quizCorrect+=Math.min(row.correct,row.total);t.quizTotal+=row.total;t.accuracyPercent=t.quizTotal?Math.round(100*t.quizCorrect/t.quizTotal):null}}
-  modes.set(row.mode,m)
+  if(row.mode==='floor')accumulateFloorStats(m,row);if(row.mode==='fruit')accumulateFruitStats(m,row);if(row.mode==='tower')accumulateTowerStats(m,row);if(row.mode==='odd')accumulateOddStats(m,row);if(row.mode==='vote')accumulateVoteStats(m,row);if(row.mode==='snake-online')accumulateSerpentStats(m,row);if(row.mode==='cross')accumulateCrossStats(m,row);if(row.mode==='hockey')accumulateHockeyStats(m,row);if(row.mode==='formula')accumulateFormulaStats(m,row);if(row.mode==='snake')accumulateRetroStats(m,row);if(row.mode==='partes')accumulatePartsStats(m,row);if(row.mode==='galeria')accumulateGalleryStats(m,row);modes.set(row.mode,m)
  }
  // Points from different minigames have different units: rank by wins and
  // finished games first, not by the raw score of a racing/high-score title.
- summary.bestGames=[...modes.values()].sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,allGames?modes.size:3)
+ summary.bestGames=[...modes.values()].map(({floorMaps,towerStyles,oddFamilies,votePacks,serpentMaps,crossRoutes,hockeyArenas,formulaTracks,retroModes,partsLessons,galleryModels,...publicMetrics})=>publicMetrics).sort((a,b)=>b.wins-a.wins||b.completed-a.completed||b.played-a.played||b.rounds-a.rounds||a.mode.localeCompare(b.mode)).slice(0,allGames?modes.size:3)
  return summary
 }
 /** Guest admission must never impersonate the globally reserved display name.
@@ -133,8 +314,8 @@ function profileShape(record){return {id:record.id,name:record.profile.name,look
 function responseState(record){return {profile:profileShape(record),rows:record.rows,summary:profileSummary(record.rows),revision:record.revision,limit:ROW_LIMIT}}
 /** Authenticated cloud identity for a room join. Never pass the credential or
  * private rows into the room snapshot. A private preference can hide stats. */
-export async function publicProfile(db,credential){
- const record=await find(db,credential);if(!record)return null
+export async function publicProfile(db,credential,clock=Date.now){
+ const record=await find(db,credential,clock);if(!record)return null
  const profile=profileShape(record)
  return {...profile,summary:profile.shareProgress?profileSummary(record.rows):null}
 }
@@ -144,22 +325,24 @@ function limited(key,max,period,clock){
  const now=clock();if(buckets.size>2048){for(const [k,v] of buckets)if(v.end<=now)buckets.delete(k);while(buckets.size>4096)buckets.delete(buckets.keys().next().value)}
  const previous=buckets.get(key),b=previous&&previous.end>now?previous:{n:0,end:now+period};buckets.set(key,b);return ++b.n>max
 }
-async function input(request){
+async function input(request,limit=BODY_LIMIT){
  if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw Error('Envía datos JSON válidos.')
  const reader=request.body?.getReader();if(!reader)throw Error('Solicitud no válida.')
  let bytes=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true})
- for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>BODY_LIMIT){await reader.cancel();throw Error('Los datos del perfil son demasiado grandes. Sincroniza en partes.')}body+=decoder.decode(value,{stream:true})}
+ for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>limit){await reader.cancel();throw Error('Los datos del perfil son demasiado grandes. Sincroniza en partes.')}body+=decoder.decode(value,{stream:true})}
  const parsed=JSON.parse(body+decoder.decode());if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Solicitud no válida.')
  if(parsed.rows!=null&&(!Array.isArray(parsed.rows)||parsed.rows.length>ROW_LIMIT))throw Error('Envía como máximo '+ROW_LIMIT+' registros por sincronización.')
  return parsed
 }
 async function handleProfile(request,db,clock){
  const url=new URL(request.url),route=url.pathname,method=request.method.toUpperCase()
- if(!['/api/profile/feed','/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard','/api/profile/public'].includes(route))return fail('Ruta de perfil no disponible.',404)
- if((route.endsWith('/state')||route.endsWith('/leaderboard')||route.endsWith('/public'))?method!=='GET':method!=='POST')return fail('Método no permitido.',405)
+ if(!['/api/profile/feed','/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard','/api/profile/public','/api/profile/security','/api/profile/login','/api/profile/logout','/api/profile/revoke','/api/profile/challenge'].includes(route))return fail('Ruta de perfil no disponible.',404)
+ if(route.endsWith('/security')?!['GET','POST'].includes(method):(route.endsWith('/state')||route.endsWith('/leaderboard')||route.endsWith('/public')||route.endsWith('/challenge'))?method!=='GET':method!=='POST')return fail('Método no permitido.',405)
  if(!db)return fail('La nube no está disponible; puedes seguir jugando en el dispositivo.',503)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  if(limited((route.endsWith('/create')?'profile-create:':'profile-request:')+ip,route.endsWith('/create')?80:1500,60000,clock))return fail('Espera un momento antes de volver a sincronizar.',429)
+ if(['/api/profile/security','/api/profile/login','/api/profile/revoke','/api/profile/logout','/api/profile/challenge'].includes(route)&&url.protocol!=='https:'&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))return fail('Conexión segura requerida.',400)
+ if(route.endsWith('/challenge'))return passwordChallenge(db,url.searchParams.get('name')||'',ip,clock)
  if(route.endsWith('/feed'))return feed(request,db,clock)
  if(route.endsWith('/public')){
   const key=nameKey(url.searchParams.get('name')||'')
@@ -172,7 +355,7 @@ async function handleProfile(request,db,clock){
  if(route.endsWith('/leaderboard')){
   const mode=url.searchParams.get('mode')
   if(!allowedModes.has(mode))return fail('Selecciona un juego válido.',400)
-  const own=await find(db,recoverAuth(request))
+  const own=await find(db,recoverAuth(request),clock)
   const raw=(await db.prepare(rankingSQL).bind(mode,own?.id||'').all()).results
   const players=raw.map((row,index)=>{
    const look=sanitizeLook(typeof row.look==='string'?JSON.parse(row.look):row.look)
@@ -180,7 +363,9 @@ async function handleProfile(request,db,clock){
   })
   return json({mode,limit:20,source:'personal',ranking:'score',players:players.slice(0,20),mine:players[raw.findIndex(r=>r.owner===own?.id)]||null})
  }
- let data={};if(method==='POST'){try{data=await input(request)}catch(err){return fail(err instanceof SyntaxError?'Solicitud no válida.':err.message,400)}}
+ let data={};if(method==='POST'){try{data=await input(request,['/api/profile/security','/api/profile/login','/api/profile/revoke','/api/profile/logout'].includes(route)?4096:BODY_LIMIT)}catch(err){return fail(err instanceof SyntaxError?'Solicitud no válida.':err.message,400)}}
+ if(['/api/profile/security','/api/profile/login','/api/profile/revoke'].includes(route)&&('password' in data||'currentPassword' in data))return fail('Actualiza GameQuiz para usar el acceso seguro.',400)
+ if(route.endsWith('/login'))return login(request,db,data,clock,ip)
  if(route.endsWith('/create')){
   let profile;try{profile=safeProfile(data.profile||data)}catch(err){return fail(err.message,400)}
   const rows=mergeProfileRows([],data.rows,clock()),normalized=nameKey(profile.name)
@@ -193,9 +378,10 @@ async function handleProfile(request,db,clock){
   return fail('No se pudo crear el perfil. Intenta nuevamente.',503)
  }
  const credential=recoverAuth(request),parsed=parseCredential(credential);if(!parsed)return invalid()
- let record=await find(db,credential);if(!record)return invalid()
+ let record=await find(db,credential,clock);if(!record)return invalid()
  if(limited('profile-id:'+record.id,180,60000,clock))return fail('Espera un momento antes de sincronizar de nuevo.',429)
  if(route.endsWith('/state'))return json(responseState(record))
+ if(['/api/profile/security','/api/profile/logout','/api/profile/revoke'].includes(route))return manageSecurity(request,db,record,route,data,clock,ip)
  let requestedProfile;if(data.profile!==undefined){try{requestedProfile=safeProfile({...record.profile,...data.profile})}catch(err){return fail(err.message,400)}}
  for(let retry=0;retry<12;retry++){
   const now=clock(),rows=mergeProfileRows(record.rows,data.rows,now)
@@ -216,7 +402,7 @@ async function handleProfile(request,db,clock){
   const respond=(updated)=>{const data={...responseState(updated),profileConflict:conflict};return rejectedName?nameTaken({...data,nameConflict:true}):json(data)}
   if(JSON.stringify(rows)===JSON.stringify(record.rows)&&JSON.stringify(profile)===JSON.stringify(record.profile))return respond(record)
   if(changed(await db.prepare(updateSQL).bind(now,JSON.stringify({profile,rows}),nameKey(profile.name),record.id,record.revision).run()))return respond({...record,profile,rows,revision:record.revision+1})
-  record=await find(db,credential);if(!record)return invalid()
+  record=await find(db,credential,clock);if(!record)return invalid()
  }
  return fail('Tu perfil se está sincronizando desde otro dispositivo. Vuelve a intentarlo.',409)
 }
@@ -234,10 +420,16 @@ function withCors(response,origin,same){if(origin&&origin!==same){response.heade
 /** Dependency-free D1-compatible adapter for local preview/testing. Cloud is
  * always the durable D1 database; this in-memory adapter is never deployed. */
 export function createMemoryProfileDB(){
- const records=new Map()
+ const records=new Map(),securityRecords=new Map(),sessions=new Map(),attempts=new Map();let challengeKey=null
  const byKey=key=>Array.from(records.values()).find(row=>row.name_key===key)
  return {prepare(query){const bind=(...args)=>({first(){
   if(query===selectSQL)return records.has(args[0])?{...records.get(args[0])}:null
+  if(query===lookupChallengeKey)return challengeKey?{secret:challengeKey}:null
+  if(query===lookupNameSecurity){const p=byKey(args[0]);return p?{id:p.id,...securityRecords.get(p.id)}:null}
+  if(query===securitySQL)return securityRecords.has(args[0])?{...securityRecords.get(args[0])}:null
+  if(query===sessionSQL){const [hash,id,now]=args,v=sessions.get(hash),security=securityRecords.get(id);return v?.profile_id===id&&security?.generation===v.generation&&v.expires_at>now?{profile_id:id,expires_at:v.expires_at}:null}
+  if(query===attemptSQL){const [key,end,now]=args,prev=attempts.get(key);const next=prev&&prev.expires_at>now?{...prev,count:Math.min(prev.count+1,1000)}:{count:1,expires_at:end};attempts.set(key,next);return {count:next.count}}
+
   if(query===nameSQL){const found=byKey(args[0]);return found?{id:found.id}:null}
   throw Error('Consulta de perfil no soportada.')
  },all(){
@@ -255,6 +447,14 @@ export function createMemoryProfileDB(){
   results.sort((a,b)=>b.score-a.score||b.wins-a.wins||b.completed-a.completed||cmp(a.name_key,b.name_key)||cmp(a.id,b.id))
   return {results:results.map((r,i)=>({...r,owner:r.id,place:i+1})).filter(r=>r.place<=20||r.owner===args[1])}
  },run(){
+  if(query===insertChallengeKey){if(challengeKey)return {meta:{changes:0}};challengeKey=args[0];return {meta:{changes:1}}}
+  if(query===securityInsert){const [id,salt,client_salt,password_hash,iterations,generation,changed_at]=args;if(securityRecords.has(id))return {meta:{changes:0}};securityRecords.set(id,{salt,client_salt,password_hash,iterations,generation,changed_at});return {meta:{changes:1}}}
+  if(query===securityUpdate){const [salt,client_salt,password_hash,iterations,generation,changed_at,id,previous]=args;if(securityRecords.get(id)?.generation!==previous)return {meta:{changes:0}};securityRecords.set(id,{salt,client_salt,password_hash,iterations,generation,changed_at});return {meta:{changes:1}}}
+  if(query===generationUpdate){const [generation,changed_at,id,previous]=args,old=securityRecords.get(id);if(old?.generation!==previous)return {meta:{changes:0}};securityRecords.set(id,{...old,generation,changed_at});return {meta:{changes:1}}}
+  if(query===sessionInsert){const [hash,expires_at,id,generation]=args;if(securityRecords.get(id)?.generation!==generation)return {meta:{changes:0}};sessions.set(hash,{profile_id:id,generation,expires_at});return {meta:{changes:1}}}
+  if(query===sessionRemove){const [hash,id]=args;if(sessions.get(hash)?.profile_id!==id)return {meta:{changes:0}};sessions.delete(hash);return {meta:{changes:1}}}
+  if(query===sessionPrune){const [id,now]=args;let n=0;for(const [hash,v] of sessions)if(v.profile_id===id&&(v.expires_at<=now||v.generation!==securityRecords.get(id)?.generation)){sessions.delete(hash);n++}return {meta:{changes:n}}}
+  if(query===attemptPrune){let n=0;for(const [k,v] of attempts)if(v.expires_at<=args[0]){attempts.delete(k);n++}return {meta:{changes:n}}}
   if(query===insertSQL){const [id,auth_hash,updated_at,payload,name_key]=args;if(records.has(id)||byKey(name_key))return {meta:{changes:0}};records.set(id,{id,auth_hash,revision:0,updated_at,payload,name_key});return {meta:{changes:1}}}
   if(query===updateSQL){const [updated_at,payload,name_key,id,revision]=args,old=records.get(id),owner=byKey(name_key);if(!old||old.revision!==revision||(owner&&owner.id!==id))return {meta:{changes:0}};records.set(id,{...old,revision:old.revision+1,updated_at,payload,name_key});return {meta:{changes:1}}}
   throw Error('Consulta de perfil no soportada.')
@@ -265,6 +465,9 @@ export function createMemoryProfileDB(){
 export function createSQLiteProfileDB(sql){
  sql.exec(createSchema)
  sql.exec(feedSchema)
+ for(const schema of [securitySchema,sessionsSchema,sessionsIndex,attemptsSchema,attemptsIndex,challengeSchema])sql.exec(schema)
+ if(!sql.prepare('PRAGMA table_info(game_profile_security)').all().some(c=>c.name==='client_salt')){sql.exec('DELETE FROM game_profile_sessions; DELETE FROM game_profile_security; ALTER TABLE game_profile_security ADD COLUMN client_salt TEXT NOT NULL DEFAULT \'\'')}
+ sql.exec('CREATE TABLE IF NOT EXISTS game_profile_raffles (profile_id TEXT PRIMARY KEY NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)')
  const columns=sql.prepare('PRAGMA table_info(game_profiles)').all()
  if(!columns.some(c=>c.name==='name_key')){
   sql.exec('BEGIN IMMEDIATE')
@@ -293,8 +496,8 @@ export function createSQLiteProfileDB(sql){
 
 async function feed(request,db,clock){
  const {game,op='read',value}=await input(request)
- if(!allowedModes.has(game)||!['read','like','save','comment','remove'].includes(op))return fail('Publicación no válida.',400)
- const auth=recoverAuth(request),record=auth?await find(db,auth):null
+ if((!allowedModes.has(game)&&!Object.hasOwn(originals,game))||!['read','like','save','comment','remove'].includes(op))return fail('Publicación no válida.',400)
+ const auth=recoverAuth(request),record=auth?await find(db,auth,clock):null
  if(!record&&(auth||op!=='read'))return fail('Guarda tu perfil para participar.',401)
  const id=record?.id||''
  if(op==='like'||op==='save'){
@@ -303,7 +506,7 @@ async function feed(request,db,clock){
   else await db.prepare('DELETE FROM game_feed WHERE game=? AND kind=? AND owner=?').bind(game,op,id).run()
  }else if(op==='comment'){
   const body=typeof value==='string'?value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim():''
-  if(!body||body.length>180||/gq1\.[\w-]+\./.test(body))return fail('Escribe hasta 180 caracteres, sin claves.',400)
+  if(!body||body.length>180||/gqs?1\.[\w-]+\./.test(body))return fail('Escribe hasta 180 caracteres, sin claves.',400)
   if(limited('feed:'+id,8,60000,clock))return fail('Espera un momento antes de comentar.',429)
   await db.prepare("INSERT INTO game_feed VALUES(?,'comment',?,?,?,?)").bind(game,id,crypto.randomUUID(),body,clock()).run()
  }else if(op==='remove'){

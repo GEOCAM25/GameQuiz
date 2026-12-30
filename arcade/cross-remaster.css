@@ -1,0 +1,83 @@
+/* Cross v3 uses a board that adapts its internal viewport on rotation. */
+.rush-screen.rush-cross:has(.cross-modern) .rush-hud{display:none}
+.rush-screen.rush-cross:has(.cross-modern):not(.rush-ended) #rush-game{overflow:hidden}
+.rush-screen.rush-cross .rush-top{background:linear-gradient(145deg,#f5fff2,#e0f8ef);border:1px solid #c8e2ca}
+.rush-screen.rush-cross .cross-game.cross-modern{display:grid;grid-template-areas:"overview" "district" "route" "stage" "controls";grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:5px;width:min(100%,850px);height:100%;min-height:0;margin:0 auto;padding:5px;background:linear-gradient(#e9f7e7,#d8eddb);border-radius:17px;border:1px solid #b4d5bb;box-shadow:inset 0 1px white}
+.rush-screen .cross-modern .cross-overview{display:grid;grid-area:overview;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;padding:5px 8px;background:#f9fff2;border:1px solid #c6dfc2;border-radius:13px;margin:0}
+.cross-modern .cross-overview span{color:#45654d;font-size:.65rem;letter-spacing:.035em}
+.cross-modern .cross-overview strong{font-size:1rem;color:#2b5048;line-height:1.15}
+.cross-modern .cross-progress{height:13px;border:1px solid #a5caac;background:#d7ead2}
+.cross-modern .cross-progress i{background:linear-gradient(90deg,#159b7b,#8aca44)}
+.cross-modern .cross-own-score{padding-left:5px;border-left:1px solid #cce1c5}
+.rush-screen .cross-modern .cross-district{display:flex;grid-area:district;margin:0;padding:4px 6px;min-height:27px;gap:6px;border-radius:11px;background:#245e58;color:#fff2cd}
+.cross-modern .cross-district strong{font-size:.76rem;line-height:1.15;color:#fff5df}
+.cross-modern .cross-district>span{font-size:.67rem;color:#e1fff4}
+.cross-modern .cross-district [data-cross-checkpoint]{padding:3px 5px}
+.cross-modern [data-cross-falls]{color:#ffdcad;display:block!important;white-space:nowrap}
+.cross-route-line{grid-area:route;display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:23px;font-size:.69rem;background:#fff9e8;color:#29554e;border:1px solid #c7d8ae;border-radius:9px;padding:3px 6px}
+.cross-route-line b{font-size:.7rem;line-height:1.15}.cross-route-line [data-cross-hint]{text-align:right;color:#405e57;font-weight:750;font-size:.67rem}
+.cross-route-line button{min-width:44px;min-height:44px;padding:3px 6px;border:1px solid #7eb7a0;border-radius:9px;background:#ddfff0;color:#225447;font-size:.7rem;font-weight:850}
+.cross-route-line button[hidden]{display:none}
+.rush-screen.rush-cross .cross-modern .cross-stage{grid-area:stage;width:100%;height:100%;min-width:0;min-height:0;max-height:none;margin:0;display:block;overflow:hidden;border:2px solid #79a891;border-radius:13px;background:#28544d;box-shadow:0 2px 0 #4b8057}
+.rush-screen.rush-cross .cross-modern .cross-stage canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0;object-fit:contain;aspect-ratio:auto;touch-action:none}
+.cross-modern .cross-message{top:8px;max-width:95%;font-size:.77rem;padding:6px 9px;color:#f6ffe0;background:#204b42e8;box-shadow:0 2px 5px #193b4740}
+.rush-screen .cross-modern .cross-controls{grid-area:controls;display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #769a89;border-radius:14px;padding:5px 12px;background:linear-gradient(145deg,#2d6058,#214842);box-shadow:inset 0 1px 0 #ffffff23;min-height:0}
+.rush-screen .cross-modern .cross-stick .stick13{width:clamp(78px,13dvh,112px);height:clamp(78px,13dvh,112px)}
+.rush-screen .cross-modern .cross-controls button{width:clamp(70px,12dvh,98px);height:clamp(70px,12dvh,98px);min-height:64px;min-width:64px;border-radius:18px;box-shadow:0 3px #987643,inset 0 1px #fff;position:relative;background:linear-gradient(150deg,#fff4a1,#ffc567);color:#4f3825}
+.rush-screen .cross-modern .cross-controls button small{font-size:.72rem}
+.rush-screen .cross-modern .cross-info{display:grid;color:#effffc;max-width:160px;min-width:0;padding:0;gap:4px;font-size:.76rem}.cross-modern .cross-info small{font-size:.68rem;color:#d2f7e1}.cross-modern .cross-info span{color:#fff1ae;font-size:.72rem}
+.cross-route-preview{grid-column:1/-1}.cross-route-preview small{display:block;color:#4d6962;font-size:.78rem;margin:4px 0}
+.cross-route-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.cross-route-grid button{display:grid;justify-items:center;gap:3px;border:2px solid #d5e8e1;background:linear-gradient(145deg,var(--cross-route),#31575e);color:#f5ffed;border-radius:12px;min-height:62px;padding:7px 3px;text-align:center;line-height:1.15}
+.cross-route-grid button span{font-size:1.4rem}.cross-route-grid button b{font-size:.73rem}
+.cross-route-grid button.selected{border-color:var(--cross-accent);box-shadow:0 2px 0 var(--cross-accent)}
+.cross-finale-card{display:grid;gap:5px;padding:12px;border:1px solid #c7dfbf;border-radius:13px;background:linear-gradient(140deg,#ecfff4,#fff1d0);color:#2d5147;text-align:center}.cross-finale-card small{color:#54705f;font-size:.76rem}
+body.in-match[data-game="cross"]:has(.chat-dock:not([hidden])) .rush-screen.rush-cross .rush-top{padding-right:57px}
+body.in-match[data-game="cross"] .chat-dock{top:max(11px,env(safe-area-inset-top));right:max(13px,calc((100vw - 1000px)/2 + 13px));bottom:auto}
+body.in-match[data-game="cross"] .chat-toggle{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:0;border-radius:13px;background:#397c61;box-shadow:0 3px #24513e}
+body.in-match[data-game="cross"] .chat-toggle::before{content:'💬';font-size:20px;line-height:1}
+body.in-match[data-game="cross"] .chat-toggle span:not(:empty){position:absolute;right:-4px;top:-5px;font-size:.64rem;min-width:17px;padding:2px 4px}
+body.in-match[data-game="cross"] .chat-drawer{top:51px;bottom:auto;right:0;max-height:calc(100dvh - 77px)}
+@media(max-width:400px){
+ .rush-screen.rush-cross .cross-game.cross-modern{gap:3px;padding:4px}
+ .rush-screen .cross-modern .cross-overview{gap:4px;padding:4px 6px}
+ .cross-modern .cross-overview strong{font-size:.9rem}.cross-modern .cross-district strong{font-size:.7rem}.cross-modern .cross-route-line b{font-size:.65rem}
+ .cross-modern .cross-route-line [data-cross-hint]{font-size:.63rem}.rush-screen .cross-modern .cross-info{font-size:.67rem;max-width:108px}.rush-screen .cross-modern .cross-info small{display:none}
+ body.in-match[data-game="cross"]:has(.chat-dock:not([hidden])) .rush-screen.rush-cross .rush-top{padding-right:52px;gap:5px}
+ .rush-screen.rush-cross .rush-top h1{font-size:.95rem}.rush-screen.rush-cross .rush-clock{min-width:52px;padding:5px}.rush-screen.rush-cross .rush-clock span{display:none}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .rush-screen.rush-cross .cross-game.cross-modern{grid-template-columns:minmax(115px,.75fr) minmax(0,3fr) minmax(117px,.8fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"overview stage route" "district stage route" "stick stage jump";gap:5px;padding:4px}
+ .rush-screen.rush-cross .cross-modern .cross-overview{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;grid-area:overview;padding:6px;gap:4px}
+ .cross-modern .cross-progress{grid-column:1/-1;grid-row:2;height:9px}.cross-modern .cross-own-score{grid-column:1/-1;grid-row:3;border:0;padding:0;display:flex!important;align-items:center;justify-content:space-between}
+ .rush-screen.rush-cross .cross-modern .cross-district{display:grid;grid-area:district;grid-template-columns:1fr 1fr;gap:3px;padding:4px 5px}
+ .cross-modern .cross-district strong{grid-column:1/-1;font-size:.68rem;white-space:normal}
+ .cross-modern .cross-district [data-cross-zone-tip]{display:none}
+ .cross-modern .cross-route-line{grid-area:route;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;padding:6px;font-size:.7rem}
+ .cross-modern .cross-route-line [data-cross-hint]{text-align:left}
+ .rush-screen.rush-cross .cross-modern .cross-controls{display:contents}
+ .rush-screen.rush-cross .cross-modern .cross-stick{grid-area:stick;display:grid;align-items:center;justify-items:center}
+ .rush-screen.rush-cross .cross-modern .cross-controls button{grid-area:jump;align-self:center;justify-self:center;width:80px;height:80px;min-height:70px}
+ .rush-screen.rush-cross .cross-modern .cross-controls .cross-info{display:none}
+ .rush-screen.rush-cross .cross-modern .cross-stage{grid-area:stage}
+}
+@media(max-height:680px){.feel .feel-page:has(.rush-screen.rush-cross .cross-modern)>:is(.feel-top,.feel-social,.feel-next){display:none}.feel .feel-page:has(.rush-screen.rush-cross .cross-modern){gap:0}.feel .rush-screen.rush-cross .cross-modern .cross-overview{display:grid}.feel .rush-screen.rush-cross .cross-modern .cross-district{display:flex}}
+@media(orientation:landscape) and (max-height:560px){.feel .rush-screen.rush-cross .cross-modern .cross-district{display:grid}}
+@media(prefers-reduced-motion:reduce){.cross-modern *{animation:none!important;transition:none!important}}
+.rush-screen.rush-cross.rush-ended:has(.cross-finale-card) .rush-hud{display:none}
+.cross-finale-track{height:9px;background:#d3e5ca;border-radius:10px;overflow:hidden;border:1px solid #b4d0b1}
+.cross-finale-track i{display:block;height:100%;background:linear-gradient(90deg,#21b98b,#9fce36)}
+.cross-modern .cross-mark-live{grid-column:1/-1;justify-self:stretch;text-align:center;background:#ffefbc;color:#654614;border:1px solid #e6cb7b;border-radius:7px;padding:3px 5px;font-size:.72rem;font-weight:850}
+@media(orientation:landscape) and (max-height:560px){.cross-modern .cross-mark-live{grid-row:4;font-size:.64rem}}
+.feel-page[data-feel-game="cross"] .feel-card{gap:6px}
+.feel-page[data-feel-game="cross"] .feel-card img{width:min(100%,36dvh,330px);aspect-ratio:3/2;border-radius:18px}
+.feel-page[data-feel-game="cross"] .feel-card h2{font-size:clamp(21px,4dvh,36px)}
+.feel-page[data-feel-game="cross"] .feel-card p{font-size:clamp(.75rem,2.5dvh,.94rem);line-height:1.18}
+.feel-page[data-feel-game="cross"] .feel-card .feel-go{min-height:44px;padding:8px 24px;margin:0;font-size:1rem}
+.feel-page[data-feel-game="cross"] .feel-cross-setup{min-height:44px;background:#e1fff0;color:#214e43;border-radius:14px;padding:6px 12px;font-weight:800;font-size:.8rem;box-shadow:0 2px #72ad95}
+@media(orientation:landscape) and (max-height:560px){
+ .feel-page[data-feel-game="cross"] .feel-card{width:min(100%,650px);display:grid;grid-template-columns:minmax(125px,1fr) minmax(180px,1.5fr);grid-template-rows:auto auto auto auto;gap:4px 11px;text-align:left;justify-items:start;align-content:center}
+ .feel-page[data-feel-game="cross"] .feel-card img{grid-row:1/5;grid-column:1;width:min(100%,38dvh);justify-self:center}
+ .feel-page[data-feel-game="cross"] .feel-card :is(h2,p,.feel-go,.feel-cross-setup){grid-column:2;margin:0}
+}
+.rush-screen.rush-cross.cross-finale .cross-stage{border-color:#d6c45e;box-shadow:0 0 0 3px #f9e58f8c,0 0 23px #ffeaa77a;transition:box-shadow .2s}

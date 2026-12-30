@@ -11,13 +11,15 @@ export function miniMap(cv,track){
  for(const [color,width] of [['#14172aaf',16],['#f3f8ff',7]]){
    pen.strokeStyle=color;pen.lineWidth=width;pen.stroke()
  }
+ for(const [i,d] of [0,track.length/3,track.length*2/3].entries()){const p=track.at(d);pen.beginPath();pen.arc(p.x*.5+16,p.z*.5+15,4.5,0,Math.PI*2);pen.fillStyle=['#ff4864','#42d8f2','#ffd75a'][i];pen.fill();pen.strokeStyle='#142339';pen.lineWidth=1.5;pen.stroke();}
  return g=>{
    c.clearRect(0,0,260,240)
    c.drawImage(layer,0,0)
    for(const car of [...g.rivals,g]){
+     if(car!==g&&car.finishAt!=null)continue;
      const p=track.at(car.d)
      c.beginPath();c.arc(p.x*.5+16,p.z*.5+15,car===g?12:7,0,Math.PI*2)
-     c.fillStyle=car===g?'#ff364d':'#182349';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke()
+     c.fillStyle=car===g?'#ff364d':paints[car.id]||'#182349';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke()
    }
  }
 }

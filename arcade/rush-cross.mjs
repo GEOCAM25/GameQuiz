@@ -1,3 +1,4 @@
+import {crossCourseV3,crossObstaclesV3,createCrossV3,tickCrossV3,actionCrossV3,publicCrossV3} from './cross-modern.mjs';
 // Cruz(a) el caos: fixed-step, server-owned hop physics. Coordinates are in
 // tiles; moving obstacles share the same seeded course on all devices.
 export const CROSS_WIDTH=9;
@@ -16,7 +17,8 @@ export const CROSS_DISTRICTS=Object.freeze([
 ]);
 export const crossDistrict=lane=>Math.min(3,Math.max(0,Math.floor(lane/6)));
 function random(seed){let n=(Number(seed)||1)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
-export function crossCourse(seed,version=2){
+export function crossCourse(seed,version=2,route='random',pace='normal'){
+ if(version===3)return crossCourseV3(seed,route,pace);
  const rand=random(seed);
  const types=['park','road','road','park','river','river','park','road','road','park','river','river','park','road','road','road','park','river','river','river','park','road','road','river','finish'];
  return types.map((type,y)=>{
@@ -32,6 +34,7 @@ export function crossCourse(seed,version=2){
  });
 }
 export function crossObstacles(lane,elapsed){
+ if(lane?.modern)return crossObstaclesV3(lane,elapsed);
  if(!['road','river'].includes(lane?.type))return [];
  const seconds=Math.max(0,elapsed)/1000,phase=lane.phase||0,amp=lane.trafficWave||0;
  // Integrate a smooth periodic velocity wave analytically. Deterministic
@@ -60,6 +63,7 @@ function participant(p,i,at){
  return {...p,id:String(p.id),name:String(p.name??'Jugador').slice(0,30),bot:!!p.bot,score:0,x:startX,lane:0,best:0,checkpoint:0,checkpointX:startX,misses:0,finishAt:null,respawnAt:0,nextMoveAt:at,hopAt:0,hopFrom:null,lastEvent:null};
 }
 export function createCross(mode,players,seed,startAt,endAt,solo=false,version=2){
+ if(version===3||version?.version===3)return createCrossV3(mode,players,seed,startAt,endAt,solo,version===3?'random':version);
  if(mode!=='cross')throw Error('Juego desconocido.');
  if(!Array.isArray(players)||!players.length)throw Error('Se necesita un jugador.');
  const seats=players.map((p,i)=>participant({id:p.id,name:p.name,look:p.look,avatar:p.avatar,bot:p.bot},i,startAt));
@@ -121,6 +125,7 @@ function settle(g){
  return true;
 }
 export function tickCross(g,now){
+ if(g?.crossRules===3)return tickCrossV3(g,now);
  if(!g||g.finished||!Number.isFinite(now)||now<g.startAt)return false;
  const limit=Math.min(now,g.endAt);let changed=false;
  for(let at=g.simAt+CROSS_STEP;at<=limit;at+=CROSS_STEP){
@@ -144,6 +149,7 @@ export function tickCross(g,now){
  return settle(g)||changed;
 }
 export function actionCross(g,id,input,now){
+ if(g?.crossRules===3)return actionCrossV3(g,id,input,now);
  if(!input||input.kind!=='move'||!['up','down','left','right'].includes(input.dir))throw Error('Movimiento inválido.');
  if(!g||g.finished||!Number.isFinite(now)||now<g.startAt||now>=g.endAt)throw Error('La carrera no está activa.');
  tickCross(g,now);
@@ -155,6 +161,7 @@ export function actionCross(g,id,input,now){
  return changed;
 }
 export function publicCross(g,id,now){
+ if(g?.crossRules===3)return publicCrossV3(g,id);
  if(!g)return null;
  tickCross(g,now);
  return {mode:g.mode,startAt:g.startAt,endAt:g.endAt,simAt:g.simAt,seq:g.seq,finished:g.finished,winners:[...g.winners],width:CROSS_WIDTH,finish:CROSS_FINISH,
