@@ -27,13 +27,13 @@ test('46 categorías y 4849 preguntas externas válidas',()=>{
  }
  assert.equal(total,4849)
 })
-test('37 modalidades y sus portadas',()=>{
- assert.equal(MODES.length,37)
+test('38 modalidades y sus portadas',()=>{
+ assert.equal(MODES.length,38)
  for(const {id} of MODES){
-  assert.ok(existsSync('arcade/media/'+(id==='duel-online'?'duel':id)+(id==='football'?'.svg':'.webp')))
+  assert.ok(existsSync('arcade/media/'+id.replace(/-online$/,'')+(id==='football'?'.svg':'.webp')))
   if(id==='cruci'){assert.equal(JSON.parse(readFileSync('data/cruci-chile.json')).levels.length,20);continue}
   if(MODES.find(m=>m.id===id).soloOnly)continue
-  const room=start(id,['duel-online','pool'].includes(id)?2:3)
+  const room=start(id,['duel-online','pool','snake-online'].includes(id)?2:3)
   tick(room,3000)
   assert.notEqual(room.phase,'lobby')
   assert.equal(snapshot(room,'p0',3000).me,'p0')

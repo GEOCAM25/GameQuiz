@@ -46,3 +46,13 @@
 @media(min-width:750px){.arush-stage{height:clamp(350px,53vh,490px)}.arush-controls{max-width:430px;margin:auto}.arush-dpad{grid-template:repeat(3,45px)/repeat(3,49px)}}
 @media(max-width:390px){.arush-info{gap:7px;padding:9px 8px}.arush-info p{font-size:.75rem}.arush-icon{width:35px;height:35px;font-size:20px}.arush-badge{padding:6px 7px;font-size:.7rem}.arush-stage{min-height:285px;height:43dvh;border-radius:18px}.arush-controls{gap:12px}.arush-special{font-size:1.35rem}.arush-special span{font-size:.84rem}}
 @media(prefers-reduced-motion:reduce){.arush-flash.pop{animation:none}}
+/* Recharge, local impact feedback and tactical readouts. */
+.arush-stage.arush-danger{border-color:#ff9478;box-shadow:inset 0 0 0 3px #f26b6a70,0 6px 0 #b1264640}
+.arush-event{position:absolute;right:10px;top:10px;max-width:62%;padding:7px 10px;border-radius:12px;background:#241b45e8;border:1px solid #fff6;color:#fff;font-size:.8rem;font-weight:900;pointer-events:none;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.arush-event:empty{display:none}
+.arush-charge{width:min(100%,185px);height:7px;background:#dbd3ee;border-radius:20px;overflow:hidden}
+.arush-charge i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#bda7f4,var(--arush-accent));border-radius:20px}
+.arush-ready{font-size:.76rem;color:var(--arush-ink);font-weight:900;min-height:1.1em}
+.arush-special:disabled{opacity:.65;box-shadow:0 3px 0 #aea4cb}
+.arush-stage-badge{font-variant-numeric:tabular-nums}
+@media(max-width:430px){.arush-stage-badge,.arush-event{font-size:.7rem;padding:6px 8px;max-width:52%}.arush-action{gap:6px}.arush-info{margin-bottom:7px}}

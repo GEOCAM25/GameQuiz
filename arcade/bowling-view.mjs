@@ -162,7 +162,7 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
  <div class="table-status" id="bowl-status" role="status"></div>
  <div class="bowl-controls">
    <div class="table-cameras"><button data-bowl-view="lane" aria-pressed="true">Pista</button><button data-bowl-view="top" aria-pressed="false">Cenital</button><button data-bowl-view="pins" aria-pressed="false">Pinos</button></div>
-   ${flickPanel('Desliza hacia arriba para lanzar')}
+   ${flickPanel('Tira hacia abajo y suelta')}
  </div></section>`
  const $=q=>root.querySelector(q),cv=$('canvas');game=bowlScene(cv)
  const lane=()=>s.bowling.lane,ready=()=>s.phase==='bowling'&&!lane().shot&&!lane().done&&!busy&&replayAt===null;
@@ -206,15 +206,15 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
    if(Math.abs(dx)>Math.abs(dy)*1.25){
      controls.x=clamp(base.x+dx*125/cv.clientWidth,-42,42)
      aim(base.angle);controls.spin=0
-   }else if(dy<0){
+   }else if(dy>0){
      controls.x=base.x
-     aim(base.angle+clamp(dx/Math.max(40,-dy),-1,1)*.089)
+     aim(base.angle+clamp(-dx/Math.max(40,dy),-1,1)*.089)
      controls.spin=spin;controls.power=Math.max(.2,power)
    }
  }
  bindFlick(cv,root,{ready,signal:keys.signal,move:preview,
   tap:e=>{const a=game.aim(e,controls.x);if(a!==null)aim(a)},
-  release:(f,a)=>{preview(f,a);if(f.shot&&f.dy< -20&&Math.abs(f.dx)<=-f.dy*1.25)roll()}})
+  release:(f,a)=>{preview(f,a);if(f.shot&&f.dy>=20)roll()}})
  function update(state){
    s=state;const b=s.bowling,l=b.lane;if(!l)return;
    if(lastSeq!==b.seq){
@@ -260,7 +260,7 @@ export function bowlingView(root,initial,{send,onExit,now,reduced}){
        if(up)n++
        el.classList.toggle('down',!up)
      }
-     pins.setAttribute('aria-label',n+' pinos en pie')
+     pins.setAttribute('aria-label',n+(n===1?' pino en pie':' pinos en pie'))
    }
    review.hidden=!reviewing&&(!lastShot||!!l.shot||s.phase==='results')
    call.hidden=reviewing||ms>=noticeUntil||s.phase==='results'

@@ -9,7 +9,7 @@ export function snakeView(root,options){
  solo()
  return {destroy(){panel.destroy()}}
 }
-function soloView(root,{record,exit,duel}){
+function soloView(root,{record,exit,duel,online}){
  root.innerHTML=`<section class="retro-screen"><div class="handset">
  <header><button id="sn-exit" aria-label="Salir de Serpiente">×</button><strong>PIXEL <i>24</i></strong><span aria-hidden="true">•••••</span></header>
  <div class="sn-modebar"><label>Modo<select id="sn-mode">${Object.entries(snakeModes).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label>Velocidad<select id="sn-speed"><option value="easy">Tranquila</option><option value="normal">Normal</option><option value="turbo">Turbo</option></select></label></div><div class="sn-frame"><div class="sn-lcd"><div class="sn-data"><span>PUNTOS <b>0</b></span><span>RÉCORD <b></b></span></div>
@@ -18,7 +18,7 @@ function soloView(root,{record,exit,duel}){
  <div class="sn-brand">S E R P I E N T E</div>
  <div class="sn-keys"><div><button id="sn-play">Jugar</button><button id="sn-light" aria-label="Cambiar luz de pantalla">☀ / ☾</button></div>
  <div class="sn-dpad">${['▲','▶','▼','◀'].map((x,i)=>`<button data-dir="${i}" aria-label="${['Arriba','Derecha','Abajo','Izquierda'][i]}">${x}</button>`).join('')}</div></div>
- <div class="sn-extra"><button id="sn-two">Duelo 1 vs 1</button><button id="sn-new">Nueva partida</button><button data-dare="snake">Compartir</button></div><p>Desliza en la pantalla, usa la cruceta o las flechas.</p></div></section>`
+ <div class="sn-extra"><button id="sn-two">Duelo local</button><button id="sn-net">En línea</button><button id="sn-new">Nueva partida</button><button data-dare="snake">Compartir</button></div><p>Desliza en la pantalla, usa la cruceta o las flechas.</p></div></section>`
  const $=q=>root.querySelector(q),cv=$('canvas'),ctx=cv.getContext('2d'),toggle=$('#sn-play')
  const events=new AbortController(),on=(el,key,f)=>el.addEventListener(key,f,{signal:events.signal})
  let mode=storage.get('sn-mode','classic'),difficulty=storage.get('sn-speed','normal');if(!Object.hasOwn(snakeModes,mode))mode='classic';if(!Object.hasOwn(snakeSpeeds,difficulty))difficulty='normal';
@@ -60,7 +60,11 @@ function soloView(root,{record,exit,duel}){
  function play(){
    if(running){pause();return}
    if(state.over){state=freshSnake(mode);bonusUntil=0}
-   running=started=true;paint();timer=setTimeout(tick,snakeDelay(state,difficulty))
+   running=started=true;paint()
+   let n=3
+   const count=()=>{if(!n){paint();timer=setTimeout(tick,snakeDelay(state,difficulty));return}
+    $('#sn-msg').hidden=false;$('#sn-msg').textContent=n--;Audio.sfx('count');timer=setTimeout(count,950)}
+   count()
  }
  function direct(dir){
    if(state.over||!running&&started)return
@@ -68,6 +72,7 @@ function soloView(root,{record,exit,duel}){
  }
  function newGame(){pause();state=freshSnake(mode);started=false;bonusUntil=0;best=Number(storage.get(bestKey(),0))||0;paint()}
  $('#sn-mode').onchange=e=>{mode=e.target.value;storage.set('sn-mode',mode);newGame()};$('#sn-speed').onchange=e=>{difficulty=e.target.value;storage.set('sn-speed',difficulty);newGame()};$('#sn-new').onclick=newGame;
+ $('#sn-net').onclick=()=>{pause();online()}
  $('#sn-two').onclick=()=>duel(mode,difficulty)
  $('#sn-exit').onclick=()=>{pause();exit()}
  toggle.onclick=play
@@ -90,6 +95,6 @@ function soloView(root,{record,exit,duel}){
    else if(e.code==='Space'){e.preventDefault();play()}
  })
  on(document,'visibilitychange',()=>{if(document.hidden)pause()})
- on(window,'blur',pause);paint()
+ paint()
  return {destroy(){clearTimeout(timer);events.abort()}}
 }

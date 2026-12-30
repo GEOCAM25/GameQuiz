@@ -5,14 +5,12 @@ import {drive,driver,circuits} from '../arcade/motor.mjs'
 import {createMatch,begin,snapshot,addPlayer,tick} from '../arcade/engine.mjs'
 import {drive as gp,circuit,tracks,grid} from '../arcade/formula.mjs'
 
-test('El gesto manda · velocidad, efecto en ambos sentidos y toques cortos',()=>{
- const swipe=(duration,x=0)=>measureFlick([{x:0,y:130,t:0},{x,y:65,t:duration/2},{x:0,y:0,t:duration}],375)
- assert.ok(swipe(120).power>swipe(500).power)
- assert.equal(swipe(120).spin,0)
- assert.ok(swipe(8000).shot&&swipe(8000).power<swipe(500).power)
- assert.equal(measureFlick([{x:0,y:145,t:0},{x:50,y:0,t:95}],375).spin,0)
- assert.ok(swipe(140,22).spin<0&&swipe(140,-22).spin>0)
- assert.equal(measureFlick([{x:1,y:20,t:2},{x:1,y:15,t:32}],390).shot,false)
+test('Tirar atrás carga por distancia, deja mantener el tiro y cancela al volver',()=>{
+ const swipe=(y,t=200,x=0)=>measureFlick([{x:0,y:0,t:0},{x,y:y/2,t:t/2},{x:0,y,t}],375)
+ assert.equal(swipe(160,4000).power,swipe(160,100).power)
+ assert.ok(swipe(130).power>swipe(50).power)
+ assert.ok(swipe(100).shot&&!swipe(-100).shot&&!swipe(5).shot)
+ assert.ok(swipe(140,200,22).spin>0&&swipe(140,200,-22).spin<0)
 })
 test('Salida por pista · cámara y 3 luces antes de iniciar el reloj',()=>{
  for(const [motorStart,c] of circuits.entries()){

@@ -7,6 +7,7 @@ const ROW_LIMIT=2000, BODY_LIMIT=1536*1024
 const allowedModes=new Set([...MODES.map(m=>m.id),'duel'])
 const kinds=new Set(['solo','online','shared','legacy'])
 const encoder=new TextEncoder()
+const feedSchema=`CREATE TABLE IF NOT EXISTS game_feed (game TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL, stamp TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(game,kind,owner,stamp))`
 const createSchema=`CREATE TABLE IF NOT EXISTS game_profiles (id TEXT PRIMARY KEY NOT NULL, auth_hash TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, name_key TEXT NOT NULL)`
 const selectSQL='SELECT id, auth_hash, revision, updated_at, payload FROM game_profiles WHERE id = ?'
 const insertSQL='INSERT OR IGNORE INTO game_profiles (id, auth_hash, revision, updated_at, payload, name_key) VALUES (?, ?, 0, ?, ?, ?)'
@@ -154,11 +155,12 @@ async function input(request){
 }
 async function handleProfile(request,db,clock){
  const url=new URL(request.url),route=url.pathname,method=request.method.toUpperCase()
- if(!['/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard','/api/profile/public'].includes(route))return fail('Ruta de perfil no disponible.',404)
+ if(!['/api/profile/feed','/api/profile/create','/api/profile/state','/api/profile/sync','/api/profile/leaderboard','/api/profile/public'].includes(route))return fail('Ruta de perfil no disponible.',404)
  if((route.endsWith('/state')||route.endsWith('/leaderboard')||route.endsWith('/public'))?method!=='GET':method!=='POST')return fail('Método no permitido.',405)
  if(!db)return fail('La nube no está disponible; puedes seguir jugando en el dispositivo.',503)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  if(limited((route.endsWith('/create')?'profile-create:':'profile-request:')+ip,route.endsWith('/create')?80:1500,60000,clock))return fail('Espera un momento antes de volver a sincronizar.',429)
+ if(route.endsWith('/feed'))return feed(request,db,clock)
  if(route.endsWith('/public')){
   const key=nameKey(url.searchParams.get('name')||'')
   const hit=key&&await db.prepare(nameSQL).bind(key).first()
@@ -262,6 +264,7 @@ export function createMemoryProfileDB(){
  * to existing standalone SQLite files. Hosted D1 uses the SQL migration. */
 export function createSQLiteProfileDB(sql){
  sql.exec(createSchema)
+ sql.exec(feedSchema)
  const columns=sql.prepare('PRAGMA table_info(game_profiles)').all()
  if(!columns.some(c=>c.name==='name_key')){
   sql.exec('BEGIN IMMEDIATE')
@@ -286,4 +289,28 @@ export function createSQLiteProfileDB(sql){
   }catch(err){sql.exec('ROLLBACK');throw err}
  }else sql.exec(uniqueNameIndex)
  return {prepare(query){const stmt=sql.prepare(query),bind=(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})});return {bind,run:()=>bind().run()}}}
+}
+
+async function feed(request,db,clock){
+ const {game,op='read',value}=await input(request)
+ if(!allowedModes.has(game)||!['read','like','save','comment','remove'].includes(op))return fail('Publicación no válida.',400)
+ const auth=recoverAuth(request),record=auth?await find(db,auth):null
+ if(!record&&(auth||op!=='read'))return fail('Guarda tu perfil para participar.',401)
+ const id=record?.id||''
+ if(op==='like'||op==='save'){
+  if(typeof value!=='boolean')return fail('Valor inválido.',400)
+  if(value)await db.prepare("INSERT OR IGNORE INTO game_feed VALUES(?,?,?,'','',?)").bind(game,op,id,clock()).run()
+  else await db.prepare('DELETE FROM game_feed WHERE game=? AND kind=? AND owner=?').bind(game,op,id).run()
+ }else if(op==='comment'){
+  const body=typeof value==='string'?value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim():''
+  if(!body||body.length>180||/gq1\.[\w-]+\./.test(body))return fail('Escribe hasta 180 caracteres, sin claves.',400)
+  if(limited('feed:'+id,8,60000,clock))return fail('Espera un momento antes de comentar.',429)
+  await db.prepare("INSERT INTO game_feed VALUES(?,'comment',?,?,?,?)").bind(game,id,crypto.randomUUID(),body,clock()).run()
+ }else if(op==='remove'){
+  await db.prepare("DELETE FROM game_feed WHERE game=? AND kind='comment' AND owner=? AND stamp=?").bind(game,id,String(value)).run()
+ }
+ const stats=await db.prepare(`SELECT COUNT(CASE WHEN kind='like' THEN 1 END) AS likes,COUNT(CASE WHEN kind='comment' THEN 1 END) AS total,
+ COUNT(CASE WHEN kind='like' AND owner=? THEN 1 END) AS liked, COUNT(CASE WHEN kind='save' AND owner=? THEN 1 END) AS saved FROM game_feed WHERE game=?`).bind(id,id,game).first()
+ const {results}=await db.prepare(`SELECT f.stamp,f.body,f.owner=? AS mine,json_extract(p.payload,'$.profile.name') AS name FROM game_feed f JOIN game_profiles p ON p.id=f.owner WHERE f.game=? AND f.kind='comment' ORDER BY f.created DESC LIMIT 60`).bind(id,game).all()
+ return json({...stats,comments:results})
 }

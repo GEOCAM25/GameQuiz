@@ -63,3 +63,24 @@ test('players who leave cannot keep or win an objective; held bomb/crown transfe
  }
  const floor=make('floor');leaveArena(floor,'a',3100);assert.equal(floor.players[0].eliminated,true)
 });
+test('shared turbo stations recharge authoritatively and never reset possession or fuse',()=>{
+ for(const mode of ['bomb','crown']){
+   const g=make(mode),p=g.players[0],pad=g.pads[0],holder=g.holder,fuse=g.fuseAt;
+   p.x=pad.x-.3;p.y=pad.y;
+   actionArena(g,p.id,{kind:'move',dx:1,dy:0},3000);
+   tickArena(g,3100);
+   assert.equal(pad.readyAt,9100);
+   assert.equal(p.boostUntil,4000);
+   assert.equal(g.holder,holder);assert.equal(g.fuseAt,fuse);
+   const q=g.players[1];q.x=pad.x-.3;q.y=pad.y;
+   actionArena(g,q.id,{kind:'move',dx:1,dy:0},3100);
+   tickArena(g,3200);assert.equal(q.boostUntil,0);
+   const snap=publicArena(g,p.id,3200);
+   assert.deepEqual(snap.pads,g.pads);snap.pads[0].readyAt=0;assert.equal(pad.readyAt,9100);
+   // Re-enter after cooldown with the same participant.
+   tickArena(g,8950);p.x=pad.x-.3;p.y=pad.y;
+   actionArena(g,p.id,{kind:'move',dx:1,dy:0},9050);
+   tickArena(g,9200);assert.ok(pad.readyAt>=15100);
+ }
+ assert.deepEqual(publicArena(make('floor'),'a',3000).pads,[]);
+});

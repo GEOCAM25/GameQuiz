@@ -40,7 +40,7 @@ test('Duelo · frutas simultáneas, quinta fruta, cruces y límites',()=>{
  const g=snakeDuel('wrap')
  for(let i=0;i<6;i++)advanceDuel(g,()=>0)
  assert.deepEqual(g.snakes.map(s=>s.eaten),[1,1])
- assert.equal(new Set(g.fruits).size,2)
+ assert.equal(new Set(g.fruits).size,6)
  assert.ok(g.fruits.every(k=>g.snakes.every(s=>!s.body.includes(k))))
  g.snakes[0].eaten=4;g.fruits=[156,100];advanceDuel(g)
  assert.equal(g.winner,0)

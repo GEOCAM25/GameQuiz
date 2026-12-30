@@ -1,18 +1,15 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-// Pixels relative to the shorter side, per second. The final portion of a
-// swipe counts most, so holding still before accelerating doesn't spoil it.
+// Pull away from the target. Holding still or moving slowly never drains the shot.
 export function measureFlick(points,size){
  const a=points[0],b=points.at(-1),dx=b.x-a.x,dy=b.y-a.y
  const length=Math.hypot(dx,dy),scale=clamp(size,235,560)
- const last=points.find(p=>b.t-p.t<=105&&p.t<b.t-18)||a
- const velocity=(.65*Math.hypot(b.x-last.x,b.y-last.y)/Math.max(34,b.t-last.t)+.35*length/Math.max(42,b.t-a.t))*375/scale
- const power=clamp(.04+.73*velocity+.42*length/scale,.05,1)
+ const power=clamp(.05+.95*(dy-10)/(scale*.44),.05,1)
  const mid=points.reduce((p,q)=>Math.abs(q.y-a.y-dy/2)<Math.abs(p.y-a.y-dy/2)?q:p,a)
- const spin=dy< -15?clamp((a.x+dx*(mid.y-a.y)/dy-mid.x)/scale*13,-1,1):0
- return {dx,dy,length,power,spin,shot:length>=Math.max(24,scale*.082)&&(velocity>.065||-dy>=scale*.16)}
+ const spin=dy>15?clamp((mid.x-a.x-dx*(mid.y-a.y)/dy)/scale*13,-1,1):0
+ return {dx,dy,length,power,spin,shot:dy>=Math.max(20,scale*.06)&&Math.abs(dx)<dy*1.25}
 }
 export function flickPanel(text){
- return `<div class="flick-panel"><span aria-hidden="true">↗</span><div><b>${text}</b><small>Más rápido, más fuerza</small></div><div class="swipe-gauge" aria-hidden="true"><i></i></div></div>`
+ return `<div class="flick-panel"><span aria-hidden="true">↙</span><div><b>${text}</b><small>Tira más atrás para dar más fuerza</small></div><div class="swipe-gauge" aria-hidden="true"><i></i></div></div>`
 }
 export function bindFlick(canvas,root,{ready,tap,move,release,cancel,signal}){
  const gauge=root.querySelector('.swipe-gauge'),line=document.createElement('i')
@@ -41,7 +38,7 @@ export function bindFlick(canvas,root,{ready,tap,move,release,cancel,signal}){
    else release(info,a)
    return
   }
-  if(length<8)return
+  if(length<8){line.hidden=true;gauge.style.removeProperty('--power');return}
   line.hidden=false
   Object.assign(line.style,{left:a.x+'px',top:a.y+'px',width:length+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
   gauge.style.setProperty('--power',power*100+'%')

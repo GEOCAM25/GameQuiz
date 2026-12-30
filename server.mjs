@@ -16,7 +16,7 @@ const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset
 const id=()=>randomBytes(24).toString('base64url');
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>codes[randomInt(codes.length)]).join('');
-export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMemoryProfileDB(),secretSantaDB=createMemorySecretSantaDB()}={}){
+export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQLiteProfileDB(new DatabaseSync(':memory:')),secretSantaDB=createMemorySecretSantaDB()}={}){
  const rooms=new Map(),sessions=new Map(),limits=new Map(),banks=new Map();
  function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));}
  function limited(key,max,span){const n=clock(),l=limits.get(key)||{n:0,t:n};if(n-l.t>span){l.t=n;l.n=0;}l.n++;limits.set(key,l);return l.n>max;}
@@ -49,7 +49,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createMe
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'12.1.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'13.0.0',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){

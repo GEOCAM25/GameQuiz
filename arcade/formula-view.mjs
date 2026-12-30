@@ -188,7 +188,7 @@ export function gpView(root,{exit,record,reduced}){
    if(e.code==='Escape'){pause();return}
    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','KeyE','ShiftLeft'].includes(e.code)){e.preventDefault();keys.add(e.code)}
  })
- on(window,'keyup',e=>keys.delete(e.code));on(window,'blur',pause)
+ on(window,'keyup',e=>keys.delete(e.code));on(window,'blur',()=>{held.clear();keys.clear()})
  on(document,'visibilitychange',()=>{if(document.hidden)pause()})
  menu()
  return {destroy(){cancelAnimationFrame(frame);draw?.destroy();events.abort()}}

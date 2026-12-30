@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createCross,tickCross,actionCross,publicCross,crossCourse,crossObstacles,CROSS_WIDTH,CROSS_FINISH} from '../arcade/rush-cross.mjs'
+import {createCross,tickCross,actionCross,publicCross,crossCourse,crossObstacles,CROSS_WIDTH,CROSS_FINISH,CROSS_DISTRICTS,crossDistrict} from '../arcade/rush-cross.mjs'
 const START=10000,END=START+60000
 const players=[{id:'a',name:'Alba',look:{character:'c3'}},{id:'b',name:'Beto',look:{character:'c2'}}]
 const create=(seed=9,solo=false)=>createCross('cross',solo?players.slice(0,1):players,seed,START,END,solo)
@@ -90,4 +90,38 @@ test('30 player online snapshots maintain independent positions and bounded seri
  assert.equal(view.players[0].x,5.5);assert.equal(view.players[1].x,2.5);
  assert.throws(()=>actionCross(g,'p0',{kind:'move',dir:'warp',lane:24},START+500));
  assert.equal(view.lanes.length,CROSS_FINISH+1)
+})
+
+test('four seeded districts provide cars, longer trucks, taxis, logs and rafts without unfair overlap',()=>{
+ const laneSets=Array.from({length:12},(_,i)=>crossCourse(i+80));
+ assert.equal(CROSS_DISTRICTS.length,4);
+ assert.deepEqual(laneSets[0].filter(l=>[0,6,12,18].includes(l.y)).map(l=>l.district),[0,1,2,3]);
+ assert.equal(crossDistrict(24),3);
+ const variants=new Set(laneSets.flatMap(lanes=>lanes.map(l=>l.vehicle).filter(Boolean)));
+ assert.deepEqual(variants,new Set(['car','taxi','truck','log','raft']));
+ for(const lanes of laneSets)for(const lane of lanes.filter(l=>l.vehicle)){
+  assert.ok(lane.spacing-lane.length>1);
+  if(lane.vehicle==='truck')assert.ok(lane.length>1.92);
+  if(lane.type==='river')assert.equal(lane.trafficWave,0)
+ }
+})
+test('later traffic speeds up and slows down continuously while river drift remains constant',()=>{
+ const road=crossCourse(81)[21],river=crossCourse(81)[18];
+ const position=(lane,t)=>crossObstacles(lane,t).find(o=>o.x>=0&&o.x<lane.spacing)?.x;
+ assert.ok(road.trafficWave>0);
+ const velocity=(lane,t)=>{
+  const wrap=(n,m)=>((n%m)+m)%m;
+  const a=position(lane,t),b=position(lane,t+60);
+  return wrap((b-a)*lane.dir,lane.spacing)/.06;
+ };
+ const velocities=Array.from({length:55},(_,i)=>velocity(road,i*90));
+ assert.ok(velocities.every(v=>v>0&&v<road.speed+.5))
+ assert.ok(Math.max(...velocities)-Math.min(...velocities)>.4);
+ const riverSpeeds=Array.from({length:18},(_,i)=>velocity(river,i*120));
+ assert.ok(riverSpeeds.every(v=>Math.abs(v-river.speed)<1e-8));
+})
+test('solo course remains realistically beatable across many different seeded traffic patterns',()=>{
+ let beatable=0;
+ for(let seed=1;seed<=40;seed++){const g=create(seed,true);tickCross(g,END);if(g.players.some(p=>p.bot&&p.finishAt!==null))beatable++;}
+ assert.ok(beatable>=38,'bots reached the finish in '+beatable+' courses');
 })

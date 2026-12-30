@@ -38,6 +38,10 @@ export function createArena(mode,players,seed,startAt,endAt,solo=false){
  g.players=list.map((p,i)=>makeSeat(p,i,list.length,g,p.bot));
  if(mode!=='floor'){
    g.holder=choose(g,g.players).id;
+   // Four shared turbo stations give chasers and runners alternate routes.
+   // Their cooldown is authoritative, independent of frame rates and RNG.
+   const c=Math.floor(g.size/2)+.5;
+   g.pads=[[2.5,c],[c,2.5],[g.size-2.5,c],[c,g.size-2.5]].map(([x,y])=>({x,y,readyAt:start}));
    if(mode==='bomb')g.fuseAt=start+9500;
  }else g.tiles=Array(g.size*g.size).fill(0); // 0 solid, >0 deadline, -1 hole; elapsed-independent timestamps
  return g;
@@ -133,6 +137,14 @@ function step(g,at){
    p.vx=p.dx*speed;p.vy=p.dy*speed;
    p.x=clamp(p.x+p.vx*dt,.35,g.size-.35);p.y=clamp(p.y+p.vy*dt,.35,g.size-.35);
    if(g.mode!=='crown')p.score+=1;
+   // Pickups do not award points or change possession/fuses. Each station
+   // can be claimed only once until its common recharge time has elapsed.
+   if(g.mode!=='floor'&&Math.hypot(p.vx,p.vy)>.1)for(const pad of g.pads||[]){
+     if(at>=pad.readyAt&&distance(p,pad)<.5){
+       pad.readyAt=at+6000;p.boostUntil=Math.max(p.boostUntil,at+900);
+       newEvent(g,'pad',at,{id:p.id,x:pad.x,y:pad.y});break;
+     }
+   }
  }
  if(g.mode==='floor'){
    // A tile visibly flashes before permanently becoming a hole.
@@ -226,7 +238,7 @@ export function leaveArena(g,id,now){
 export function publicArena(g,id,now){
  if(!g)return null;
  return {mode:g.mode,startAt:g.startAt,endAt:g.endAt,seq:g.seq,finished:g.finished,winners:[...g.winners],stepAt:g.stepAt,size:g.size,
-   holder:g.holder,transferAt:g.transferAt,fuseAt:g.fuseAt,event:g.event,tiles:g.tiles?[...g.tiles]:null,
+   holder:g.holder,transferAt:g.transferAt,fuseAt:g.fuseAt,event:g.event,tiles:g.tiles?[...g.tiles]:null,pads:g.pads?.map(p=>({...p}))||[],
    players:g.players.map(p=>({id:p.id,name:p.name,look:p.look,bot:p.bot,left:!!p.left,score:p.score,eliminated:p.eliminated,eliminatedAt:p.eliminatedAt,
      x:p.x,y:p.y,vx:p.vx,vy:p.vy,carryMs:p.carryMs,passes:p.passes,touched:p.touched,jumpUntil:p.jumpUntil,boostUntil:p.boostUntil,specialAt:p.specialAt}))};
 }

@@ -14,3 +14,63 @@
 @media(prefers-reduced-motion:reduce){.rush-meter i{transition:none}}
 
 .rush-recap{display:grid;gap:9px;text-align:left;margin:16px 0}.rush-recap h3{margin:0;color:#5643a3}.rush-recap article{padding:12px;border:1px solid #ded9f2;background:white;border-radius:13px}.rush-recap article p{font-size:1rem;color:var(--rush-accent);font-weight:800;margin:5px 0 0}
+
+/* Shared express polish: compact live standings, score feedback, and friend
+   challenge cards. Avoid shifting the controls when scores change. */
+.rush-screen{--rush-accent:#6344d7;--rush-dark:#211d43;isolation:isolate}
+.rush-top{border:1px solid #e6e1fa;background:linear-gradient(150deg,#fff 32%,#f4f0ff);box-shadow:0 4px 0 #dcd6f3,0 10px 30px #29234b10}
+.rush-scoreline{display:flex;gap:4px;align-items:baseline;min-width:0}
+.rush-scoreline em{font-style:normal;font-size:.82rem;font-weight:950;white-space:nowrap}
+.rush-gain{color:#087650}.rush-loss{color:#b82f4f}
+.rush-clock-low{animation:rush-timer-alert 1.05s ease-in-out infinite}
+@keyframes rush-timer-alert{50%{box-shadow:inset 0 0 0 2px #ef7567}}
+.rush-leaders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:7px 0 0}
+.rush-leaders>span{display:grid;grid-template-columns:16px 22px minmax(0,1fr) auto;align-items:center;gap:4px;min-width:0;padding:5px 6px;background:#fff;border:1px solid #e2dcf4;border-radius:10px;font-size:.76rem}
+.rush-leaders i{font-size:.73rem;font-style:normal;color:#6d5f92;font-weight:800}.rush-leaders img{width:22px;height:22px;object-fit:contain}.rush-leaders b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rush-leaders strong{color:var(--rush-accent);font-variant-numeric:tabular-nums}
+.rush-leaders .rush-own-rank,.rush-result .rush-own-rank{background:#f1eaff;border-color:#a892f8}
+.rush-target{margin-top:7px;padding:7px 10px;border:1px solid #e1d8ff;border-radius:10px;background:#f7f3ff;font-size:.8rem}
+.rush-target>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}.rush-target b{color:#563bb0;font-variant-numeric:tabular-nums}
+.rush-target-track{height:5px;background:#e5ddf6;border-radius:6px;margin-top:5px;overflow:hidden}.rush-target-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9964fc,#31bf8e);transition:width .2s ease-out;border-radius:6px}
+.rush-challenge-card{overflow:hidden;border-radius:20px;background:linear-gradient(155deg,#f0eaff,#fffaed);border:1px solid #e3d8ff;text-align:center;padding:0 0 12px;margin-bottom:12px}.rush-challenge-card img{width:100%;height:170px;object-fit:cover;display:block}.rush-challenge-card span{display:block;color:#5542b5;font-size:.75rem;font-weight:900;letter-spacing:.08em;margin-top:10px}.rush-challenge-card h3{font-size:1.45rem;margin:5px 8px}.rush-challenge-card strong{font-size:1.95rem;color:#5438c7}.rush-challenge-card p{margin:7px 14px;color:#514c76;font-size:.95rem}
+.rush-result{background:radial-gradient(ellipse at 50% 0,#ffeec3 0,transparent 36%),linear-gradient(145deg,#fff,#f0edff)}.rush-victory .rush-result-medal{animation:rush-medal .68s cubic-bezier(.18,.88,.47,1.3) both}@keyframes rush-medal{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
+.rush-result-stats{display:flex;gap:8px;margin:16px 0;justify-content:center}.rush-result-stats>div{flex:1;max-width:170px;min-width:0;display:flex;flex-direction:column-reverse;border:1px solid #e1daf4;background:#fff;border-radius:13px;padding:10px 6px}.rush-result-stats dt{font-size:.78rem;color:#686383;font-weight:700}.rush-result-stats dd{margin:0;color:var(--rush-accent);font-size:1.3rem;font-weight:900;font-variant-numeric:tabular-nums}
+.rush-challenge-result{padding:12px;display:grid;gap:5px;border-radius:13px;background:#eee8ff;color:#4e359e;border:1px solid #d7c9ff;font-size:.93rem;margin:10px 0}
+.rush-mark-beat{background:#e0f9eb;color:#136a4b;border-color:#a5dfbb}.rush-mark-tie{background:#fff5d7;color:#785916;border-color:#f1db9d}
+@media(max-width:480px){.rush-hud{margin:10px 0 8px}.rush-leaders>span{grid-template-columns:14px 19px minmax(0,1fr);padding:4px;gap:2px}.rush-leaders img{width:19px;height:19px}.rush-leaders strong{grid-column:2/4;font-size:.74rem;text-align:right}.rush-result-stats dt{font-size:.72rem}.rush-scoreline em{font-size:.7rem}.rush-challenge-card img{height:145px}}
+@media(prefers-reduced-motion:reduce){.rush-clock-low,.rush-victory .rush-result-medal{animation:none}.rush-target-track i{transition:none}}
+.reduced .rush-clock-low,.reduced .rush-victory .rush-result-medal{animation:none}.reduced .rush-target-track i{transition:none}
+
+/* Keep the whole active playfield and controls within ordinary phone and
+   laptop viewports. Narrower panels preserve canvas coordinates/aspect ratio. */
+.rush-screen{padding-block:8px 12px}
+.rush-screen .rush-top{padding-block:10px}
+.rush-screen .rush-hud{margin-block:10px 8px}
+.rush-screen .rush-numbers{padding-top:5px}
+.rush-screen .arush-info{margin-block:0 8px;padding-block:8px}
+.rush-screen .arush-stage{height:clamp(235px,calc(100vh - 420px),460px);height:clamp(235px,calc(100dvh - 420px),460px);min-height:0}
+.rush-screen .arush-leader{padding-block:8px 4px}
+.rush-screen .arush-controls{padding-block:4px;max-width:410px;margin-inline:auto}
+.rush-screen .arush-dpad{grid-template:repeat(3,40px)/repeat(3,45px)}
+.rush-screen .arush-special{min-height:58px}
+.rush-screen .rush-skill{gap:8px}
+.rush-screen .rush-skill .rs-metrics>div{min-height:44px;padding-block:6px}
+.rush-screen .rush-skill .rs-coach{padding-block:6px}
+.rush-screen .rush-skill .rs-board{width:min(100%,max(250px,calc((100vh - 320px)*1.263)));width:min(100%,max(250px,calc((100dvh - 320px)*1.263)));margin-inline:auto}
+.rush-screen .rush-skill.rs-tower .rs-board{width:min(100%,max(250px,calc((100vh - 390px)*1.263)));width:min(100%,max(250px,calc((100dvh - 390px)*1.263)))}
+.rush-screen .rush-skill.rs-tower .rs-drop{min-height:50px;max-width:530px;margin-inline:auto}
+.rush-screen .cross-stage{width:min(100%,max(250px,calc((100vh - 350px)*1.18)));width:min(100%,max(250px,calc((100dvh - 350px)*1.18)));margin-inline:auto}
+.rush-screen .cross-stage canvas{max-height:none;object-fit:fill}
+.rush-screen .cross-overview{padding-block:6px}
+.rush-screen .cross-controls{padding-block:7px}
+.rush-screen .cross-controls button{min-height:49px}
+.rush-screen .rush-social{padding:12px}
+.rush-screen .rush-social-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.rush-screen .rush-social-kicker{font-size:.78rem}
+.rush-screen .rush-social-kicker span:first-child{width:26px;height:26px;font-size:1rem}
+.rush-screen .rush-social-sub{margin:5px auto 7px;font-size:.86rem}
+.rush-screen .rush-social-metrics{margin-top:4px}
+.rush-screen .rush-social-metrics>div{padding-block:5px}
+.rush-screen .rush-social-progress{margin-block:7px}
+.rush-screen .rush-odd-grid{width:min(100%,max(250px,calc(100vh - 375px)),430px);width:min(100%,max(250px,calc(100dvh - 375px)),430px);margin-inline:auto}
+.rush-screen .rush-odd-grid .rush-odd-tile span{font-size:clamp(1.05rem,calc(40vw / var(--cols)),2.6rem)}
+@media(max-height:740px){.rush-screen .arush-touch-hint,.rush-screen .rush-skill .rs-help{font-size:.74rem;margin-block:2px}.rush-screen .arush-info p{font-size:.73rem}.rush-screen .arush-icon{width:34px;height:34px;font-size:20px}.rush-screen .arush-controls{gap:8px}.rush-screen .arush-dpad{grid-template:repeat(3,34px)/repeat(3,43px)}.rush-screen .rush-social-sub{font-size:.78rem}.rush-screen .rush-odd-grid{width:min(100%,max(250px,calc(100dvh - 320px)),390px)}}

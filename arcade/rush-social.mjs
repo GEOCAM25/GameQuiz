@@ -48,23 +48,40 @@ const prompts=[
  '¿Quién identificaría más animales por sus sonidos?',
  '¿Quién decoraría la habitación más creativa?'
 ];
+// New rounds interleave illustrated puzzles, geometric details and look-alike
+// typography. All variants use exactly one outlier; there is no color-only
+// distinction or transformed text that would be visually identical.
+const ODD_DECKS=[
+ {theme:'animales',label:'Fauna',tiles:[['🐻','🐼'],['🐶','🐺'],['🐸','🐢'],['🐱','🐹'],['🦉','🐧'],['🐙','🦑'],['🦁','🐯'],['🐵','🙊'],['🐣','🐤'],['🦊','🦝'],['🦋','🐝'],['🐥','🐤']]},
+ {theme:'comida',label:'Delicias',tiles:[['🍏','🍐'],['🍋','🍊'],['🍉','🍓'],['🍒','🍓'],['🍇','🫐'],['🥐','🥨'],['🍿','🧁'],['🧁','🍰'],['🥝','🥑'],['🍔','🥪'],['🍪','🍩'],['🍕','🌮']]},
+ {theme:'letras',label:'Letras',tiles:[['M','N'],['E','F'],['P','R'],['C','G'],['L','I'],['S','Z'],['V','Y'],['D','B'],['K','X'],['Q','O'],['U','V'],['H','A']]},
+ {theme:'numeros',label:'Números',tiles:[['6','9'],['3','8'],['14','41'],['55','56'],['21','12'],['72','27'],['28','82'],['18','13'],['36','39'],['46','49'],['51','57'],['92','29']]},
+ {theme:'formas',label:'Formas',tiles:[['△','▲'],['◀','▶'],['◇','◈'],['○','◎'],['▵','▽'],['■','▣'],['◐','◑'],['✚','✖'],['↑','↓'],['↗','↘'],['◆','◇'],['⊕','⊗']]},
+ {theme:'caras',label:'Caritas',tiles:[['🙂','🙃'],['😀','😃'],['😁','😄'],['😎','🤓'],['😉','😏'],['🥳','🤩'],['😺','😸'],['😆','😄'],['😜','😝'],['😇','😊'],['🤫','🤭'],['😴','😪']]}
+];
+// Each match draws one prompt from each theme. Keep the prompts light-hearted
+// and about hypothetical strengths (not embarrassing/private facts).
+const VOTE_THEMES=[
+ {theme:'aventura',label:'Aventuras',icon:'🧭',prompts:[prompts[1],prompts[2],prompts[16],prompts[17],prompts[19],prompts[20],prompts[24],prompts[25], '¿Quién encontraría la ruta perfecta para conocer un lugar nuevo?','¿Quién se animaría primero a una tirolesa?','¿Quién sería el sherpa ideal de una caminata?','¿Quién descubriría el tesoro antes que nadie?']},
+ {theme:'humor',label:'Momentos divertidos',icon:'😂',prompts:[prompts[0],prompts[5],prompts[11],prompts[12],prompts[18],prompts[21],prompts[27],prompts[29],'¿Quién sería el narrador más gracioso de un partido?','¿Quién inventaría el eslogan más pegajoso?','¿Quién improvisaría un baile al escuchar una alarma?','¿Quién haría el mejor doblaje de una mascota?']},
+ {theme:'creatividad',label:'Talentos',icon:'🎨',prompts:[prompts[3],prompts[4],prompts[6],prompts[8],prompts[14],prompts[15],prompts[22],prompts[31],'¿Quién crearía una historieta increíble en cinco minutos?','¿Quién diseñaría unas zapatillas de otro planeta?','¿Quién haría una maqueta genial con cajas de cartón?','¿Quién inventaría un nombre buenísimo para un equipo?']},
+ {theme:'equipo',label:'La pandilla',icon:'🤝',prompts:[prompts[7],prompts[9],prompts[10],prompts[13],prompts[23],prompts[26],prompts[28],prompts[30],'¿Quién sería el comentarista oficial del equipo?','¿Quién encontraría la palabra perfecta en Bachillerato?','¿Quién enseñaría un truco nuevo a todo el grupo?','¿Quién animaría a sus amigos hasta la línea de meta?']}
+];
 const hash=x=>{let h=2166136261;for(const c of String(x))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 function rng(seed){let x=seed>>>0;return()=>{x=(x+0x6D2B79F5)>>>0;let t=x;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 function shuffle(a,r){const copy=[...a];for(let i=copy.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy}
 function player(p){return {id:p.id,name:String(p.name||'Jugador').slice(0,24),look:sanitizeLook(p.look),score:0,correct:0,wrong:0,streak:0,bestStreak:0,boardNo:0,readyAt:0,last:null,bot:!!p.bot}}
 function bounds(mode,startAt,endAt){startAt=+startAt;endAt=+endAt;if(!Number.isFinite(startAt))throw Error('Inicio de partida inválido.');if(!Number.isFinite(endAt)||endAt<=startAt)endAt=startAt+(mode==='odd'?ODD_MS:VOTE_MS);return {startAt,endAt}}
-export function createSocial(mode,players,seed,startAt,endAt,solo=false){
+export function createSocial(mode,players,seed,startAt,endAt,solo=false,version=2){
  if(!['odd','vote'].includes(mode))throw Error('Juego exprés inválido.');
  if(!Array.isArray(players)||players.length<1||players.length>30)throw Error('Se necesitan de 1 a 30 jugadores.');
- const g={mode,...bounds(mode,startAt,endAt),seed:hash(seed),seq:0,started:false,finished:false,winners:[],players:players.map(player),solo:!!solo};
+ const g={mode,...bounds(mode,startAt,endAt),seed:hash(seed),seq:0,started:false,finished:false,winners:[],players:players.map(player),solo:!!solo,socialVersion:mode==='odd'&&version===1?1:2};
  if(mode==='vote'){
-  if(solo&&g.players.length===1){
-   const bots=['Nube (bot)','Chispa (bot)','Pixel (bot)'];bots.forEach((name,i)=>{let id='rush-vote-bot-'+i;while(g.players.some(p=>p.id===id))id+='b';g.players.push(player({id,name,bot:true,look:{character:'c'+(i*5+3)}}))});
-  }
-  const selected=shuffle(prompts,rng(g.seed)),duration=g.endAt-g.startAt;
+  if(solo||players.length<2||players.some(p=>p.bot))throw Error('Invita a tus amigos para jugar.')
+  const random=rng(g.seed),selected=shuffle(VOTE_THEMES,random).map(t=>({theme:t.theme,label:t.label,icon:t.icon,prompt:t.prompts[Math.floor(random()*t.prompts.length)]})),duration=g.endAt-g.startAt;
   g.rounds=Array.from({length:VOTE_ROUNDS},(_,i)=>{
    const at=g.startAt+Math.floor(duration*i/VOTE_ROUNDS),end=g.startAt+Math.floor(duration*(i+1)/VOTE_ROUNDS);
-   return {round:i,prompt:selected[i],at,voteEnds:at+Math.floor((end-at)*.70),end,ballots:[],revealed:false};
+   return {round:i,...selected[i],at,voteEnds:at+Math.floor((end-at)*.70),end,ballots:[],revealed:false};
   });
   g.cursor=-1;g.stage='countdown';
  }
@@ -73,25 +90,30 @@ export function createSocial(mode,players,seed,startAt,endAt,solo=false){
 function boardFor(g,p){
  const n=p.boardNo,difficulty=Math.min(3,Math.floor(n/3)),size=3+difficulty;
  const random=rng(hash(g.seed+':odd:'+n)),range=difficulty>=2?[24,pairs.length]:difficulty===1?[8,32]:[0,24];
- const pair=pairs[range[0]+Math.floor(random()*(range[1]-range[0]))],reverse=random()>.5;
- const normal=pair[reverse?1:0],odd=pair[reverse?0:1],answer=Math.floor(random()*size*size);
- return {board:n,size,tiles:Array.from({length:size*size},(_,i)=>i===answer?odd:normal),answer};
+ let pair,theme='emoji',label='Figuras',bonus=false;
+ if(g.socialVersion===2){
+  // Each block of six puzzles visits every theme without repeats. Each theme
+  // also visits all of its pairs before recycling, across difficulty levels.
+  const order=shuffle(ODD_DECKS,rng(hash(g.seed+':deck:'+Math.floor(n/ODD_DECKS.length))));
+  const deck=order[n%ODD_DECKS.length],cycle=Math.floor(n/ODD_DECKS.length);
+  pair=shuffle(deck.tiles,rng(hash(g.seed+':theme:'+deck.theme+':'+Math.floor(cycle/deck.tiles.length))))[cycle%deck.tiles.length];
+  theme=deck.theme;label=deck.label;bonus=(n+1)%5===0;
+ }else pair=pairs[range[0]+Math.floor(random()*(range[1]-range[0]))];
+ const reverse=random()>.5,normal=pair[reverse?1:0],odd=pair[reverse?0:1],answer=Math.floor(random()*size*size);
+ return {board:n,size,theme,label,bonus,tiles:Array.from({length:size*size},(_,i)=>i===answer?odd:normal),answer};
 }
 function finish(g){
  if(g.finished)return;
  g.finished=true;g.seq++;
  if(g.mode==='odd'){
   const max=Math.max(0,...g.players.filter(p=>!p.left).map(p=>p.score));g.winners=max>0?g.players.filter(p=>!p.left&&p.score===max).map(p=>p.id):[];
- }else{g.stage='finished';g.winners=[]}
-}
-function botVotes(g,r,until){
- for(const [i,p] of g.players.filter(p=>p.bot).entries()){
-  if(r.ballots.some(b=>b.by===p.id))continue;
-  const random=rng(hash(g.seed+':bot:'+r.round+':'+p.id)),window=r.voteEnds-r.at;
-  const voteAt=r.at+Math.floor(window*(.20+random()*.62));
-  if(until<voteAt||voteAt>=r.voteEnds)continue;
-  const targets=g.players.filter(p=>!p.left);if(!targets.length)continue;const target=targets[Math.floor(random()*targets.length)];
-  r.ballots.push({by:p.id,targetId:target.id});p.correct++;p.score+=10;g.seq++;
+ }else{
+  // During voting and reveal only the aggregate participation count is
+  // public; defer individual credit until the game is over. This prevents
+  // polling either the player's score or the shared ranking to infer who
+  // cast the latest ballot. No ballot choices are ever published individually.
+  if(g.socialVersion===2)for(const p of g.players){p.correct=g.rounds.reduce((n,r)=>n+Number(r.ballots.some(b=>b.by===p.id)),0);p.score=p.correct*10;}
+  g.stage='finished';g.winners=[]
  }
 }
 export function tickSocial(g,now){
@@ -102,7 +124,7 @@ export function tickSocial(g,now){
   const capped=Math.min(now,g.endAt);
   for(const r of g.rounds){
    if(capped<r.at)break;
-   cursor=r.round;botVotes(g,r,Math.min(capped,r.voteEnds));
+   cursor=r.round;
    if(capped>=r.voteEnds){if(!r.revealed){r.revealed=true;g.seq++;}stage='reveal'}else{stage='vote';break}
   }
   if(cursor!==g.cursor||stage!==g.stage){g.cursor=cursor;g.stage=stage;g.seq++;}
@@ -122,9 +144,9 @@ export function actionSocial(g,id,input,now){
   if(input.index<0||input.index>=b.tiles.length)throw Error('Esa ficha no existe.');
   if(input.index===b.answer){
    p.streak++;p.bestStreak=Math.max(p.bestStreak,p.streak);p.correct++;
-   const points=100+Math.min(250,(p.streak-1)*25)+Math.min(90,(b.size-3)*30);
+   const points=(100+Math.min(250,(p.streak-1)*25)+Math.min(90,(b.size-3)*30))*(b.bonus?2:1);
    p.score+=points;p.boardNo++;p.readyAt=now+180;
-   p.last={kind:'correct',board:b.board,index:input.index,points,at:now};
+   p.last={kind:'correct',board:b.board,index:input.index,points,bonus:b.bonus,at:now};
   }else{
    p.wrong++;p.streak=0;p.score=Math.max(0,p.score-40);p.readyAt=now+650;
    p.last={kind:'wrong',board:b.board,index:input.index,points:-40,at:now};
@@ -134,7 +156,7 @@ export function actionSocial(g,id,input,now){
   if(input.kind!=='vote'||!r||input.round!==r.round||g.stage!=='vote'||now<r.at||now>=r.voteEnds)throw Error('Esta votación ya cerró.');
   if(!g.players.some(q=>q.id===input.targetId&&!q.left))throw Error('Elige un participante válido.');
   if(r.ballots.some(b=>b.by===id))throw Error('Solo puedes votar una vez por pregunta.');
-  r.ballots.push({by:id,targetId:input.targetId});p.correct++;p.score+=10;p.last={kind:'vote',round:r.round,at:now};
+  r.ballots.push({by:id,targetId:input.targetId});if(g.socialVersion!==2){p.correct++;p.score+=10;}p.last={kind:'vote',round:r.round,at:now};
  }
  g.seq++;return g;
 }
@@ -151,7 +173,7 @@ export function publicSocial(g,id,now){
  const p=g.players.find(x=>x.id===id),pub={mode:g.mode,startAt:g.startAt,endAt:g.endAt,seq:g.seq,finished:g.finished,players:publicPlayers(g),winners:[...g.winners],solo:g.solo};
  if(g.mode==='odd'){
   const b=p&&!p.left&&!g.finished&&now>=g.startAt&&now<g.endAt?boardFor(g,p):null;
-  return {...pub,board:b?{board:b.board,size:b.size,tiles:b.tiles}:null,my:{readyAt:p?.readyAt||0,last:p?.last??null},};
+  return {...pub,board:b?{board:b.board,size:b.size,theme:b.theme,label:b.label,bonus:b.bonus,tiles:b.tiles}:null,my:{readyAt:p?.readyAt||0,last:p?.last??null},};
  }
  const r=g.rounds[g.cursor];
  if(!r)return {...pub,vote:null};
@@ -159,6 +181,6 @@ export function publicSocial(g,id,now){
  // No per-person ballots, names of voters, or partial target counts ever
  // cross the wire before reveal. The local player's choice is echoed privately.
  const reveal=r.revealed;
- return {...pub,vote:{round:r.round,total:g.rounds.length,prompt:r.prompt,at:r.at,voteEnds:r.voteEnds,end:r.end,stage:g.finished?'finished':reveal?'reveal':'vote',submitted:r.ballots.filter(b=>g.players.some(p=>p.id===b.by&&!p.left)&&g.players.some(p=>p.id===b.targetId&&!p.left)).length,myTarget:mine?.targetId??null,...(reveal?tallies(g,r):{})},
-   ...(g.finished?{recap:g.rounds.filter(x=>x.revealed).map(x=>({round:x.round,prompt:x.prompt,...tallies(g,x)}))}:{})};
+ return {...pub,vote:{round:r.round,total:g.rounds.length,prompt:r.prompt,theme:r.theme||'equipo',label:r.label||'La pandilla',icon:r.icon||'💭',at:r.at,voteEnds:r.voteEnds,end:r.end,stage:g.finished?'finished':reveal?'reveal':'vote',submitted:r.ballots.filter(b=>g.players.some(p=>p.id===b.by&&!p.left)&&g.players.some(p=>p.id===b.targetId&&!p.left)).length,myTarget:mine?.targetId??null,...(reveal?tallies(g,r):{})},
+   ...(g.finished?{recap:g.rounds.filter(x=>x.revealed).map(x=>({round:x.round,prompt:x.prompt,theme:x.theme||'equipo',label:x.label||'La pandilla',icon:x.icon||'💭',...tallies(g,x)}))}:{})};
 }

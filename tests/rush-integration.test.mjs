@@ -16,7 +16,9 @@ function roomFor(mode,solo=true){
 }
 test('ocho juegos exprés: inicio sincronizado, reloj, progreso final y regreso a sala',async()=>{
  for(const mode of RUSH_IDS){
-  const r=roomFor(mode);
+  const multi=['vote','snake-online'].includes(mode)
+  if(multi)assert.throws(()=>roomFor(mode),/amigo/)
+  const r=roomFor(mode,!multi);
   let s=snapshot(r,'a',at);
   assert.equal(s.phase,'rush');assert.equal(s.rush.mode,mode);assert.equal(s.rush.startAt,at+3000);assert.equal(s.deadline,s.rush.startAt+RUSH_GAMES[mode].seconds*1000);
   assert.ok(s.rush.ranking.some(p=>p.id==='a'));

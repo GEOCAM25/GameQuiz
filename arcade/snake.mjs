@@ -82,5 +82,5 @@ export function advanceDuel(game,rng=Math.random){
    game.over=true;game.reason='Cinco manzanas'
    return
  }
- while(fruits.length<2)fruits.push(spawn({body:snakes.flatMap(s=>s.body).concat(fruits),walls:snakes[0].walls},rng))
+ while(fruits.length<6)fruits.push(spawn({body:snakes.flatMap(s=>s.body).concat(fruits),walls:snakes[0].walls},rng))
 }

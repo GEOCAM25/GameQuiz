@@ -18,3 +18,22 @@
 .rush-skill .rs-help{font-size:.84rem;line-height:1.45;margin:0;text-align:center;color:inherit;opacity:.82}
 @media(max-width:520px){.rush-skill{gap:.65rem}.rush-skill .rs-metrics>div{min-height:55px;border-radius:14px}.rush-skill .rs-board{border-width:3px;border-radius:18px}.rush-skill .rs-help{font-size:.8rem}.rush-skill .rs-drop{min-height:52px;font-size:1.14rem}.rush-skill .rs-drop span{display:none}}
 @media(prefers-reduced-motion:reduce){.rush-skill .rs-drop:active{transform:none}}
+
+/* In-game coaching keeps the arena itself clear, even on small phones. */
+.rush-skill .rs-coach{display:flex;align-items:center;gap:clamp(.55rem,1.7vw,1rem);padding:.55rem .75rem;border:1px solid #ffffffd9;border-radius:17px;background:linear-gradient(135deg,#fefeff,#ece8ff);box-shadow:0 3px 0 #d9d1ec;min-width:0;color:#37365d}
+.rush-skill .rs-phase{display:flex;align-items:center;gap:.42rem;min-width:0;flex:1}
+.rush-skill .rs-phase>span{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#fff;font-size:1.25rem;box-shadow:0 2px 5px #3b286b1b}
+.rush-skill .rs-phase>div{display:grid;gap:1px;min-width:0}
+.rush-skill .rs-phase small{font-size:.62rem;color:#6a638f;letter-spacing:.08em;font-weight:900}
+.rush-skill .rs-phase strong{font-size:clamp(.83rem,2.6vw,1.05rem);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
+.rush-skill .rs-coach-meter{flex:1.5;min-width:0;display:grid;gap:.36rem}
+.rush-skill .rs-coach-meter>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;line-height:1.15;text-align:right;min-width:0}
+.rush-skill .rs-coach-meter small,.rush-skill .rs-coach-meter b{font-weight:800;font-size:clamp(.68rem,2.05vw,.88rem);color:#5b547d}
+.rush-skill .rs-coach-meter small{text-align:left;color:#323354}.rush-skill .rs-track{height:10px;overflow:hidden;border-radius:8px;background:#d7d5e8;box-shadow:inset 0 2px 3px #34264722}
+.rush-skill .rs-track>i{height:100%;width:100%;transform:scaleX(0);transform-origin:left;display:block;background:linear-gradient(90deg,#7a74ee,#c3a7ff);border-radius:8px}
+.rush-skill.rs-orchard .rs-track>i{background:linear-gradient(90deg,#fee472,#ff965d)}
+.rush-skill .rs-track.rs-meter-good>i{background:linear-gradient(90deg,#29a477,#6ce1a7);box-shadow:0 0 7px #31c68f}
+.rush-skill.rs-orchard .rs-coach{background:linear-gradient(135deg,#fff,#e1f4f0)}
+.rush-skill.rs-orchard .rs-metrics>div{background:linear-gradient(145deg,#fff,#e3f5f1);box-shadow:0 4px 0 #b9dacf8c}
+.rush-skill.rs-orchard{--rs-accent:#16866e}
+@media(max-width:520px){.rush-skill .rs-coach{padding:.45rem .55rem;gap:.5rem}.rush-skill .rs-phase>span{width:28px;height:28px;font-size:1rem}.rush-skill .rs-track{height:8px}.rush-skill .rs-board{border-width:2px}.rush-skill .rs-metrics>div{min-height:49px}}

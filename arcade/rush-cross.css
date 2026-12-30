@@ -20,3 +20,14 @@
 .cross-info span{font-size:12px;font-weight:700;color:#266849}
 @media(max-width:440px){.cross-game{gap:8px}.cross-controls{gap:7px;flex-wrap:wrap;padding:8px}.cross-controls button{min-width:58px;min-height:46px;font-size:22px;border-radius:12px}.cross-pad{gap:5px}.cross-info{max-width:130px;font-size:12px;padding-left:4px}.cross-info small{font-size:10px}.cross-overview{gap:7px;padding:7px 10px}.cross-overview strong{font-size:14px}.cross-progress{height:15px}}
 @media(prefers-reduced-motion:reduce){.cross-progress i{transition:none}}
+
+/* Compact route banner and controls for short mobile sessions. */
+.cross-district{display:flex;align-items:center;gap:9px;justify-content:space-between;background:linear-gradient(105deg,#155b58,#317b73);color:#fffaf0;padding:7px 12px;border:1px solid #2e958d;border-radius:13px;box-shadow:0 3px 0 #16514c30}
+.cross-district strong{font-weight:900;font-size:clamp(12px,3.2vw,16px);white-space:nowrap}
+.cross-district>span{font-size:11px;font-weight:700;color:#d8f7ed}
+.cross-district [data-cross-checkpoint]{background:#0e413e65;color:#ffebaa;padding:4px 8px;border-radius:9px;white-space:nowrap}
+.cross-stage{border-color:#e6f4db;box-shadow:0 7px 0 #256d5148,0 15px 35px #143e3f35}
+.cross-controls button:focus-visible{outline:3px solid #ffd457;outline-offset:3px}
+.cross-controls button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:64px}
+@media(max-width:440px){.cross-district{padding:6px 8px;gap:5px}.cross-district>span:not([data-cross-checkpoint]){display:none}.cross-controls button{min-width:57px}.cross-legend{font-size:9px;gap:6px}.cross-info small{font-size:11px}}
+@media(max-height:675px) and (min-width:650px){.cross-stage canvas{max-height:53dvh}.cross-controls{padding:7px}.cross-controls button{min-height:38px}.cross-pad{gap:4px}}

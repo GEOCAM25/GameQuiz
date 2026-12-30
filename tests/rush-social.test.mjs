@@ -64,19 +64,65 @@ test('vote ballots are genuinely anonymous to other players until reveal and no 
  tickSocial(g,g.endAt);assert.equal(g.finished,true);assert.deepEqual(g.winners,[])
  const recap=publicSocial(g,'p0',g.endAt).recap;assert.equal(recap.length,4);assert.ok(recap.every(r=>!('ballots' in r)))
 })
-test('vote rounds use unique prompts; departed votes are excluded and bots vote without client actions',()=>{
+test('vote rounds use unique prompts; departed votes are excluded and solo games are rejected',()=>{
  const g=vote();tickSocial(g,3000);actionSocial(g,'p0',{kind:'vote',round:0,targetId:'p1'},3500);g.players[0].left=true
  const v=publicSocial(g,'p2',3500).vote;assert.equal(v.submitted,0);
  tickSocial(g,v.voteEnds);assert.equal(publicSocial(g,'p2',v.voteEnds).vote.leaders.length,0);
- const s=vote(true);assert.equal(s.players.length,4);assert.equal(s.players.filter(p=>p.bot).length,3)
- tickSocial(s,s.endAt);assert.equal(s.finished,true);const ss=publicSocial(s,'p0',s.endAt)
- assert.equal(new Set(ss.recap.map(x=>x.prompt)).size,4);
- assert.ok(ss.recap.every(r=>r.counts.reduce((sum,x)=>sum+x.count,0)===3));
- assert.ok(s.players.filter(p=>p.bot).every(p=>p.correct===4&&p.score===40))
+ assert.throws(()=>vote(true),/amigos/)
+ tickSocial(g,g.endAt);assert.equal(g.finished,true)
+ assert.equal(new Set(publicSocial(g,'p2',g.endAt).recap.map(x=>x.prompt)).size,4)
 })
 test('social state survives room JSON serialization and rejects nonfinite timestamps',()=>{
  let g=JSON.parse(JSON.stringify(odd()));
  assert.throws(()=>actionSocial(g,'p0',{kind:'pick',board:0,index:0},NaN),/activa/)
  const b=publicSocial(g,'p0',3000).board;actionSocial(g,'p0',{kind:'pick',board:0,index:different(b)},3000);
  g=JSON.parse(JSON.stringify(g));assert.equal(g.players[0].score,100);assert.equal(publicSocial(g,'p0',3300).board.board,1)
+})
+
+test('new odd mix cycles 6 themes without repeats and awards fair deterministic double boards',()=>{
+ const g=odd(),themes=new Set(),original=[];
+ let t=3000;
+ for(let i=0;i<12;i++){
+  const a=publicSocial(g,'p0',t).board,b=publicSocial(g,'p1',t).board;
+  assert.deepEqual(a,b);themes.add(a.theme);
+  assert.equal(a.bonus,i%5===4);assert.ok(a.label);
+  const prev=g.players[0].score;
+  for(const p of players.slice(0,2))actionSocial(g,p.id,{kind:'pick',board:i,index:different(a)},t);
+  const expected=(100+Math.min(250,i*25)+Math.min(90,(a.size-3)*30))*(a.bonus?2:1);
+  assert.equal(g.players[0].score-prev,expected);
+  assert.equal(g.players[0].last.bonus,a.bonus);
+  original.push(a);t+=240;
+  if(i%6===5){assert.equal(themes.size,6);themes.clear()}
+ }
+ const same=odd();
+ for(let i=0;i<12;i++){const b=publicSocial(same,'p0',3000+i*240).board;assert.deepEqual(b,original[i]);actionSocial(same,'p0',{kind:'pick',board:i,index:different(b)},3000+i*240)}
+})
+test('vote game uses four unique themes and never publishes individual live participation scores',()=>{
+ const g=vote();tickSocial(g,3000);
+ assert.equal(new Set(g.rounds.map(r=>r.theme)).size,4);
+ for(const r of g.rounds){
+  tickSocial(g,r.at);
+  actionSocial(g,'p0',{kind:'vote',round:r.round,targetId:'p2'},r.at+1);
+  const other=publicSocial(g,'p1',r.at+1);
+  assert.ok(other.vote.icon&&other.vote.label);
+  assert.equal(other.vote.submitted,1);
+  assert.equal(other.vote.myTarget,null);
+  assert.ok(other.players.every(p=>p.score===0&&p.correct===0));
+  assert.ok(!('counts' in other.vote));
+  tickSocial(g,r.voteEnds);
+  const revealed=publicSocial(g,'p1',r.voteEnds);
+  assert.deepEqual(revealed.vote.leaders,['p2']);
+  assert.ok(revealed.players.every(p=>p.score===0&&p.correct===0));
+ }
+ tickSocial(g,g.endAt);
+ const done=publicSocial(g,'p1',g.endAt);
+ assert.equal(done.players.find(p=>p.id==='p0').score,40);
+ assert.ok(done.recap.every(r=>r.counts.length===4&&!('ballots' in r)&&r.label));
+})
+test('legacy active odd state remains valid after upgrade',()=>{
+ const g=odd();delete g.socialVersion;
+ const board=publicSocial(g,'p0',3000).board;
+ assert.equal(board.theme,'emoji');assert.equal(board.bonus,false);
+ actionSocial(g,'p0',{kind:'pick',board:0,index:different(board)},3000);
+ assert.equal(g.players[0].score,100);
 })

@@ -8,8 +8,8 @@
 .qr-tool-card{background:#fff;border:1px solid #e4e2f6;border-radius:26px;padding:clamp(17px,3vw,30px);box-shadow:0 7px 0 #dedaf3,0 15px 48px #42358512}
 .qr-tool-title{display:flex;align-items:center;gap:15px;border-bottom:1px solid #eeedf9;padding-bottom:20px;margin-bottom:22px}
 .qr-tool-title h2{font-size:clamp(1.35rem,3vw,1.8rem);margin:0 0 5px;letter-spacing:-.045em;line-height:1.15}
-.tool-qr-icon,.tool-home-icon{width:61px;height:61px;flex:none;border-radius:18px;background:linear-gradient(140deg,#6f4ef7,#422abb);box-shadow:0 5px 0 #382097;color:#fff;display:grid;place-items:center}
-.tool-qr-icon svg,.tool-home-icon svg{width:34px;height:34px}
+.tool-qr-icon{width:61px;height:61px;flex:none;border-radius:18px;background:linear-gradient(140deg,#6f4ef7,#422abb);box-shadow:0 5px 0 #382097;color:#fff;display:grid;place-items:center}
+.tool-qr-icon svg{width:34px;height:34px}
 .qr-workspace{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}
 .qr-editor{display:grid;gap:13px;min-width:0}
 .qr-label{font-size:1.06rem;font-weight:900}
@@ -48,13 +48,9 @@
 .qr-actions .btn{padding:10px 6px;min-height:48px;font-size:.96rem}
 .qr-share{grid-column:1/-1}
 .qr-tool-card button:disabled{opacity:.46;cursor:not-allowed;box-shadow:none}
-.tool-home-panel{margin:25px 0;display:flex;align-items:center;gap:16px;padding:18px 22px;border:1px solid #ddd9f7;border-radius:22px;background:linear-gradient(120deg,#fff,#f2eeff);box-shadow:0 4px 0 #e1ddf5}
-.tool-home-panel h2{font-size:1.2rem;margin:2px 0}
-.tool-home-panel p{margin:0;color:#666887;font-size:.94rem}
-.tool-home-panel .btn{margin-left:auto;white-space:nowrap}
 @media(max-width:835px){.club-nav button{font-size:clamp(.63rem,2.6vw,.8rem);min-width:0;white-space:nowrap}}
 @media(min-width:836px) and (max-width:1000px){.club-nav button{padding:10px 6px;font-size:.82rem;gap:4px}}
-@media(max-width:700px){.qr-workspace{grid-template-columns:1fr;gap:14px}.tools-heading{align-items:flex-start;flex-direction:column;gap:10px}.qr-preview{min-height:245px}.qr-preview canvas{width:min(100%,295px)}.tool-home-panel{flex-wrap:wrap;padding:16px;gap:12px}.tool-home-panel .btn{width:100%;margin-left:0}}
+@media(max-width:700px){.qr-workspace{grid-template-columns:1fr;gap:14px}.tools-heading{align-items:flex-start;flex-direction:column;gap:10px}.qr-preview{min-height:245px}.qr-preview canvas{width:min(100%,295px)}}
 @media(max-width:360px){.qr-color{padding:8px}.qr-color b,.qr-color output{font-size:.77rem}.qr-color input{width:37px}.qr-meta{font-size:.75rem}}
 
 .qr-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -66,3 +62,45 @@
 .qr-mode-description{font-size:.82rem;line-height:1.45;color:#625c7a;margin:0 0 12px}
 .qr-text-open{grid-column:1/-1;text-decoration:none;text-align:center}
 .qr-text-open[hidden]{display:none!important}
+
+/* Tool catalogue uses the same illustrated cards as games, but belongs only
+   in the Herramientas tab. No games/progress metadata on utility cards. */
+.tool-catalog-shell{max-width:1100px;gap:18px}
+.tool-search-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.tool-search{min-width:160px;display:flex;gap:9px;align-items:center;flex:1;max-width:535px;background:white;border:1px solid #dfdaf4;border-radius:16px;padding:7px 12px;box-shadow:0 3px 0 #e7e2f4}
+.tool-search>span{display:grid;place-items:center;color:#704bde}.tool-search svg{width:20px;height:20px}
+.tool-search input{font:inherit;font-size:1rem;background:none;border:0;outline:none;flex:1;min-width:0;color:#282244;padding:8px 3px}
+.tool-search:focus-within{outline:2px solid #845ff0;outline-offset:2px}
+.tool-search button{width:34px;height:34px;border:0;border-radius:10px;background:#f0edff;color:#6241d2;font-size:1.4rem;font-weight:800;flex:none}
+#tool-count{font-size:.9rem;color:#6c6689;font-weight:750;white-space:nowrap}
+.tool-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.tool-tiles .tool-tile{isolation:isolate;min-width:0}
+.tool-tiles .tool-tile .cover{overflow:hidden;border-radius:inherit;position:relative}
+.tool-tiles .tool-tile .cover img{display:block;width:100%;aspect-ratio:560/372;object-fit:cover}
+.tool-card-kind{position:absolute;top:11px;left:11px;font-size:.73rem;font-weight:850;border-radius:30px;color:#154c39;background:#e4fff0;border:1px solid #fff9;padding:6px 10px;box-shadow:0 2px 7px #2d27584a}
+.tool-card-kind.online{color:#533aaa;background:#f4eaff}
+.tool-tiles .tool-share-button{right:10px;top:10px;width:37px;height:37px;background:#ffffffeb;color:#6249cc;border:1px solid #fff;box-shadow:0 2px 0 #34296f47}
+.tool-share-button svg{width:20px;height:20px}
+.tool-tiles .tile-info{padding:14px 13px 16px;display:grid;gap:7px;min-height:138px}
+.tool-tiles .tile-info strong{font-size:clamp(1.06rem,1.8vw,1.3rem);line-height:1.16;letter-spacing:-.03em}
+.tool-card-desc{color:#666481;font-size:.9rem;line-height:1.35;display:block;min-height:2.7em}
+.tool-card-open{color:#6243d4;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.89rem;font-weight:900;background:#f0ecff;padding:8px 10px;border-radius:11px}
+.tool-card-open svg{width:17px;height:17px;fill:currentColor}
+.tool-tile:hover .tool-card-open{background:#6446d7;color:white}
+.tool-catalog-shell [hidden]{display:none!important}
+.tool-empty{padding:35px 12px;text-align:center;background:#fff;border-radius:22px;color:#666481}
+.tool-empty h2{font-size:1.25rem;color:#2c2850}
+.tools-detail-heading{display:flex;align-items:center;gap:12px}.tools-detail-heading>div{flex:1;min-width:0}
+.tools-detail-heading h1{font-size:clamp(1.5rem,4vw,2.15rem);letter-spacing:-.05em;line-height:1.1;margin:4px 0 0}
+.tool-back{width:48px;height:48px;flex:none;background:#eee9ff;border:1px solid #dcd3fb;color:#6747ce;border-radius:15px;font-size:2.1rem;font-weight:800;line-height:1;display:grid;place-items:center}
+.tool-detail-share{border:1px solid #e0d8fb;padding:10px 12px;border-radius:13px;background:#fff;color:#6547d2;font-weight:800;font-size:.87rem;min-height:42px;flex:none}
+@media(max-width:980px){.tool-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tool-catalog-shell{gap:12px}.tool-tiles{gap:14px 11px}.tool-tiles .tool-tile{border-radius:18px}.tool-tiles .tile-info{min-height:132px;padding:11px 10px 12px;gap:6px}.tool-tiles .tile-info strong{font-size:1.05rem;line-height:1.15}.tool-card-desc{font-size:.81rem;line-height:1.35;min-height:2.7em}.tool-card-kind{top:7px;left:7px;font-size:.65rem;padding:5px 7px}.tool-tiles .tool-share-button{width:32px;height:32px;right:7px;top:7px}.tool-share-button svg{width:17px;height:17px}.tool-search-row{gap:7px}.tool-search{flex-basis:100%;max-width:none}.tool-search input{font-size:16px}.tools-detail-heading{gap:9px}.tool-back{width:44px;height:44px}.tool-detail-share{padding-inline:9px}}
+@media(max-width:350px){.tool-tiles .tile-info strong{font-size:.95rem}.tool-card-desc{font-size:.76rem}.tool-card-kind{font-size:.59rem;padding:4px 5px}.tool-tiles .tool-share-button{width:28px;height:28px}}
+.tool-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.tool-resume-room{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 12px;background:#f3edff;border:1px solid #dcd0fb;border-radius:14px;color:#524281;font-weight:750;font-size:.87rem}.tool-resume-room .btn{font-size:.8rem;padding:8px 10px;min-height:40px;white-space:nowrap}
+.tool-new-tag{font-size:.63rem;letter-spacing:.03em;color:#70420a;background:#fff0b8;border-radius:999px;width:max-content;padding:3px 7px;font-weight:900;line-height:1}
+.tool-tiles .tool-tile .tile-body{height:100%;display:flex;flex-direction:column}
+.tool-tiles .tool-tile .cover{width:100%;flex:none}
+.tool-tiles .tool-tile .tile-info{flex:1;width:100%;display:flex;flex-direction:column}
+.tool-card-open{margin-top:auto}

@@ -134,7 +134,7 @@ export function renderDiceTool(root,options={}){
  const finish=next=>{
   timer=null;
   if(!isCurrent())return; // La sección pudo cambiar durante el lanzamiento.
-  result=next;
+  result=next;globalThis.GameAudio?.sfx("land");
   tray.classList.remove('rolling');tray.classList.remove('unrolled');
   history=cleanDiceHistory([next,...history]);
   sessionHistory=history;save(HISTORY_KEY,history);
@@ -154,7 +154,7 @@ export function renderDiceTool(root,options={}){
   if(busy)return;
   try{
    const next=rollDice(count,random);
-   setBusy(true);total.textContent='…';equation.textContent='Los dados están rodando';notice.textContent='Lanzando los dados…';
+   globalThis.GameAudio?.unlock();globalThis.GameAudio?.sfx("dice");setBusy(true);total.textContent='…';equation.textContent='Los dados están rodando';notice.textContent='Lanzando los dados…';
    const reduced=options.reducedMotion??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
    drawTray(next.values,!reduced);
    if(reduced){finish(next);return}

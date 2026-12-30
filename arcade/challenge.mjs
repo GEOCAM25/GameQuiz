@@ -1,19 +1,23 @@
 import {MODES} from './catalog.mjs'
+import {isRush} from './rush-meta.mjs'
 import {validSettings} from './engine.mjs'
 import {esc} from './ui.mjs'
 import {cleanShareURL,sharePayload} from './share.mjs'
 const timed=['motor','golf','race']
 const seeded=['fruit','tower','odd','cross','blind','trivia','numbers','words','memory','stroop','sequence','balance','reaction','party']
+// Express score challenges must reproduce a solo round. An online score can
+// depend on opponents and is not a fair target for an unseeded game.
+const canShareMark=(id,match,points)=>!!match&&(!isRush(id)||match.code==='SOLO')&&Number.isSafeInteger(points)&&points>=0&&points<=999999999&&[...seeded,...timed].includes(id)
 const label=id=>id==='duel'?'Duelo en mesa':MODES.find(g=>g.id===id)?.name
 export function challengeURL(url,id,match,points){
  const u=cleanShareURL(url)
  u.searchParams.set('juego',id)
- if(match&&[...seeded,...timed].includes(id)){
+ if(canShareMark(id,match,points)){
    const p=u.searchParams
    p.set('marca',points)
-   for(const k of ['count','time','difficulty','category'])p.set(k,match.settings[k])
+   for(const k of ['count','time','difficulty','category'])if(match.settings[k]!=null)p.set(k,match.settings[k])
    if(id==='blind')p.set('blindVariant',match.settings.blindVariant||'rounds');
-   if(match.code==='SOLO'&&seeded.includes(id))p.set('serie',match.seed)
+   if(match.code==='SOLO'&&seeded.includes(id)){p.set('serie',match.seed);if(['odd','cross'].includes(id))p.set('reglas',match.settings.rushVersion===1?'1':'2');}
  }
  return u.href
 }
@@ -22,9 +26,10 @@ export function parseChallenge(url){
  if(!label(id))return null
  const config=validSettings({mode:id,count:p.get('count'),time:p.get('time'),difficulty:p.get('difficulty'),category:p.get('category'),blindVariant:p.get('blindVariant')})
  const seed=p.get('serie')
- if(seeded.includes(id)&&/^\d{1,10}$/.test(seed)&&+seed<2147483648)config.challengeSeed=+seed
+ if(seeded.includes(id)&&/^\d{1,10}$/.test(seed??'')&&+seed<2147483648)config.challengeSeed=+seed
  const mark=p.get('marca')
- if([...timed,...seeded].includes(id)&&/^\d{1,5}$/.test(mark))config.target=+mark
+ if([...timed,...seeded].includes(id)&&/^\d{1,9}$/.test(mark??''))config.target=+mark
+ if(['odd','cross'].includes(id)&&config.challengeSeed!=null&&config.target!=null)config.rushVersion=p.get('reglas')==='2'?2:1
  return {id,config}
 }
 export async function dare(id,match,points){
@@ -32,8 +37,20 @@ export async function dare(id,match,points){
  if(!name)return
  const url=challengeURL(location.href,id,match,points)
  const score=Number.isFinite(points)?points:null
- const text=(match&&score!==null&&[...timed,...seeded].includes(id)?'Hice '+score.toLocaleString('es-CL')+' puntos en '+name+'. ¿Te atreves a superarme?':'¿Jugamos '+name+'?')+' 🎮'
+ const text=(canShareMark(id,match,score)?'Hice '+score.toLocaleString('es-CL')+' puntos en '+name+'. ¿Te atreves a superarme?':'¿Jugamos '+name+'?')+' 🎮'
  return sharePayload({title:name+' · GameQuiz',text,url},'Comparte '+name)
+}
+// A link's explicit score challenge wins over automatic room restoration,
+// but a room invitation takes priority when both appear.
+export function challengeInitialChoice(saved,invite,challenge){
+ if(invite||challenge?.config?.target==null)return 'normal';
+ return saved?.token?'choose':'challenge';
+}
+export function challengeResult(score,target){
+ if(!Number.isSafeInteger(target)||target<0||!Number.isFinite(score))return null;
+ const delta=Math.round(score)-target;
+ return {target,delta,kind:delta>0?'beat':delta===0?'tie':'retry',
+   title:delta>0?'¡Reto superado!':delta===0?'¡Igualaste la marca!':'¡A por la revancha!'};
 }
 export function resultTitle(s,player,sorted,personal){
  const id=s.settings.mode,target=s.settings.target

@@ -6,6 +6,9 @@ const number=n=>(Number(n)||0).toLocaleString('es-CL')
 const secs=ms=>Math.max(0,Math.ceil(ms/1000))
 const img=(p,cls='')=>`<img class="${cls}" src="${avatarThumbnail(p?.look)}" alt="" aria-hidden="true" loading="lazy">`
 const person=(g,id)=>g.players.find(p=>p.id===id)
+const themeIcons={animales:'🐾',comida:'🍎',letras:'🔤',numeros:'🔢',formas:'🔷',caras:'😎',emoji:'🔎'}
+const difficultyNames=['Novato','Explorador','Experto','Ojos de águila']
+const progressDots=(n,total)=>Array.from({length:total},(_,i)=>`<i class="${i<n?'filled':i===n?'current':''}"></i>`).join('')
 export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}={}){
  let state=initial,disposed=false,busy=false,lastSeen='',boardSig='',voteSig='',rankingSig='',nextAllowed=0,keyboard=false;
  const $=q=>root.querySelector(q),ac=new AbortController();
@@ -15,6 +18,7 @@ export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}
   <div class="rush-social-sub" id="rush-social-sub"></div>
   <div class="rush-social-metrics">${state.mode==='odd'?'<div><small>Puntos</small><b id="rs-score">0</b></div><div><small>Racha</small><b id="rs-streak">🔥 0</b></div><div><small>Aciertos</small><b id="rs-hits">0</b></div>':'<div><small>Pregunta</small><b id="rs-round">—</b></div><div><small>Tiempo</small><b id="rs-time">—</b></div><div><small>Votos</small><b id="rs-votes">0</b></div>'}</div>
   <div class="rush-social-progress" aria-hidden="true"><i></i></div>
+  <div id="rs-stage" class="rush-social-stage"></div>
   <div class="rush-social-panel" id="rs-panel"></div>
   <div class="rush-social-feedback" id="rs-feedback" role="status" aria-live="polite"></div>
   <div class="rush-social-ranking" id="rs-ranking"></div>
@@ -40,7 +44,13 @@ export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}
   const sig=last.at+':'+last.board+':'+last.index;
   if(sig===lastSeen)return;
   lastSeen=sig;
-  if(last.kind==='correct'){Audio.sfx('correct');tell(`¡Lo encontraste! +${number(last.points)} puntos`,'good')}
+  if(last.kind==='correct'){
+   Audio.sfx('correct');const streak=mine()?.streak||0;
+   const phrase=last.bonus?'¡Ficha dorada!':streak>=6?'¡Imparable!':streak>=3?'¡Combo!':'¡Lo encontraste!';
+   tell(`${phrase} +${number(last.points)} puntos${streak>=3?' · ×'+streak+' racha':''}`,'good');
+   feedback.classList.remove('pop');void feedback.offsetWidth;feedback.classList.add('pop');
+   if(last.bonus||streak%3===0){panel.classList.remove('celebrate');void panel.offsetWidth;panel.classList.add('celebrate');}
+  }
   else if(last.kind==='wrong'){Audio.sfx('wrong');tell('¡Casi! −40 puntos y pierdes tu racha.','bad')}
  }
  function paintRanking(){
@@ -53,14 +63,20 @@ export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}
  }
  function odd(){
   const b=state.board,p=mine();$('#rs-score').textContent=number(p?.score);$('#rs-streak').textContent='🔥 '+number(p?.streak);$('#rs-hits').textContent=number(p?.correct);
+  const level=Math.max(0,Math.min(3,(b?.size||3)-3)),stage=$('#rs-stage'),cycle=(b?.board||0)%5;
+  const stageSig=level+':'+cycle;
+  if(stage.dataset.sig!==stageSig){stage.dataset.sig=stageSig;stage.innerHTML=`<div><b>${difficultyNames[level]}</b><small> · Nivel ${level+1}/4</small></div><div class="rush-bonus-steps" aria-label="Progreso hacia el reto doble">${progressDots(cycle,5)}<span>×2</span></div>`;}
   $('#rush-social-sub').textContent='Toca la única ficha que no es igual. Encadena aciertos, pero no te apures demasiado.';
-  const sig=b?b.board+':'+b.size:'wait';
+  const sig=b?b.board+':'+b.size+':'+b.theme:'wait';
   if(sig!==boardSig){
    const focused=panel.contains(document.activeElement);boardSig=sig;
    if(!b){panel.innerHTML='<div class="rush-social-idle"><span>🔎</span><b>¡A buscar!</b><p>La cuadrícula aparecerá al iniciar.</p></div>'}
    else{
+    const theme=Object.hasOwn(themeIcons,b.theme)?b.theme:'emoji';
+    panel.classList.toggle('bonus-board',!!b.bonus);
     panel.innerHTML=`<div class="rush-odd-top"><b>RETO ${b.board+1}</b><span>${b.size} × ${b.size}</span></div>
-      <div class="rush-odd-grid" style="--cols:${b.size}" role="group" aria-label="Tablero de fichas">${b.tiles.map((tile,i)=>`<button type="button" class="rush-odd-tile" aria-label="Ficha ${i+1}: ${esc(tile)}" data-pick="${i}" tabindex="${i===0?'0':'-1'}"><span>${esc(tile)}</span></button>`).join('')}</div>`;
+      <div class="rush-odd-theme"><span>${themeIcons[theme]} ${esc(b.label||'Figuras')}</span>${b.bonus?'<b class="rush-bonus-badge">⭐ PUNTOS DOBLES</b>':''}</div>
+      <div class="rush-odd-grid rush-odd-${theme}" style="--cols:${b.size}" role="group" aria-label="Tablero de fichas">${b.tiles.map((tile,i)=>`<button type="button" class="rush-odd-tile" aria-label="Ficha ${i+1}: ${esc(tile)}" data-pick="${i}" tabindex="${i===0?'0':'-1'}"><span>${esc(tile)}</span></button>`).join('')}</div>`;
     if(focused&&keyboard)panel.querySelector('[data-pick]')?.focus({preventScroll:true});
    }
   }
@@ -76,21 +92,24 @@ export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}
   $('#rs-round').textContent=v?(v.round+1)+'/'+v.total:'—';
   $('#rs-votes').textContent=(v?.submitted??0)+'/'+active.length;
   $('#rs-time').textContent=v?secs((v.stage==='vote'?v.voteEnds:v.end)-now())+' s':'—';
+  const stage=$('#rs-stage'),stageSig=(v?.round??-1)+':'+(v?.stage||'wait');
+  if(stage.dataset.sig!==stageSig){stage.dataset.sig=stageSig;stage.innerHTML=`<div><b>${v?.stage==='reveal'?'¡Revelación!':'🔒 Voto secreto'}</b><small> · ${v?.stage==='reveal'?'En breve la siguiente':'Nadie verá tu elección'}</small></div><div class="rush-round-steps">${progressDots(v?.round??-1,v?.total||4)}</div>`;}
   const sig=JSON.stringify([v?.round,v?.stage,v?.myTarget,v?.counts,active.map(p=>p.id)]);
   if(sig!==voteSig){
    voteSig=sig;
    if(!v){panel.innerHTML='<div class="rush-social-idle"><span>💭</span><b>¡Elige a alguien!</b><p>Esperando la primera pregunta.</p></div>'}
    else if(v.stage==='vote'){
-    panel.innerHTML=`<article class="rush-vote-prompt"><small>VOTACIÓN SECRETA</small><h3>${esc(v.prompt)}</h3></article>
-    <div class="rush-vote-grid" role="group" aria-label="Candidatos">${active.map(p=>`<button type="button" data-target="${esc(p.id)}" class="rush-vote-person ${v.myTarget===p.id?'voted':''}" aria-pressed="${v.myTarget===p.id}">${img(p)}<strong>${esc(p.name)}${p.id===id?' · tú':''}</strong><span>${v.myTarget===p.id?'✓ Tu voto':'Elegir'}</span></button>`).join('')}</div>`;
+    panel.innerHTML=`<article class="rush-vote-prompt"><small><span>${esc(v.icon||'💭')} ${esc(v.label||'La pandilla')}</span><span>VOTACIÓN SECRETA</span></small><h3>${esc(v.prompt)}</h3></article>
+    <div class="rush-vote-grid" role="group" aria-label="Candidatos">${active.map(p=>`<button type="button" data-target="${esc(p.id)}" class="rush-vote-person ${v.myTarget===p.id?'voted':''}" aria-pressed="${v.myTarget===p.id}">${img(p)}<strong>${esc(p.name)}${p.id===id?' · tú':''}</strong><span>${v.myTarget===p.id?'✓ Tu voto':'Elegir'}</span></button>`).join('')}</div>
+    <p class="rush-vote-private">🔒 ${v.myTarget?'Tu voto se guardó de forma privada.':'Sólo se mostrarán los votos totales.'}</p>`;
     tell(v.myTarget?'¡Voto guardado! Ahora espera la revelación.':'Elige a quien mejor le queda la descripción.','');
    }else{
     const leaders=(v.leaders||[]).map(i=>person(state,i)).filter(Boolean);
-    panel.innerHTML=`<article class="rush-vote-prompt"><small>RESULTADO DE LA PREGUNTA</small><h3>${esc(v.prompt)}</h3></article>
+    panel.innerHTML=`<article class="rush-vote-prompt"><small><span>${esc(v.icon||'💭')} ${esc(v.label||'La pandilla')}</span><span>RESULTADO</span></small><h3>${esc(v.prompt)}</h3></article>
      <div class="rush-vote-reveal"><span class="rush-vote-medal">${leaders.length?'✨':'💭'}</span><b>${leaders.length>1?'¡Hubo empate!':leaders.length?'¡La pandilla eligió!':'Sin votos esta vez'}</b>
-      <div class="rush-vote-leaders">${leaders.map(p=>`<div>${img(p)}<strong>${esc(p.name)}</strong></div>`).join('')}</div></div>
+      <div class="rush-vote-leaders">${leaders.map(p=>`<div>${img(p)}<strong>${esc(p.name)}${p.id===id?' · tú':''}</strong><small>${(v.counts||[]).find(c=>c.id===p.id)?.count||0} votos</small></div>`).join('')}</div></div>
       <div class="rush-vote-results">${(v.counts||[]).filter(x=>x.count>0).map(x=>{const p=person(state,x.id);return `<div><label>${esc(p?.name||'Jugador')}<b>${x.count} ${x.count===1?'voto':'votos'}</b></label><i style="--vote:${Math.round(x.count/Math.max(1,v.submitted)*100)}%"></i></div>`}).join('')}</div>`;
-    tell('¡La siguiente pregunta ya viene!','good');Audio.sfx('correct');
+    tell(v.round+1===v.total?'¡Última revelación!':'¡La siguiente pregunta ya viene!','good');Audio.sfx('correct');
    }
   }
   controls();
@@ -131,7 +150,7 @@ export function socialRushView(root,initial,{id,send,now=Date.now,reduced=false}
   if(disposed)return;
   const v=state.vote,at=state.mode==='vote'&&v?v.at:state.startAt,end=state.mode==='vote'&&v?(v.stage==='vote'?v.voteEnds:v.end):state.endAt;
   $('.rush-social-progress i').style.width=Math.max(0,Math.min(100,(end-now())/Math.max(1,end-at)*100))+'%';
-  if(state.mode==='vote'&&v){$('#rs-time').textContent=secs(end-now())+' s'}
+  if(state.mode==='vote'&&v){const left=secs(end-now());$('#rs-time').textContent=left+' s';$('.rush-social-metrics').classList.toggle('rush-vote-urgent',v.stage==='vote'&&left<=3);}
   if(state.mode==='odd'){const b=state.board,last=state.my?.last;panel.querySelectorAll('[data-pick]').forEach(btn=>btn.classList.toggle('miss',last?.kind==='wrong'&&last.board===b?.board&&last.index===+btn.dataset.pick&&now()<last.at+650))}
   controls();
  }

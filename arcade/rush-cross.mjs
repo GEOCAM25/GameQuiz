@@ -7,20 +7,37 @@ export const CROSS_HOP_MS=220;
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 const mod=(n,m)=>((n%m)+m)%m;
 const baseColors=['#ef5967','#ffd36a','#72ddea','#a98df3','#5ee3b2','#fe945b'];
+// Four progressively livelier districts; course geometry still has 24 fair steps.
+export const CROSS_DISTRICTS=Object.freeze([
+ {name:'Barrio del sol',icon:'☀️',label:'Mira el tráfico'},
+ {name:'Canales turquesa',icon:'🌊',label:'Salta sobre las balsas'},
+ {name:'Avenida neón',icon:'🌆',label:'Tráfico acelerado'},
+ {name:'Puente arcoíris',icon:'🌈',label:'Último desafío'}
+]);
+export const crossDistrict=lane=>Math.min(3,Math.max(0,Math.floor(lane/6)));
 function random(seed){let n=(Number(seed)||1)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
-export function crossCourse(seed){
+export function crossCourse(seed,version=2){
  const rand=random(seed);
  const types=['park','road','road','park','river','river','park','road','road','park','river','river','park','road','road','road','park','river','river','river','park','road','road','river','finish'];
  return types.map((type,y)=>{
-  if(type==='park'||type==='finish')return {type,y,variant:y%3};
+  const district=crossDistrict(y),variant=(Math.imul((Number(seed)||1)^y,2654435761)>>>29)%3;
+  if(type==='park'||type==='finish')return {type,y,variant:version===1?y%3:variant,district};
   const river=type==='river',speed=(river?.66:1.02)+y*.027+rand()*.24;
-  return {type,y,dir:(y+Math.floor(rand()*2))%2?1:-1,speed,offset:rand()*8,spacing:river?4.6:5.8+rand()*.6,
-   length:river?2.85+rand()*.30:(y>12?1.8:1.5)+rand()*.35,color:baseColors[Math.floor(rand()*baseColors.length)]};
+  const dir=(y+Math.floor(rand()*2))%2?1:-1,offset=rand()*8,spacing=river?4.6:5.8+rand()*.6;
+  const length=river?2.85+rand()*.30:(y>12?1.8:1.5)+rand()*.35,color=baseColors[Math.floor(rand()*baseColors.length)];
+  // The preview and physics both use these very same seeded values. Trucks
+  // have a longer collider; cars accelerate gently in later districts.
+  const vehicle=river?(variant===1?'raft':'log'):variant===1&&y>6?'truck':variant===2?'taxi':'car';
+  return {type,y,district,variant,vehicle,dir,speed,offset,spacing,length:length+(version!==1&&vehicle==='truck'?.42:0),color,trafficWave:version===1||river||y<7?0:.16+district*.045,phase:offset*.8};
  });
 }
 export function crossObstacles(lane,elapsed){
  if(!['road','river'].includes(lane?.type))return [];
- const start=mod(lane.offset+Math.max(0,elapsed)/1000*lane.speed*lane.dir,lane.spacing);
+ const seconds=Math.max(0,elapsed)/1000,phase=lane.phase||0,amp=lane.trafficWave||0;
+ // Integrate a smooth periodic velocity wave analytically. Deterministic
+ // across polling rates, with continuous positions (never teleporting).
+ const distance=seconds*lane.speed+(lane.type==='road'?amp*(Math.sin(seconds*1.25+phase)-Math.sin(phase)):0);
+ const start=mod(lane.offset+distance*lane.dir,lane.spacing);
  const arr=[];
  for(let x=start-lane.spacing;x<CROSS_WIDTH+lane.spacing;x+=lane.spacing){
   if(x+lane.length<0||x>CROSS_WIDTH)continue;
@@ -42,7 +59,7 @@ function participant(p,i,at){
  const startX=([4.5,3.5,5.5,2.5,6.5,1.5,7.5,.5,8.5])[i%9];
  return {...p,id:String(p.id),name:String(p.name??'Jugador').slice(0,30),bot:!!p.bot,score:0,x:startX,lane:0,best:0,checkpoint:0,checkpointX:startX,misses:0,finishAt:null,respawnAt:0,nextMoveAt:at,hopAt:0,hopFrom:null,lastEvent:null};
 }
-export function createCross(mode,players,seed,startAt,endAt,solo=false){
+export function createCross(mode,players,seed,startAt,endAt,solo=false,version=2){
  if(mode!=='cross')throw Error('Juego desconocido.');
  if(!Array.isArray(players)||!players.length)throw Error('Se necesita un jugador.');
  const seats=players.map((p,i)=>participant({id:p.id,name:p.name,look:p.look,avatar:p.avatar,bot:p.bot},i,startAt));
@@ -50,7 +67,7 @@ export function createCross(mode,players,seed,startAt,endAt,solo=false){
   const bots=[['cross-bot-sprint','Nube','c3'],['cross-bot-spark','Chispa','c1'],['cross-bot-leaf','Menta','c9']];
   bots.forEach(([id,name,character],i)=>seats.push(participant({id,name,look:{character,color:'#70c8a1',outfit:'Sudadera',accessory:'none'},bot:true},i+1,startAt+180+i*230)));
  }
- return {mode,seed,startAt,endAt,seq:0,finished:false,winners:[],players:seats,lanes:crossCourse(seed),simAt:startAt};
+ return {mode,seed,startAt,endAt,seq:0,finished:false,winners:[],players:seats,lanes:crossCourse(seed,version),simAt:startAt};
 }
 const isFinished=p=>p.finishAt!==null;
 function points(g,p){

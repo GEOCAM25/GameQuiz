@@ -38,7 +38,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
  else if(solo)bots.forEach((bot,i)=>others.set(bot.id,init(i+1)))
  else for(const player of people)if(player.id!==s.me&&player.id!=='record')others.set(player.id,driver(0,player.vehicle))
  root.innerHTML=`<section class="sports ${golf?'putt':motor?'sprint driving':'sprint salto-turbo'}">
-   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar y desliza hacia arriba para golpear.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
+   <canvas aria-label="${golf?'Campo de minigolf. Toca para apuntar y tira hacia abajo para golpear.':motor?'Carrera de autos en tres dimensiones':'Pista de obstáculos en tres dimensiones'}"></canvas>
    <div class="sport-top">
     <button class="sport-out" aria-label="Salir de la partida">×</button>
     <div><small>${avatarBadge(s.players.find(p=>p.id===s.me)?.look)} ${golf?`Hoyo ${s.index+1}/${s.total} · Par ${level.par}`:`Pista ${s.index+1} de ${s.total}${motor?' · '+vehicle.name:''}`}</small><b>${esc(level.name)}</b></div>
@@ -51,7 +51,7 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    ${golf?`<div class="golf-camera" aria-label="Controles de cámara">
       <div class="golf-views" role="group" aria-label="Vista">${Object.entries(GOLF_VIEW_LABELS).map(([id,label])=>`<button data-golf-view="${id}" aria-pressed="${id==='ball'}">${label}</button>`).join('')}</div>
       <div class="golf-orbit" role="group" aria-label="Mueve la cámara"><button id="orbit-left" aria-label="Girar cámara a la izquierda">↺</button><button id="orbit-right" aria-label="Girar cámara a la derecha">↻</button><button id="golf-out" aria-label="Alejar cámara">−</button><button id="golf-in" aria-label="Acercar cámara">+</button><button id="golf-reset" aria-label="Centrar cámara hacia el hoyo">◎</button></div>
-   </div><div class="swing">${flickPanel('Toca para apuntar y desliza ↑ para golpear')}
+   </div><div class="swing">${flickPanel('Toca para apuntar y tira ↓ y suelta')}
    </div>`:`<div class="pad"><button data-steer="-1" aria-label="Izquierda">◀</button><button data-steer="1" aria-label="Derecha">▶</button>${motor?'<button id="cast" disabled><b>◇</b><small>Poder</small></button>':''}<button id="jump">${motor?'Nitro':'Saltar'}</button></div>
    <div class="distance" aria-hidden="true"><i></i>${ghost?'<b id="pace"></b>':''}</div>`}
    <div class="sport-finish" hidden></div>
@@ -134,11 +134,11 @@ export function sportsView(root,initial,{send,relay,onExit,now,reduced}){
    const swipe=(f,a)=>{
      if(anchor?.start!==a)anchor={start:a,angle}
      power=f.power
-     if(f.dy< -8)aim(anchor.angle+Math.atan2(f.dx,Math.max(40,-f.dy))*.52)
+     if(f.dy>8)aim(anchor.angle-Math.atan2(f.dx,Math.max(40,f.dy))*.38)
    }
    bindFlick(cv,root,{ready:()=>ready&&!busy&&s.phase==='playing'&&!s.myAnswer,signal:controller.signal,
      tap:e=>{const a=game.aim(e,s.golf[s.me]);if(a!==null)aim(a)},move:swipe,
-     release:(f,a)=>{if(f.shot&&f.dy< -18){swipe(f,a);shoot()}}})
+     release:(f,a)=>{if(f.shot&&f.dy>18){swipe(f,a);shoot()}}})
    on(cv,'wheel',e=>{e.preventDefault();game.zoom(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003))})
    on(window,'keydown',e=>{
      if(e.target.matches('input,textarea,button,select')||document.querySelector('dialog[open]'))return

@@ -198,7 +198,7 @@ export function hockeyView(root,{exit,record,reduced}){
   score=[0,0];stage.classList.toggle('solo-rink',solo);resize();reset(1);play()
  }
  function reset(sign,notice=''){
-  game=serve(sign,(Math.random()-.5)*1.5);delay=1.45;trail=[];botClock=0
+  game=serve(sign,(Math.random()-.5)*1.5);delay=notice?1.45:3;trail=[];botClock=0
   event.textContent=notice||'¿Listos?';event.hidden=false;touches.clear()
  }
  function pause(){
@@ -216,7 +216,7 @@ export function hockeyView(root,{exit,record,reduced}){
  }
  function step(dt){
   if(delay>0){
-   delay-=dt;if(delay<.48)event.textContent='¡Ya!'
+   delay-=dt;if(delay<.28)event.textContent='¡Ya!';else if(!score[0]&&!score[1])event.textContent=Math.ceil(delay)
    if(delay<=0)event.hidden=true
    return
   }
@@ -280,7 +280,8 @@ export function hockeyView(root,{exit,record,reduced}){
   }
  }
  const listen=(type,handler)=>window.addEventListener(type,handler,{signal:abort.signal})
- listen('blur',pause)
+ listen('blur',()=>{keys.clear();touches.clear()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()},{signal:abort.signal})
  listen('keydown',e=>{
   const key=e.key.toLowerCase()
   if(key==='p'&&!e.repeat){if(phase==='pause')play();else pause()}

@@ -1,3 +1,4 @@
+import {onlinePair,pairTick,pairInput,pairPublic} from './serpent.mjs'
 import {RUSH_GAMES,isRush,rushLimit} from './rush-meta.mjs'
 import {createArena,tickArena,actionArena,publicArena} from './rush-arena.mjs'
 import {createSkill,tickSkill,actionSkill,publicSkill} from './rush-skill.mjs'
@@ -5,6 +6,7 @@ import {createSocial,tickSocial,actionSocial,publicSocial} from './rush-social.m
 import {createCross,tickCross,actionCross,publicCross} from './rush-cross.mjs'
 
 const families={
+ serpent:[onlinePair,pairTick,pairInput,pairPublic],
  arena:[createArena,tickArena,actionArena,publicArena],
  skill:[createSkill,tickSkill,actionSkill,publicSkill],
  social:[createSocial,tickSocial,actionSocial,publicSocial],
@@ -13,6 +15,7 @@ const families={
 const family=mode=>families[RUSH_GAMES[mode].family];
 export function startRush(room,now){
  const mode=room.settings.mode,meta=RUSH_GAMES[mode],players=room.players.filter(p=>p.connected);
+ if(['vote','snake-online'].includes(mode)&&(room.code==='SOLO'||players.length<2))throw Error('Invita a un amigo. Este juego requiere al menos dos jugadores en línea.')
  if(!isRush(mode)||!players.length||players.length>rushLimit(mode))throw Error('La sala supera el número de jugadores de este juego.');
  if(room.code!=='SOLO'&&['arena','social'].includes(meta.family)&&mode!=='odd'&&players.length<2)throw Error('Invita al menos a otra persona o juega en solitario.');
  const startAt=now+3000,endAt=startAt+meta.seconds*1000;
@@ -20,7 +23,7 @@ export function startRush(room,now){
  room.phase='rush';room.startedAt=startAt;room.deadline=endAt;room.pause=null;room.pauseUsed=[];
  room.index=0;room.answers={};room.history=[];room.rounds=[{id:'rush-'+room.seed+'-'+now,kind:mode,prompt:meta.name}];
  const roster=players.map(({id,name,look,avatar})=>({id,name,look,avatar,score:0}));
- room.rush=family(mode)[0](mode,roster,room.seed,startAt,endAt,room.code==='SOLO');
+ room.rush=family(mode)[0](mode,roster,room.seed,startAt,endAt,room.code==='SOLO',room.code==='SOLO'&&room.settings.rushVersion===1?1:2);
  room.rush.roundId=room.rounds[0].id;
  syncRush(room,now);
 }
@@ -62,6 +65,6 @@ export function leaveRush(room,now){
  const g=room.rush;if(!g||room.phase!=='rush')return;
  for(const p of g.players)if(!p.bot&&!room.players.some(x=>x.id===p.id))p.left=true;
  if(!room.players.length){g.finished=true;g.winners=[];}
- else if(room.code!=='SOLO'&&['bomb','crown','floor'].includes(g.mode)&&room.players.length===1){g.finished=true;g.winners=[room.players[0].id];}
+ else if(room.code!=='SOLO'&&['bomb','crown','floor','snake-online','vote'].includes(g.mode)&&room.players.length===1){g.finished=true;g.winners=[room.players[0].id];}
  g.seq++;syncRush(room,now);
 }

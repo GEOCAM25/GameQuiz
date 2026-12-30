@@ -4,6 +4,19 @@
 export const SKILL_MODES=Object.freeze({fruit:30000,tower:45000});
 export const FRUIT_KINDS=['watermelon','orange','apple','berry','lemon','pineapple'];
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+// These cues use existing scoring/rules, so result links made before the
+// visual update still describe the very same challenge and orchard.
+export function fruitKeySlot(item){return Number(item.id.slice(1))%9+1;}
+export function fruitStage(elapsed){
+ return elapsed<9000?{index:1,name:'Calentamiento',nextAt:9000}:elapsed<20000?{index:2,name:'¡Acelera!',nextAt:20000}:{index:3,name:'¡Frenesí!',nextAt:30000};
+}
+export function fruitComboRemaining(lane,now){
+ return lane?.lastFruit>=0?clamp(1-(now-lane.lastFruit)/1300,0,1):0;
+}
+export function towerStage(level){
+ const floor=Math.max(0,level-1);
+ return floor<5?{index:1,name:'Cimientos'}:floor<10?{index:2,name:'Ciudad'}:floor<20?{index:3,name:'Entre nubes'}:{index:4,name:'Cima del cielo'};
+}
 function random(seed){
  let s=2166136261;for(const c of String(seed))s=Math.imul(s^c.charCodeAt(0),16777619);
  return ()=>{s+=0x6d2b79f5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
@@ -37,6 +50,13 @@ export function towerPosition(lane,now){
  const a=.14,b=.86,span=b-a,phase=Math.max(0,now-lane.moveAt)*speed;
  const triangle=span-Math.abs((phase%(span*2))-span);
  return {x:direction===1?a+triangle:b-triangle,width,speed};
+}
+// Used by the renderer and server together: the timing cue exactly matches
+// the authoritative perfect-placement window, not a second visual heuristic.
+export function towerAlignment(lane,now){
+ const {x,width}=towerPosition(lane,now),distance=Math.abs(x-lane.center);
+ const overlap=Math.max(0,width-distance);
+ return {x,width,distance,overlap,ratio:width>0?overlap/width:0,perfect:distance<=.032,miss:overlap<.045};
 }
 function laneFor(mode,startAt){
  return mode==='fruit'?{cuts:[],combo:0,bestCombo:0,lastFruit:-1,fruit:0,bombs:0,feedback:null}:
@@ -97,14 +117,12 @@ export function actionSkill(g,id,input,now){
  }else{
   if(input.op!=='drop'||input.floor!==lane.floor||lane.done)throw Error('Ese piso ya se colocó.');
   if(now-lane.moveAt<80)throw Error('Espera que aparezca el bloque.');
-  const {x,width}=towerPosition(lane,now),distance=Math.abs(x-lane.center);
-  const overlap=width-distance;
+  const {x,width,overlap,perfect}=towerAlignment(lane,now);
   // The server calculates the block's actual overlap; never trust a
   // user-provided x coordinate, score, width, timestamp or completion event.
   if(overlap<.045){
    lane.done=true;lane.feedback={at:now,kind:'fall',points:0,x,width,seq:g.seq+1};
   }else{
-   const perfect=distance<=.032;
    const left=Math.max(x-width/2,lane.center-width/2),right=Math.min(x+width/2,lane.center+width/2);
    const nextWidth=perfect?width:right-left,center=perfect?lane.center:(left+right)/2;
    const removed=perfect?null:x<lane.center?{x:(x-width/2+left)/2,width:left-(x-width/2)}:{x:(right+x+width/2)/2,width:x+width/2-right};

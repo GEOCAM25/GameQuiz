@@ -1,7 +1,8 @@
+import {openFeed} from './feed.mjs'
 import {rushView} from './rush-view.mjs'
 import {RUSH_GAMES,isRush,rushLimit} from './rush-meta.mjs'
 import {dominoView} from './domino-view.mjs'
-import {renderTools} from './tools-view.mjs';
+import {renderTools,isTool} from './tools-view.mjs';
 import {gpView} from './formula-view.mjs'
 import {snakeView} from './snake-view.mjs'
 import {passGallery,partsView,galleryView} from './art-view.mjs'
@@ -18,7 +19,7 @@ import {roomRequest,roomEndpoint,onPages,gameSite,roomInviteChoice} from './room
 import {garagePicker,garageUI,preference} from './garage.mjs'
 import {vehicles,model} from './motor.mjs'
 import {ludoView} from './ludo-view.mjs'
-import {dare,parseChallenge,resultTitle,scoreStats} from './challenge.mjs'
+import {dare,parseChallenge,challengeInitialChoice,resultTitle,scoreStats} from './challenge.mjs'
 import {sharePayload,roomInvitationURL,cleanShareURL} from './share.mjs'
 import {practiceRoom,missed} from './practice.mjs';
 import {createDuel,duelProgress} from './duel.mjs';
@@ -43,6 +44,7 @@ import {createCrossword} from './crossword-club.mjs';
 import {createPassImpostor} from './pass-impostor.mjs';
 import {LETTERS} from './party-games.mjs';
 let originalResult=null,polling=false,pausedAt=0, currentCup, characterStage,specialView,specialKind='',lobbyRenderKey='';
+let deferredRoom=null;
 let lobbyDraft=null,settingsQueue=Promise.resolve(),pauseSound='',pauseStateKey='';
 const quizRecent=category=>{const records=storage.get('gq95-trivia-recent',{});return Array.isArray(records?.[category])?records[category]:[]};
 function recordTrivia(state){
@@ -105,7 +107,7 @@ function roomIdentityFields(alias){
  return {name,avatar:profile.avatar,look:profile.look}
 }
 async function prepareRoomProfile(){if(!navigator.onLine)throw Error('Las salas necesitan internet. Puedes jugar en solitario sin conexión.');if(!cloud.configured)return;await cloud.sync();if(!cloud.credential)throw Error(cloud.nameConflict?'Ese nombre ya está ocupado. Elige otro en Mi perfil.':'Primero sincroniza tu perfil para reservar tu nombre.');}
-function cleanup(){characterStage?.destroy();characterStage=null;specialView?.destroy();specialView=null;specialKind='';scene?.destroy();scene=null;karaoke?.destroy();karaoke=null;}
+function cleanup(){Audio.stop();characterStage?.destroy();characterStage=null;specialView?.destroy();specialView=null;specialKind='';scene?.destroy();scene=null;karaoke?.destroy();karaoke=null;}
 function page(html){cleanup();main.innerHTML=html;icons(main);}
 function connection(text=''){$('#connection').hidden=!text;$('#connection').textContent=text;}
 function api(path,data,auth=token){return roomRequest(path,data,auth);}
@@ -121,14 +123,25 @@ function roomError(el,err,modeId,code){
  el.append(document.createElement('br'),link)
 }
 function navActive(target){document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===target));}
-function navigate(target){if(!room)groupChat.update(null);if(room){confirmLeave(()=>navigate(target));return;}view=target;delete document.body.dataset.game;navActive(target);document.body.classList.remove('in-match');
- if(target!=='games')filter='all';if(target==='home'||target==='games')home(target==='games');else if(target==='multi')multi();else if(target==='karaoke'){cleanup();karaoke=createKaraoke(main,{onExit:()=>navigate('home'),onGroup:()=>setup('karaoke','online')});}else if(target==='progress')progress(true);else if(target==='tools'){cleanup();renderTools(main,new URLSearchParams(location.search).get('herramienta')||'qr');}else help();window.scrollTo({top:0,behavior:'instant'});}
+function navigate(target,tool=null){if(!room)groupChat.update(null);if(room){confirmLeave(()=>navigate(target,tool));return;}view=target;delete document.body.dataset.game;navActive(target);document.body.classList.remove('in-match');
+ if(target!=='games')filter='all';if(target==='home'||target==='games')home(target==='games');else if(target==='multi')multi();else if(target==='karaoke'){cleanup();karaoke=createKaraoke(main,{onExit:()=>navigate('home'),onGroup:()=>setup('karaoke','online')});}else if(target==='progress')progress(true);else if(target==='tools'){cleanup();specialView=renderTools(main,tool,{resumeRoom:deferredRoom?async()=>{const prior=deferredRoom;if(!prior)return;if(!navigator.onLine){toast('Necesitas conexión para recuperar tu sala.');return;}deferredRoom=null;await restoreSaved(prior);}:null});}else help();window.scrollTo({top:0,behavior:'instant'});}
+function feel(){
+ if(room)return
+ cleanup();view='feel';specialKind='feel';storage.set('view13','feel')
+ document.body.dataset.game='feel';document.body.classList.add('in-match')
+ specialView=openFeed(main,{profile:()=>profile,credential:()=>cloud.credential,reduced,
+  exit:()=>{storage.set('view13','normal');if(location.hash==='#feel')history.replaceState(null,'',location.pathname+location.search);navigate('home')},
+  edit:()=>editProfile(),open:id=>setup(id),
+  record:s=>{const result=recordRoomProgress(s);if(result.firstCompletion)celebrateResult(result);cloud.schedule()}
+ })
+}
+$('#feel').onclick=feel
 function home(all=false,term='') {
  page(homeHTML(all,filter))
  if(all)bindSearch(main,filter,term)
 }
 function openDuel(){
-  cleanup();view='duel';document.body.dataset.game='duel';navActive('games');specialKind='duel';
+  cleanup();Audio.setScene('duel');view='duel';document.body.dataset.game='duel';navActive('games');specialKind='duel';
   specialView=createDuel(main,{loadBank,exit:()=>navigate('home'),reduced,onOnline:()=>setup('duel-online','online')});
 }
 function multi(){
@@ -175,16 +188,16 @@ function bindSettings(form){
    if(panel.hidden)release()
    else if(!dispose)dispose=garagePicker(panel,preference(),reduced)
  }
- for(const [key,show] of Object.entries({blindVariant:mode==='blind',footballSize:mode==='football',footballTime:mode==='football',bowlingVariant:mode==='bowling',poolVariant:mode==='pool',dominoMax:mode==='domino',dominoSeats:mode==='domino'&&!!form.querySelector('[value=solo]'),duelGoal:mode==='duel-online',duelTheme:mode==='duel-online',variant:mode==='ludo',seats:mode==='ludo'&&!!form.querySelector('[value=solo]'),count:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','motor','ludo','race','golf','bingo','bachillerato','karaoke'].includes(mode),time:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','motor','ludo','race','golf','impostor','bingo','bachillerato','karaoke'].includes(mode),difficulty:['trivia','party','numbers','memory','sequence','balance'].includes(mode),category:['party','trivia'].includes(mode),study:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','ludo','motor','race','golf','bingo','bachillerato','karaoke','impostor'].includes(mode)})){form.querySelector(`[name="${key}"]`).closest('label').hidden=!show;}form.querySelector('.letter-settings').hidden=mode!=='bachillerato';const shared=form.querySelector('[value="shared"]'),solo=form.querySelector('[value="solo"]');if(shared)shared.hidden=!['galeria','impostor','ludo'].includes(mode);if(solo){solo.hidden=['galeria','duel-online','impostor','karaoke'].includes(mode);solo.textContent=['pool','domino','ludo'].includes(mode)?'Jugar contra la máquina':'Jugar en solitario';}
+ for(const [key,show] of Object.entries({blindVariant:mode==='blind',footballSize:mode==='football',footballTime:mode==='football',bowlingVariant:mode==='bowling',poolVariant:mode==='pool',dominoMax:mode==='domino',dominoSeats:mode==='domino'&&!!form.querySelector('[value=solo]'),duelGoal:mode==='duel-online',duelTheme:mode==='duel-online',variant:mode==='ludo',seats:mode==='ludo'&&!!form.querySelector('[value=solo]'),count:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','motor','ludo','race','golf','bingo','bachillerato','karaoke'].includes(mode),time:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','motor','ludo','race','golf','impostor','bingo','bachillerato','karaoke'].includes(mode),difficulty:['trivia','party','numbers','memory','sequence','balance'].includes(mode),category:['party','trivia'].includes(mode),study:!isRush(mode)&&!['galeria','blind','football','bowling','pool','domino','duel-online','ludo','motor','race','golf','bingo','bachillerato','karaoke','impostor'].includes(mode)})){form.querySelector(`[name="${key}"]`).closest('label').hidden=!show;}form.querySelector('.letter-settings').hidden=mode!=='bachillerato';const shared=form.querySelector('[value="shared"]'),solo=form.querySelector('[value="solo"]');if(shared)shared.hidden=!['galeria','impostor','ludo'].includes(mode);if(solo){solo.hidden=['vote','snake-online','galeria','duel-online','impostor','karaoke'].includes(mode);solo.textContent=['pool','domino','ludo'].includes(mode)?'Jugar contra la máquina':'Jugar en solitario';}
  if(form.id==='setup-form'){
    const m=MODES.find(g=>g.id===mode);
    $('#modal-title').textContent=m.name;
    const intro=form.previousElementSibling
    const played=readProgress().filter(row=>!row.cup&&row.completed&&row.mode===mode)
    const best=played.reduce((points,row)=>Math.max(points,Number(row.score)||0),0)
-   intro.innerHTML=`<img src="${coverPath(mode)}" alt=""><div><small>${esc(m.minutes)} · ${isRush(mode)?'1–'+rushLimit(mode)+' jugadores': ['ludo','domino'].includes(mode)?'1–4 jugadores':mode==='duel-online'?'2 jugadores':mode==='pool'?'1–2 jugadores':mode==='galeria'?'2–30 jugadores':mode==='impostor'?'3–30 jugadores':'Hasta 30 jugadores'}</small><p>${esc(m.desc)}</p>${best?`<b>★ Tu mejor puntaje · ${best.toLocaleString('es-CL')}</b>`:''}</div>`;
+   intro.innerHTML=`<img src="${coverPath(mode)}" alt=""><div><small>${esc(m.minutes)} · ${mode==='snake-online'?'2 jugadores':isRush(mode)?(mode==='vote'?'2–':'1–')+rushLimit(mode)+' jugadores': ['ludo','domino'].includes(mode)?'1–4 jugadores':mode==='duel-online'?'2 jugadores':mode==='pool'?'1–2 jugadores':mode==='galeria'?'2–30 jugadores':mode==='impostor'?'3–30 jugadores':'Hasta 30 jugadores'}</small><p>${esc(m.desc)}</p>${best?`<b>★ Tu mejor puntaje · ${best.toLocaleString('es-CL')}</b>`:''}</div>`;
  }};select.addEventListener('change',refresh);refresh();}
-const readSettings=form=>{const fd=new FormData(form),d=Object.fromEntries(fd);if(d.mode==='bachillerato'&&fd.getAll('omitLetters').length===LETTERS.length)throw new Error('Deja al menos una letra disponible.');return validSettings({...d,study:d.study==='on',omitLetters:fd.getAll('omitLetters')});};
+const readSettings=form=>{const fd=new FormData(form),d=Object.fromEntries(fd);if(d.mode==='bachillerato'&&fd.getAll('omitLetters').length===LETTERS.length)throw new Error('Deja al menos una letra disponible.');return validSettings({...d,countIn:true,study:d.study==='on',omitLetters:fd.getAll('omitLetters')});};
 function celebrateResult(result){
  if(!result.firstCompletion)return
  const rows=readProgress(),before=journey(summarizeProgress(rows.filter(r=>r.id!==result.row.id))),after=journey(summarizeProgress(rows))
@@ -211,9 +224,9 @@ function openArcade(id){
    const date=Date.now()
    saveArcadeResult({id:id+':'+date,mode:id,date,kind,score,total,correct:0,streak:0,detail,accuracy:false,win,completed:true,final:true})
  }
- specialView=newGames[id](main,{exit,record,reduced})
+ Audio.setScene(id);specialView=newGames[id](main,{exit,record,reduced,online:()=>setup('snake-online','online')})
 }
-function setup(id='party',intent=null){if(['hockey','formula','snake','partes'].includes(id))return openArcade(id);if(id==='duel-online')intent='online';if(id==='duel'){openDuel();return;}if(id==='cruci'){openCrossword();return;}const m=mode(id);if(id==='karaoke'&&!intent){navigate('karaoke');return;}modal(m.name,`<div class="setup-art"></div><form id="setup-form">${garageUI()}${settingsFields({mode:id,count:8,time:25,difficulty:'normal',category:'chile',study:true})}${cloud.configured?'':`<label class="field guest-alias">Apodo para jugar en línea<input class="input" name="guestName" value="${guestAlias()}" maxlength="20" autocomplete="off"></label>`}<div class="dialog-actions">${intent!=='online'?'<button class="btn btn-primary" type="submit" value="shared">Un teléfono para todos</button><button class="btn btn-primary" type="submit" value="solo">Jugar en solitario</button>':''}<button class="btn ${intent==='online'?'btn-primary':'btn-outline'}" type="submit" value="online">Crear sala para el grupo</button></div><p class="error-text" id="setup-error"></p></form>`);bindSettings($('#setup-form'));$('#setup-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;const label=button.textContent;const feedback=$('#setup-error');feedback.textContent='';if(button.value==='online')button.textContent='Creando sala…';try{const s=readSettings(e.target);if(s.mode==='ludo'&&button.value!=='online'){s.seats=+e.target.elements.seats.value;s.pass=button.value==='shared';}else if(button.value==='shared'){$('#dialog').close();if(s.mode==='galeria')openArcade('galeria');else sharedSetup(s);return;}if(button.value==='online'){await prepareRoomProfile();const r=await api('create',{...roomIdentityFields(e.target.elements.guestName?.value),vehicle:preference(),settings:s},null);enterOnline(r);}else await startLocal(s);$('#dialog').close();}catch(err){if(button.value==='online')roomError(feedback,err,e.target.elements.mode.value);else feedback.textContent=err.message;}finally{button.disabled=false;button.textContent=label;}};}
+function setup(id='party',intent=null){if(['hockey','formula','snake','partes'].includes(id))return openArcade(id);if(['duel-online','snake-online','vote'].includes(id))intent='online';if(id==='duel'){openDuel();return;}if(id==='cruci'){openCrossword();return;}const m=mode(id);if(id==='karaoke'&&!intent){navigate('karaoke');return;}modal(m.name,`<div class="setup-art"></div><form id="setup-form">${garageUI()}${settingsFields({mode:id,count:8,time:25,difficulty:'normal',category:'chile',study:true})}${cloud.configured?'':`<label class="field guest-alias">Apodo para jugar en línea<input class="input" name="guestName" value="${guestAlias()}" maxlength="20" autocomplete="off"></label>`}<div class="dialog-actions">${intent!=='online'?'<button class="btn btn-primary" type="submit" value="shared">Un teléfono para todos</button><button class="btn btn-primary" type="submit" value="solo">Jugar en solitario</button>':''}<button class="btn ${intent==='online'?'btn-primary':'btn-outline'}" type="submit" value="online">Crear sala para el grupo</button></div><p class="error-text" id="setup-error"></p></form>`);bindSettings($('#setup-form'));$('#setup-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;const label=button.textContent;const feedback=$('#setup-error');feedback.textContent='';if(button.value==='online')button.textContent='Creando sala…';try{const s=readSettings(e.target);if(s.mode==='ludo'&&button.value!=='online'){s.seats=+e.target.elements.seats.value;s.pass=button.value==='shared';}else if(button.value==='shared'){$('#dialog').close();if(s.mode==='galeria')openArcade('galeria');else sharedSetup(s);return;}if(button.value==='online'){await prepareRoomProfile();const r=await api('create',{...roomIdentityFields(e.target.elements.guestName?.value),vehicle:preference(),settings:s},null);enterOnline(r);}else await startLocal(s);$('#dialog').close();}catch(err){if(button.value==='online')roomError(feedback,err,e.target.elements.mode.value);else feedback.textContent=err.message;}finally{button.disabled=false;button.textContent=label;}};}
 function editProfile(options={}){
  const first=!!options.first,inLobby=room?.phase==='lobby';let look=sanitizeLook(inLobby?me()?.look:profile.look),preview,finished=false;
  const d=modal(first?'¡Bienvenido a GameQuiz!':'Tu perfil y vestidor',`<form id="profile-form" class="cloud-profile-form"><p class="muted">${first?'Elige tu nombre y tu avatar. Lo llevarás contigo en los juegos y podrás compartir tus logros con tus amigos.':'Personaliza el avatar que te representa en los juegos.'}</p><div class="avatar-showcase"><div id="character-preview" class="profile-stage"></div><span class="avatar-live-tag">VESTIDOR 3D</span><div class="avatar-turn-controls"><button type="button" data-avatar-turn="-1" aria-label="Girar avatar a la izquierda">↶</button><button type="button" data-avatar-turn="1" aria-label="Girar avatar a la derecha">↷</button></div></div><div class="avatar-emotes"><div class="avatar-emote-title"><b>Prueba sus emotes</b><span id="avatar-emote-status" role="status">14 expresiones · toca para probar</span></div><div class="avatar-emote-list" role="group" aria-label="Emotes del avatar">${EMOTE_CHOICES.map(([k,e,n])=>`<button type="button" class="avatar-emote" data-preview-emote="${k}" aria-pressed="false"><span>${e}</span><small>${n}</small></button>`).join('')}</div></div><label class="field">Tu nombre<input class="input" name="name" maxlength="20" placeholder="Ej. Vale" value="${esc(inLobby?me()?.name:profile.name==='Jugador'&&first?'':profile.name)}" ${inLobby?'readonly':''} required autocomplete="nickname"></label><label class="field">Elige tu avatar · 40 personajes</label><div class="character-picker profile-portraits">${CHARACTERS.map(c=>`<button type="button" data-character="${c.id}" class="${c.id===look.character?'selected':''}" aria-pressed="${c.id===look.character}" title="${esc(c.name)}">${portrait({...look,character:c.id,color:c.color})}<small>${esc(c.name)}</small></button>`).join('')}</div><div class="color-picker">${COLORS.map(c=>`<button type="button" data-color="${c}" style="--swatch:${c}" aria-label="Color ${c}" class="${c===look.color?'selected':''}"></button>`).join('')}</div><div class="form-grid"><label class="field">Ropa<select id="look-outfit">${OUTFITS.map(o=>`<option ${o===look.outfit?'selected':''}>${o}</option>`).join('')}</select></label><label class="field">Accesorio<select id="look-accessory">${[['none','Sin accesorio'],['glasses','Lentes'],['crown','Corona'],['headphones','Audífonos'],['bow','Lazo'],['visor','Visera'],['scarf','Bufanda']].map(([v,n])=>`<option value="${v}" ${v===look.accessory?'selected':''}>${n}</option>`).join('')}</select></label></div><label class="check-row cloud-share-setting"><input type="checkbox" name="shareProgress" ${profile.shareProgress!==false?'checked':''}><span><b>Mostrar mi progreso en salas y ranking</b><br><small>Se podrá buscar tu nombre y ver tu avatar, nivel, medallas y totales por juego. Tu historial y clave permanecen privados.</small></span></label><button class="btn btn-primary full" type="submit">${first?'Crear mi perfil':'Guardar cambios'}</button><p id="profile-name-feedback" class="error-text" role="alert"></p><p class="hint">Tu nombre es único. Si no hay internet, queda provisional hasta sincronizar. Tus puntos se guardan en este dispositivo incluso sin conexión.</p></form><div class="cloud-profile-panel"><p class="cloud-profile-status" role="status" data-cloud-status>${esc(cloudLabel())}</p><button type="button" class="btn btn-outline full" id="sync-profile">Sincronizar ahora</button>${inLobby?'<p class="hint">Puedes cambiar de perfil al salir de la sala.</p>':`<details id="profile-recovery"><summary>Mi clave privada · recuperar perfil</summary><p class="muted">Guarda esta clave para recuperar tu nombre, avatar y progreso en otro dispositivo. No la compartas con otras personas.</p><button type="button" class="btn btn-outline full" id="reveal-profile-key">Mostrar mi clave</button><div id="private-key" hidden><label class="field">Clave de recuperación<input class="input" id="recovery-key-value" readonly spellcheck="false" autocomplete="off"></label><button type="button" class="btn btn-outline full" id="copy-profile-key">Copiar clave</button></div><label class="field">¿Ya tienes una clave? <input id="restore-profile-key" class="input" type="password" placeholder="Pega tu clave privada" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="hint">Al recuperar otro perfil, sus partidas se cargarán aquí. El progreso de este dispositivo se conservará como respaldo local separado.</p><button type="button" class="btn btn-outline full" id="restore-profile">Recuperar perfil</button><p id="restore-feedback" class="error-text" role="status"></p>${storage.get('gq-profile-device-backups',[]).length?'<button type="button" class="btn btn-outline full" id="download-profile-backup">Descargar respaldo local anterior</button>':''}</details>`}</div>${first?'<button type="button" id="defer-profile" class="btn btn-text full">Más tarde</button>':''}`);
@@ -238,7 +251,7 @@ function editProfile(options={}){
 }
 function joinDialog(code='',onJoined=null){const dialog=modal('Tu grupo te espera',`<form id="join-form"><label class="field">Tu nombre<input class="input" name="name" maxlength="20" placeholder="Tu apodo" value="${!cloud.configured?guestAlias():esc(profile.name)}" ${cloud.credential?'readonly':''} required></label><label class="field">Código de 5 caracteres<input class="input input-code" name="code" maxlength="5" minlength="5" pattern="[A-Za-z0-9]{5}" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" required></label><button class="btn btn-primary full" type="submit">Entrar a la sala</button><p class="error-text" id="join-error"></p><p class="hint">¿Tienes un código de 4 letras de una sala clásica? <a href="classic.html"><u>Entra aquí</u></a>.</p></form>`);$('#join-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),close=$('#close-dialog'),blockCancel=event=>event.preventDefault();if(b.disabled)return;b.disabled=true;close.disabled=true;dialog.addEventListener('cancel',blockCancel);try{const d=Object.fromEntries(new FormData(e.target));if(cloud.configured&&!cloud.credential&&d.name.trim()!==profile.name)profile=cloud.configure({name:d.name,look:profile.look,shareProgress:profile.shareProgress});await prepareRoomProfile();const r=await api('join',{...d,...roomIdentityFields(d.name),vehicle:preference()},null);updateProfile();enterOnline(r);onJoined?.();dialog.close();}catch(err){const error=$('#join-error');if(error)roomError(error,err,null,e.target.elements.code.value);}finally{b.disabled=false;close.disabled=false;dialog.removeEventListener('cancel',blockCancel);}};}
 async function loadBank(category){if(['learn','english'].includes(category))return[];const r=await fetch(`data/${category}.json`);if(!r.ok)throw new Error('No se pudo cargar la categoría.');return(await r.json()).questions||[];}
-async function startLocal(settings){const parent=view;
+async function startLocal(settings){settings={...settings,countIn:true};const parent=view;
  const bank=['party','trivia'].includes(settings.mode)?await loadBank(settings.category):[];
  if(parent!==view)return;
  cleanup();pausedAt=0;lastQuestion='';lastResult='';currentCup=null;
@@ -251,7 +264,7 @@ async function startLocal(settings){const parent=view;
    }
  }
  begin(localRoom,Date.now(),bank,settings.day||settings.practice?[]:quizRecent(settings.category));offset=0;renderKey='';view='room';accept(snapshot(localRoom,'local'));}
-function enterOnline(data){stopStream();polling=!!data.poll;localRoom=null;token=data.token;session.set({token,code:data.state.code});view='room';renderKey='';accept(data.state);connectStream();}
+function enterOnline(data){deferredRoom=null;stopStream();polling=!!data.poll;localRoom=null;token=data.token;session.set({token,code:data.state.code});view='room';renderKey='';accept(data.state);connectStream();}
 async function pollState(generation,attempt=0){
  if(!token||generation!==streamGeneration)return;
  const requested=Date.now();
@@ -262,7 +275,7 @@ async function pollState(generation,attempt=0){
    if(result.state&&result.state.version>=room.version)accept(result.state);
    if(result.state?.version===room.version||result.serverNow)offset=(result.serverNow??result.state.serverNow)-(Date.now()+requested)/2;
    const distance=['countdown','duel-countdown'].includes(room.phase)?room.startedAt-now():room.deadline-now();
-   const normal=document.hidden?6500:room.phase==='rush'?300:room.phase==='football'?(room.football?.role==='player'?480:850):room.pause?300:(room.phase.startsWith('duel-')||['blind','pool','domino','bowling'].includes(room.phase))?300:room.phase==='playing'?650:1100;
+   const normal=document.hidden?6500:room.phase==='rush'?(room.settings.mode==='snake-online'?155:300):room.phase==='football'?(room.football?.role==='player'?480:850):room.pause?300:(room.phase.startsWith('duel-')||['blind','pool','domino','bowling'].includes(room.phase))?300:room.phase==='playing'?650:1100;
    const delay=distance>0?Math.min(normal,Math.max(80,distance+30)):normal;
    reconnectTimer=setTimeout(()=>pollState(generation),delay);
  }catch(err){
@@ -290,7 +303,7 @@ function accept(state){
    storage.set('gq-cup',currentCup);
    currentCup.newRecord=prior?.day===state.settings.day&&p.score>prior.best;
  }
- groupChat.update(state);view='room';Audio.setScene(state.phase);renderRoom();}
+ groupChat.update(state);view='room';renderRoom();Audio.setScene(['lobby','results'].includes(state.phase)?'':state.settings.mode);startShield(state);}
 async function action(a){if(localRoom){if(a.type==='ludo'){
  const actor=localRoom.settings.pass?localRoom.ludo.turn:0
  gameAction(localRoom,localRoom.players[actor],a,Date.now())
@@ -299,8 +312,26 @@ async function action(a){if(localRoom){if(a.type==='ludo'){
  if(token&&active===token&&r.state&&room&&r.state.version>=room.version)accept(r.state);}
 async function safeAction(a){try{await action(a);}catch(e){toast(e.message);}}
 async function submit(value){if(room?.pause||pausedAt||submitBusy||!room||room.myAnswer||room.phase!=='playing')return;submitBusy=true;try{Audio.sfx('tap');await action({type:'answer',roundId:room.question.id,value});}catch(e){toast(e.message);}finally{submitBusy=false;}}
-function leave(){footballProgressKey='';lobbyDraft=null;pauseSound='';pauseStateKey='';originalResult=null;pausedAt=0;stopStream();if(token)api('action',{type:'leave'}).catch(()=>{});token=null;session.remove();localRoom=null;room=null;groupChat.update(null);renderKey='';connection('');cleanup();Audio.setScene('lobby');}
+function leave(){
+ const resume=localRoom&&!token?deferredRoom:null;deferredRoom=null;
+ footballProgressKey='';lobbyDraft=null;pauseSound='';pauseStateKey='';originalResult=null;pausedAt=0;stopStream();if(token)api('action',{type:'leave'}).catch(()=>{});
+ token=null;if(!resume)session.remove();localRoom=null;room=null;groupChat.update(null);renderKey='';connection('');cleanup();Audio.setScene('lobby');
+ if(resume){session.set(resume);queueMicrotask(()=>{if(room||token)return;if(navigator.onLine)restoreSaved(resume);else connection('Tu sala sigue guardada. Vuelve a abrir GameQuiz con conexión para recuperarla.');});}
+}
 function confirmLeave(after=()=>navigate('home')){modal('¿Salir de la partida?',`<p class="muted">${localRoom?'Esta partida de práctica terminará.':'El grupo podrá seguir jugando. Si eres anfitrión, otra persona tomará tu lugar.'}</p><div class="dialog-actions"><button class="btn btn-outline" id="stay">Seguir jugando</button><button class="btn btn-danger" id="leave-confirm">Salir</button></div>`);$('#stay').onclick=()=>$('#dialog').close();$('#leave-confirm').onclick=()=>{$('#dialog').close();leave();after();};}
+let shieldClock
+function startShield(state){
+ const time=state.introUntil||0
+ clearInterval(shieldClock);$('#shield13')?.remove()
+ if(now()>=time)return
+ const div=document.createElement('div');div.id='shield13';div.setAttribute('role','status');document.body.append(div)
+ const check=()=>{
+  const n=Math.ceil((time-now())/1000)
+  if(n<=0||!room||room.introUntil!==time){div.remove();clearInterval(shieldClock);if(room&&n<=0)Audio.sfx('go');return}
+  if(div.dataset.n!==String(n)){div.dataset.n=n;div.innerHTML=`<span>${esc(mode(state.settings.mode).name)}</span><b>${n}</b>`;Audio.sfx('count')}
+ }
+ shieldClock=setInterval(check,50);check()
+}
 function renderRoom(){if(!room)return;
  if(isRush(room.settings.mode)&&room.phase!=='lobby'&&room.rush){if(specialKind==='rush:'+room.rush.roundId){specialView.update(room);return;}cleanup();specialKind='rush:'+room.rush.roundId;specialView=rushView(main,room,{send:action,onExit:()=>room?.phase==='results'?(leave(),navigate('games')):confirmLeave(),now,reduced});window.scrollTo(0,0);return;}
  if(room.settings.mode==='domino'&&room.phase!=='lobby'&&room.domino){if(specialKind==='domino'){specialView.update(room);return;}cleanup();specialKind='domino';specialView=dominoView(main,room,{send:action,onExit:()=>room?.phase==='results'?(leave(),navigate('home')):confirmLeave(),now,reduced});return;}
@@ -338,7 +369,7 @@ function renderRoom(){if(!room)return;
     window.scrollTo(0,0);
     page(`<div class="game-shell quiz">${header(room)}<section class="stage countdown">
       <h2>${room.index===0?'¡Prepárate!':'Siguiente reto'}</h2><div class="count-number" id="count-number"></div>
-      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':room.settings.mode==='motor'?model(me().vehicle).name+' · Gira con las flechas. Poder con E y nitro con espacio.':room.settings.mode==='golf'?'Toca para apuntar y desliza hacia arriba para golpear.':room.settings.mode==='race'?'Esquiva los muros y salta las barras. Usa los botones o las flechas y la barra espaciadora.':'Suma puntos por tu rapidez y tus rachas.'}</p>
+      <p>${room.settings.practice?'Practica sin cambiar el resultado original.':room.settings.day?'Consigue seis aciertos para ganar el oro.':room.settings.mode==='motor'?model(me().vehicle).name+' · Gira con las flechas. Poder con E y nitro con espacio.':room.settings.mode==='golf'?'Toca para apuntar y tira hacia abajo para golpear.':room.settings.mode==='race'?'Esquiva los muros y salta las barras. Usa los botones o las flechas y la barra espaciadora.':'Suma puntos por tu rapidez y tus rachas.'}</p>
     </section></div>`);
     updateGameBits();return;
  }
@@ -470,6 +501,18 @@ function progress(syncFirst=false){
 function help(){page(`<div class="welcome-row"><div><h1>Jugar es la parte fácil.</h1><p>Tres pasos para pasar un buen rato.</p></div></div><div class="game-grid">${[['01','Elige tu aventura','Practica en solitario o crea una sala. Party Mix combina seis tipos de reto.'],['02','Invita a tu grupo','Comparte el enlace o el código de 5 caracteres. Cada persona entra desde su dispositivo y marca «Estoy listo».'],['03','Juega y descubre','Responde, acumula puntos y lee la explicación. Puedes pausar entre rondas para conversar.']].map(([n,t,d])=>`<section class="panel"><span class="eyebrow">${n}</span><h2 style="margin-top:20px">${t}</h2><p class="muted">${d}</p></section>`).join('')}</div><section class="panel" style="margin-top:22px"><h2>Unos detalles que ayudan.</h2><p class="muted"><b>Duelo en mesa</b> · En posición vertical, siéntense uno frente al otro. El botón ↻ gira el lado superior. En computador se usan Q, W, A, S a la izquierda y U, I, J, K a la derecha.</p><p class="muted"><b>Puntaje</b> · en los quiz un acierto da 800 puntos, hasta 150 por rapidez y hasta 150 por racha. Un error da 0 y reinicia la racha. En Reflejo flash, adelantarse consume el intento.</p><p class="muted"><b>Sonido:</b> solo hay efectos locales con volumen y silencio propios. No hay música ambiental ni pistas de la carpeta Music. Ningún jugador puede activar tu sonido desde su dispositivo.</p><p class="muted"><b>Karaoke:</b> agrega enlaces de YouTube a la cola, usa una pista de tu dispositivo con letra LRC o prueba el calentamiento en inglés. Los videos dependen de su disponibilidad en YouTube.</p><p class="muted"><b>Conexión:</b> para crear una sala y jugar desde varios teléfonos necesitas conexión. Los juegos clásicos conservan su conexión Supabase. La práctica individual funciona con un servidor estático y, tras cargar sus recursos, sin conexión.</p><p class="hint">Hay 14 bancos nuevos con 150 preguntas cada uno, además de los bancos originales. Cruci Quiz trae 20 niveles con pistas de Chile y guarda el avance en este navegador.</p></section>`);}
 async function share(){if(!room||room.code==='SOLO')return;const url=roomInvitationURL(location.href,room.code);return sharePayload({title:'Juega conmigo en GameQuiz',text:'Juguemos '+mode(room.settings.mode).name+' 🎮 · Entra con el código '+room.code,url},'Comparte tu sala');}
 function exportResults(){const cell=s=>'"'+String(s).replace(/^[=+@-]/,"'").replace(/"/g,'""')+'"';const rows=[['Jugador','Puntos','Aciertos','Rondas','Mejor racha'],...[...room.players].sort((a,b)=>b.score-a.score).map(p=>[p.name,p.score,p.correct,room.total,p.bestStreak])];download('GameQuiz-resultados.csv','\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');}
+// A drag that ends over a control must never activate it on release.
+const drags=new Map()
+let rejected=null
+document.addEventListener('pointerdown',e=>{rejected=null;drags.set(e.pointerId,[e.clientX,e.clientY])},true)
+document.addEventListener('pointermove',e=>{const d=drags.get(e.pointerId);if(d&&Math.hypot(e.clientX-d[0],e.clientY-d[1])>12)d[2]=true},true)
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+ const d=drags.get(e.pointerId);drags.delete(e.pointerId)
+ if(d?.[2])rejected={x:e.clientX,y:e.clientY,t:performance.now()}
+},true)
+document.addEventListener('click',e=>{
+ if(e.detail&&rejected&&performance.now()-rejected.t<430&&Math.hypot(e.clientX-rejected.x,e.clientY-rejected.y)<16&&e.target.closest('button,a,[role="button"]')){e.preventDefault();e.stopImmediatePropagation()}
+},true)
 document.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;Audio.unlock();if(b.dataset.duel)return;if(!b.dataset.answer&&!b.dataset.token)Audio.sfx('tap');if(b.dataset.fav){
  const liked=favorite(b.dataset.fav);
  b.setAttribute('aria-pressed',String(liked));
@@ -499,7 +542,7 @@ if(a==='resume-group'){b.disabled=true;await safeAction({type:'resume'});b.disab
 if(a==='finish'&&room?.phase==='results'){leave();navigate('home');}
 if(a==='share-score'&&room?.settings.day){
  const text=`⚡ Copa Relámpago · ${me().score} puntos · ${me().correct}/6 aciertos
-${room.history.map(h=>h.mine?.correct?'🟩':'🟪').join('')} 
+${room.history.map(h=>h.mine?.correct?'🟩':'🟪').join('')}
 ¿Puedes superar mi marca?`;
  const url=cleanShareURL(location.href).href;
  await sharePayload({title:'Copa Relámpago · GameQuiz',text,url},'Comparte tu resultado');
@@ -510,7 +553,7 @@ $('#motion-button').setAttribute('aria-pressed',String(reduced));
 function audioIcon(){$('#audio-button').innerHTML=icon(Audio.effects&&Audio.volume?'volume':'muted');}
 audioIcon();
 $('#motion-button').onclick=()=>{reduced=!reduced;storage.set('gq3-reduced',reduced);document.body.classList.toggle('reduced',reduced);$('#motion-button').setAttribute('aria-pressed',String(reduced));if(view==='home'&&!room)home();toast(reduced?'Animaciones reducidas.':'Animaciones activadas.');};
-$('#audio-button').onclick=()=>{modal('Tus efectos de sonido',`<p class="muted">Ajustes de este dispositivo. Aciertos, golpes y una fanfarria corta si ganas. Sin música de fondo.</p><label class="check-row"><input id="effects-on" type="checkbox" ${Audio.effects?'checked':''}><span>Activar efectos locales</span></label><label class="field">Volumen de efectos<input id="effects-volume" class="slider" type="range" min="0" max="100" value="${Audio.volume*100}"></label><button class="btn btn-outline" id="try-win">Probar sonido de victoria 🏆</button>`);$('#effects-volume').oninput=e=>{Audio.setVolume(+e.target.value/100);audioIcon();};$('#effects-on').onchange=e=>{Audio.setEffects(e.target.checked);audioIcon();};$('#try-win').onclick=()=>Audio.sfx('win');};
+$('#audio-button').onclick=()=>{modal('Sonido y vibración',`<label class="check-row"><input id="music-on" type="checkbox" ${Audio.enabled?'checked':''}>Música durante la partida</label><label class="check-row"><input id="buzz-on" type="checkbox" ${Audio.haptics?'checked':''} ${navigator.vibrate?'':'disabled'}>Vibración ${navigator.vibrate?'':'· no disponible en este navegador'}</label><label class="check-row"><input id="effects-on" type="checkbox" ${Audio.effects?'checked':''}><span>Activar efectos locales</span></label><label class="field">Volumen<input id="effects-volume" class="slider" type="range" min="0" max="100" value="${Audio.volume*100}"></label><button class="btn btn-outline" id="try-win">Probar sonido de victoria 🏆</button>`);$('#music-on').onchange=e=>Audio.setMusic(e.target.checked);$('#buzz-on').onchange=e=>Audio.setHaptics(e.target.checked);$('#effects-volume').oninput=e=>{Audio.setVolume(+e.target.value/100);audioIcon();};$('#effects-on').onchange=e=>{Audio.setEffects(e.target.checked);audioIcon();};$('#try-win').onclick=()=>Audio.sfx('win');};
 function emoteButtons(){return EMOTE_CHOICES.map(([k,e,n])=>`<button class="chip room-emote" data-emote="${k}" aria-label="${n}"><span aria-hidden="true">${e}</span> ${n}</button>`).join('');}
 
 window.addEventListener('online',()=>{cloud.sync();if(token)connectStream();else connection('');if(view==='progress')refreshRanking?.();});window.addEventListener('offline',()=>{if(!localRoom)connection('Sin conexión · sigue jugando en solitario; tus puntos se cargarán al volver la señal.');cloud.sync();if(view==='progress')refreshRanking?.();});
@@ -534,9 +577,9 @@ let invite=new URLSearchParams(location.search).get('room')?.trim().toUpperCase(
 function clearInvite(){const u=new URL(location.href);u.searchParams.delete('room');try{history.replaceState(history.state,'',u);}catch{}invite='';}
 const saved=session.get();
 async function restoreSaved(saved){
- try{const r=await api('state',null,saved.token);if(token&&token!==saved.token)return false;connection('');enterOnline({token:saved.token,...r});return true}
+ try{const r=await api('state',null,saved.token);if(localRoom||token&&token!==saved.token)return false;connection('');enterOnline({token:saved.token,...r});return true}
  catch(err){
-  if(token&&token!==saved.token)return false;
+  if(localRoom||token&&token!==saved.token)return false;
   if(err.status===401||err.status===404){session.remove();connection('');if(invite)joinDialog(invite,clearInvite);return false}
   const d=modal('Recupera tu sala','<p class="muted">Tu sesión está guardada. Puede haber un problema temporal de conexión.</p><button class="btn btn-primary full" id="retry-room">Reconectar a mi sala</button><button class="btn btn-outline full" id="forget-room">Volver al inicio</button>')
   $('#retry-room').onclick=async()=>{d.close();await restoreSaved(saved)}
@@ -553,23 +596,52 @@ function chooseInvitedRoom(saved,code){
  // session only if no new room was successfully entered.
  $('#open-invite').onclick=()=>joinDialog(code,clearInvite);
 }
-async function launchInitial(){
-const choice=roomInviteChoice(saved,invite,navigator.onLine);
-if(choice==='choose'){chooseInvitedRoom(saved,invite);}
-else if(choice==='restore'){if(await restoreSaved(saved)&&invite)clearInvite();}
-else if(choice==='offline'&&saved?.token){connection('Sin conexión · puedes jugar en solitario. Tu sala queda guardada para volver a entrar con señal.');}
-else if(choice==='join')joinDialog(invite,clearInvite);
-const challenge=parseChallenge(location.href)
-if(!room&&!invite&&['qr','invitacion','amigo-secreto','dados'].includes(new URLSearchParams(location.search).get('herramienta'))){navigate('tools');return;}
-if(!room&&!invite&&challenge){
- const {id,config}=challenge
- if(config.target==null)setup(id)
- else{
-   const d=modal('¿Superas esta marca?',`<img style="width:100%;border-radius:18px" src="${coverPath(id)}" alt=""><h3>${mode(id).name} · ${config.target.toLocaleString('es-CL')} puntos</h3>
-   <p>${config.challengeSeed!=null?'Juega la misma serie en el mismo orden.':mode(id).desc}</p><button id="accept7" class="btn btn-primary full">Aceptar reto</button>`)
-   $('#accept7').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await startLocal({...config,study:true});d.close()}catch(err){toast(err.message)}finally{b.disabled=false}}
- }
+function clearChallenge(){
+ const u=new URL(location.href);
+ for(const k of ['juego','marca','count','time','difficulty','category','blindVariant','serie','reglas'])u.searchParams.delete(k);
+ try{history.replaceState(history.state,'',u)}catch{}
 }
+function openScoreChallenge(challenge,prior=null){
+ const {id,config}=challenge;
+ const d=modal('¿Superas esta marca?',`<div class="rush-challenge-card"><img src="${coverPath(id)}" alt=""><span>RETO DE UN AMIGO</span><h3>${esc(mode(id).name)}</h3><strong>${config.target.toLocaleString('es-CL')} puntos</strong><p>${config.challengeSeed!=null?'La misma serie, en el mismo orden. ¡Intenta superar su récord!':esc(mode(id).desc)}</p></div>${prior?`<p class="muted">Tu sala ${esc(prior.code||'guardada')} se conserva. Puedes jugar el reto ahora y recuperar tu sala al salir.</p>`:''}<button id="accept7" class="btn btn-primary full">${prior?'Jugar el reto':'Aceptar reto'}</button>${prior?'<button id="resume-challenge-room" class="btn btn-outline full">Volver a mi sala</button>':''}`);
+ let accepted=false,busy=false;
+ if(prior){
+  const resume=()=>{if(accepted||busy||room||token)return;clearChallenge();if(navigator.onLine)restoreSaved(prior);else connection('Tu sala queda guardada hasta que vuelvas a tener conexión.');};
+  d.addEventListener('close',resume,{once:true});
+  $('#resume-challenge-room').onclick=()=>d.close();
+ }
+ $('#accept7').onclick=async e=>{
+  if(busy)return;busy=true;const b=e.currentTarget;b.disabled=true;
+  const close=$('#close-dialog'),other=$('#resume-challenge-room'),cancel=e=>e.preventDefault();
+  close.disabled=true;if(other)other.disabled=true;d.addEventListener('cancel',cancel);
+  deferredRoom=prior;
+  try{await startLocal({...config,study:true});if(!localRoom)throw Error('No se pudo iniciar el reto.');accepted=true;clearChallenge();d.close()}
+  catch(err){deferredRoom=null;toast(err.message)}
+  finally{busy=false;b.disabled=false;close.disabled=false;if(other)other.disabled=false;d.removeEventListener('cancel',cancel)}
+ };
+}
+async function launchInitial(){
+ const challenge=parseChallenge(location.href),challengeChoice=challengeInitialChoice(saved,invite,challenge);
+ const tool=new URLSearchParams(location.search).get('herramienta');
+ if(!invite&&(isTool(tool)||tool==='catalogo')){
+   if(saved?.token){
+    const d=modal('Herramienta compartida',`<p>Tu sala ${esc(saved.code||'guardada')} se conserva. Puedes abrir esta herramienta y volver a tu sala en cualquier momento.</p><button class="btn btn-primary full" id="open-linked-tool">Abrir herramienta</button><button class="btn btn-outline full" id="resume-tool-room">Volver a mi sala</button>`);
+    let opened=false;
+    const clearTool=()=>{const u=new URL(location.href);u.searchParams.delete('herramienta');try{history.replaceState(history.state,'',u)}catch{}};
+    d.addEventListener('close',()=>{if(opened||room||token)return;clearTool();if(navigator.onLine)restoreSaved(saved);else connection('Tu sala queda guardada hasta que vuelvas a tener conexión.')},{once:true});
+    $('#open-linked-tool').onclick=()=>{opened=true;deferredRoom=saved;clearTool();d.close();navigate('tools',isTool(tool)?tool:null)};
+    $('#resume-tool-room').onclick=()=>d.close();
+   }else navigate('tools',isTool(tool)?tool:null);
+   return;
+ }
+ if(challengeChoice==='choose'||challengeChoice==='challenge'){openScoreChallenge(challenge,challengeChoice==='choose'?saved:null);return;}
+ const choice=roomInviteChoice(saved,invite,navigator.onLine);
+ if(choice==='choose'){chooseInvitedRoom(saved,invite);}
+ else if(choice==='restore'){if(await restoreSaved(saved)&&invite)clearInvite();}
+ else if(choice==='offline'&&saved?.token){connection('Sin conexión · puedes jugar en solitario. Tu sala queda guardada para volver a entrar con señal.');}
+ else if(choice==='join')joinDialog(invite,clearInvite);
+
+ if(!room&&!invite&&challenge)setup(challenge.id);else if(!room&&!invite&&!saved?.token&&(location.hash==='#feel'||storage.get('view13','normal')==='feel'))feel();
 }
 if(cloud.needsSetup&&!saved?.token)editProfile({first:true,after:launchInitial});else launchInitial();
 if(cloud.configured)cloud.sync();

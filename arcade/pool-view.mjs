@@ -227,7 +227,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    <div class="table-view"><canvas aria-label="Mesa de pool 3D"></canvas><div class="pool-numbers"></div><div id="pool-notice" class="sports-shot-notice" role="status" hidden></div><div id="table-result" hidden></div></div>
    <div class="table-status" id="table-status" role="status"></div>
    <div class="table-controls"><div class="table-cameras"><button data-view="top" aria-pressed="true">Cenital</button><button data-view="side" aria-pressed="false">3D</button><button id="turn-left" aria-label="Girar cámara">↺</button><button id="turn-right" aria-label="Girar cámara a la derecha">↻</button><button id="pool-reset" aria-label="Centrar cámara" title="Centrar cámara">◎</button><button id="pool-place" hidden>Colocar blanca</button><button id="pool-help" aria-label="Cómo jugar">?</button></div>
-   ${flickPanel('Toca para apuntar y desliza ↑ para tirar')}</div>
+   ${flickPanel('Toca para apuntar y tira ↓ y suelta')}</div>
  </section>`;
  const $=q=>root.querySelector(q),cv=$('canvas'),keys=new AbortController();
  game=poolScene(cv,$('.pool-numbers'),s);
@@ -247,7 +247,7 @@ export function poolView(root,initial,{send,onExit,now,reduced}){
    if(placing){if(!legalCue(s.pool.balls,p.x,p.y)){toast('Ese espacio está ocupado.');return}placing=false;$('#pool-place').textContent='Colocar blanca';submit({kind:'place',...p});return}
    const b=s.pool.balls[0];if(Math.hypot(p.x-b.x,p.y-b.y)>5)aim(Math.atan2(p.y-b.y,p.x-b.x))
  },move:f=>{if(!placing)power=f.power},release(f){
-   if(!placing&&f.shot&&f.dy< -18){power=f.power;shoot()}
+   if(!placing&&f.shot&&f.dy>18){power=f.power;shoot()}
  }})
  window.addEventListener('keydown',e=>{if(turn()&&!placing)shotKeys(e,shoot,d=>aim(angle+d*.004),d=>power=Math.max(.04,Math.min(1,power+d)))},{signal:keys.signal})
  function update(state){

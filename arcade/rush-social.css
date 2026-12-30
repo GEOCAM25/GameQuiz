@@ -84,3 +84,57 @@
 }
 @media (prefers-reduced-motion:reduce){.rush-social *{animation:none!important;transition:none!important}}
 .rush-social-reduced *{animation:none!important;transition:none!important}
+
+/* Second-pass express polish: distinct puzzle families, clear progression,
+   bonus boards and private voting cards. All effects respect reduced motion. */
+.rush-social-stage{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-3px 1px 9px;font-size:.84rem;color:#6653a9}
+.rush-social-stage b{font-weight:850;color:#48358b}
+.rush-social-stage small{font-size:.75rem}
+.rush-bonus-steps,.rush-round-steps{display:flex;align-items:center;gap:5px;flex:none}
+.rush-bonus-steps i,.rush-round-steps i{display:block;width:8px;height:8px;border-radius:50%;background:#ddd3f1;border:1px solid #c8b7e9}
+.rush-bonus-steps i.filled,.rush-round-steps i.filled{background:#8067dc;border-color:#8067dc}
+.rush-bonus-steps i.current,.rush-round-steps i.current{background:#f9be53;border-color:#b97b12;box-shadow:0 0 0 2px #ffdf93}
+.rush-bonus-steps span{font-weight:950;color:#96600c}
+.rush-odd-theme{display:flex;align-items:center;justify-content:space-between;min-height:24px;font-size:.88rem;font-weight:850;color:#6650a6;margin:0 2px 8px}
+.rush-bonus-badge{padding:4px 8px;color:#855608;letter-spacing:.025em;font-size:.71rem;background:#ffedab;border:1px solid #e9c46b;border-radius:12px;white-space:nowrap}
+.rush-social-panel.bonus-board{background:linear-gradient(135deg,#fff5bd,#ffdfa4);box-shadow:inset 0 0 0 2px #f4c15f,0 4px 12px #d9ad5930}
+.rush-social-panel.bonus-board .rush-odd-top,.rush-social-panel.bonus-board .rush-odd-theme{color:#855608}
+.rush-social-panel.bonus-board .rush-odd-top span{background:#fff2c3}
+.rush-social-panel.bonus-board .rush-odd-tile{box-shadow:0 3px 0 #ddbd6c,0 4px 6px #6f4a0b10;background:linear-gradient(180deg,#fffdfa,#fff9e6)}
+.rush-social-panel.bonus-board .rush-odd-tile.miss{background:#ffd9e2;border-color:#fc86a2}
+.rush-odd-letras .rush-odd-tile span,.rush-odd-numeros .rush-odd-tile span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:950;color:#3b267b;font-size:clamp(1rem,calc(42vw / var(--cols)),2.5rem);letter-spacing:-.08em;font-variant-numeric:tabular-nums;filter:none}
+.rush-odd-numeros .rush-odd-tile{background:linear-gradient(180deg,#fff,#f0fbfa)}
+.rush-odd-numeros .rush-odd-tile span{color:#176c60}
+.rush-odd-formas .rush-odd-tile span{font-family:Arial,sans-serif;font-weight:800;color:#ad467b;filter:none}
+.rush-odd-formas .rush-odd-tile{background:linear-gradient(180deg,#fff,#fcf0f7)}
+.rush-odd-caras .rush-odd-tile{background:linear-gradient(180deg,#fff,#fff5de)}
+.rush-social-feedback.pop{animation:rush-social-pop .45s cubic-bezier(.2,.8,.3,1.2)}
+.rush-social-panel.celebrate{animation:rush-social-flash .6s ease-out}
+@keyframes rush-social-pop{0%{transform:scale(.9)}45%{transform:scale(1.07)}100%{transform:none}}
+@keyframes rush-social-flash{0%,100%{outline:0 solid transparent}35%{outline:4px solid #89dcb690}}
+.rush-vote .rush-social-stage{color:#8b4e79}
+.rush-vote .rush-social-stage b{color:#754372}
+.rush-vote .rush-round-steps i.filled{background:#bd75a5;border-color:#bd75a5}
+.rush-vote-prompt small{display:flex;gap:5px;justify-content:space-between;align-items:center;flex-wrap:wrap;text-align:start;letter-spacing:.03em;font-size:.72rem}
+.rush-vote-prompt small span:first-child{padding:5px 8px;background:#ffffff20;border-radius:9px;color:#fff}
+.rush-vote-private{text-align:center;margin:13px 0 2px;font-size:.83rem;font-weight:750;color:#77608b}
+.rush-vote-person.voted{position:relative}
+.rush-vote-person.voted::after{content:'✓';position:absolute;top:4px;right:5px;width:23px;height:23px;display:grid;place-items:center;color:#156b54;background:#fff;border:1px solid #75cdb4;border-radius:50%;font-size:.9rem;font-weight:950;animation:rush-social-pop .35s ease-out}
+.rush-vote-urgent>div:nth-child(2){background:#ffe4e8;border-color:#ef9ea7}
+.rush-vote-urgent>div:nth-child(2) b{color:#bc3b52}
+.rush-vote-leaders small{font-weight:850;color:#8a601f}
+.rush-vote-results i::before{animation:rush-vote-fill .42s cubic-bezier(.1,.8,.3,1)}
+@keyframes rush-vote-fill{from{width:0}to{width:var(--vote)}}
+@media(max-width:400px){
+ .rush-social-stage{font-size:.76rem;gap:5px}
+ .rush-social-stage small{font-size:.69rem}
+ .rush-bonus-steps,.rush-round-steps{gap:4px}
+ .rush-social.rush-odd{padding:10px}
+ .rush-odd .rush-social-panel{padding:6px}
+ .rush-odd-theme{font-size:.82rem;margin-bottom:6px}
+ .rush-odd-grid{gap:4px}
+ .rush-odd .rush-social-metrics>div{padding:6px 4px}
+ .rush-vote-prompt small{font-size:.67rem}
+}
+@media (prefers-reduced-motion:reduce){.rush-vote-results i::before{animation:none!important;transition:none!important}}
+.rush-social-reduced .rush-vote-results i::before{animation:none!important;transition:none!important}

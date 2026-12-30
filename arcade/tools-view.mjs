@@ -1,24 +1,83 @@
 import {renderDiceTool} from './dice-tool.mjs';
+import {renderWheelTool} from './wheel-tool.mjs';
+import {renderRaffleTool} from './raffle-tool.mjs';
+import {renderExpensesTool} from './expenses-tool.mjs';
+import {renderTournamentTool} from './tournament-tool.mjs';
+import {renderTimerTool} from './timer-tool.mjs';
+import {renderMemeTool} from './meme-tool.mjs';
 import {renderSecretSanta} from './secret-santa.mjs';
 import {renderInviteCreator} from './invite-editor.mjs';
 import {encodeQR,qrByteLength,qrContrast,drawQR,MAX_QR_BYTES,qrPayload,qrCopyTextLimit,copyQrText} from './qr-tool.mjs';
-import {icon,toast} from './ui.mjs';
+import {esc,icon,toast} from './ui.mjs';
+import {cleanShareURL,sharePayload} from './share.mjs';
 
 const qrGlyph='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 3h13v13H3zM24 3h13v13H24zM3 24h13v13H3z" stroke="currentColor" stroke-width="3"/><path d="M7 7h5v5H7zM28 7h5v5h-5zM7 28h5v5H7zM21 21h4v4h-4zM29 20h4v5h4v4h-8zM20 29h5v8h-5zM29 33h4v4h-4zM35 33h3v4h-3z" fill="currentColor"/></svg>';
 
-export function toolsHomeHTML(){
- return `<section class="tool-home-panel"><div class="tool-home-icon">${qrGlyph}</div><div><span class="tool-kicker">Herramientas</span><h2>Más que juegos</h2><p>Códigos QR, invitaciones, amigo secreto y dados para tus reuniones.</p></div><button class="btn btn-outline" data-nav="tools">Abrir herramientas</button></section>`;
+export const TOOL_CATALOG=Object.freeze([
+ {id:'qr',title:'Generador QR',desc:'Enlaces, textos y códigos para copiar.',kind:'Sin conexión',cover:'tool-qr.svg',keywords:'codigo escanear url'},
+ {id:'invitacion',title:'Invitaciones',desc:'Tarjetas animadas para tus eventos.',kind:'Sin conexión',cover:'tool-invitation.svg',keywords:'cumpleaños carta fiesta boda'},
+ {id:'amigo-secreto',title:'Amigo secreto',desc:'Sorteos con un código privado por persona.',kind:'En línea',cover:'tool-secret.svg',keywords:'regalo sorteo nombres navidad'},
+ {id:'dados',title:'Dados 3D',desc:'Lanza hasta tres dados al mismo tiempo.',kind:'Sin conexión',cover:'tool-dice.svg',keywords:'azar lanzar decidir mesa'},
+ {id:'ruleta',new:true,title:'Ruleta de decisiones',desc:'Agrega opciones, gira y deja que el azar elija.',kind:'Sin conexión',cover:'tool-wheel.svg',keywords:'ruleta sorteo azar decisiones'},
+ {id:'sorteos',new:true,title:'Sorteos y premios',desc:'Elige ganadores al azar sin repetir.',kind:'Sin conexión',cover:'tool-raffle.svg',keywords:'sorteo rifas premios nombres'},
+ {id:'gastos',new:true,title:'Dividir gastos',desc:'Calcula quién debe pagar y cuánto, en CLP.',kind:'Sin conexión',cover:'tool-expenses.svg',keywords:'pesos chilenos dinero cuenta dividir gastos amigos'},
+ {id:'torneos',new:true,title:'Torneos y marcadores',desc:'Arma llaves y registra los resultados.',kind:'Sin conexión',cover:'tool-tournament.svg',keywords:'campeonato campeonato cup eliminacion futbol'},
+ {id:'cronometro',new:true,title:'Cronómetro y temporizador',desc:'Mide tiempos, vueltas y cuenta regresiva.',kind:'Sin conexión',cover:'tool-timer.svg',keywords:'reloj alarma cronometro temporizador'},
+ {id:'memes',new:true,title:'Memes y stickers',desc:'Crea imágenes divertidas y compártelas.',kind:'Sin conexión',cover:'tool-meme.svg',keywords:'foto imagen png pegatinas editar texto'}
+]);
+export const isTool=id=>TOOL_CATALOG.some(tool=>tool.id===id);
+export function toolURL(url,id){
+ if(!isTool(id))throw Error('Herramienta no disponible.');
+ const u=cleanShareURL(url);u.searchParams.set('herramienta',id);return u.href;
 }
-
-const toolOptions=[['qr','▦','Códigos QR'],['invitacion','💌','Invitaciones'],['amigo-secreto','🎁','Amigo secreto'],['dados','🎲','Dados']];
-function toolsTabs(selected){return `<div class="tools-tabs" role="group" aria-label="Elegir herramienta">${toolOptions.map(([id,glyph,label])=>`<button type="button" class="tools-tab" data-tool="${id}" aria-pressed="${selected===id}"><span aria-hidden="true">${glyph}</span> ${label}</button>`).join('')}</div>`}
-const toolsHeader='<header class="tools-heading"><div><span class="tool-kicker">UTILIDADES · GAMEQUIZ</span><h1>Herramientas</h1><p>Un espacio para las cosas útiles de todos los días.</p></div></header>';
-export function renderTools(root,selected='qr'){
- if(!toolOptions.some(([id])=>id===selected))selected='qr';
- const bindTabs=()=>root.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>renderTools(root,b.dataset.tool));
- if(selected==='dados'||selected==='amigo-secreto'){root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}<div id="extra-tool-root"></div></div>`;bindTabs();const slot=root.querySelector('#extra-tool-root');if(selected==='dados')renderDiceTool(slot);else renderSecretSanta(slot);return}
- if(selected==='invitacion'){root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}<div id="invite-editor-root"></div></div>`;bindTabs();renderInviteCreator(root.querySelector('#invite-editor-root'));return}
- root.innerHTML=`<div class="tools-shell">${toolsHeader}${toolsTabs(selected)}
+const toolsHeader='<header class="tools-heading"><div><span class="tool-kicker">TU CAJA DE UTILIDADES</span><h1>Herramientas</h1><p>Organiza, crea y comparte, dentro de GameQuiz.</p></div></header>';
+const normalize=text=>String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+export function findTools(query=''){
+ const words=normalize(query).trim().split(/\s+/).filter(Boolean);
+ return TOOL_CATALOG.filter(t=>words.every(w=>normalize(t.title+' '+t.desc+' '+t.keywords).includes(w)));
+}
+export function toolsCatalogHTML(){
+ return `<div class="tools-shell tool-catalog-shell">${toolsHeader}<div class="tool-search-row"><div class="tool-search" role="search"><span>${icon('grid')}</span><input id="tool-search" aria-label="Buscar herramienta" type="search" placeholder="Buscar herramienta" autocomplete="off"><button type="button" id="tool-search-clear" aria-label="Limpiar búsqueda" hidden>×</button></div><span id="tool-count">${TOOL_CATALOG.length} herramientas</span></div>
+ <section class="tool-tiles" aria-label="Todas las herramientas">${TOOL_CATALOG.map(t=>`<article class="tile tool-tile" data-tool-card="${t.id}"><button type="button" class="tile-body" data-tool="${t.id}"><span class="cover"><img src="arcade/media/${t.cover}" alt="" width="560" height="372"><span class="tool-card-kind ${t.kind==='En línea'?'online':''}">${t.kind}</span></span><span class="tile-info"><strong>${t.title}</strong>${t.new?'<span class="tool-new-tag">NUEVO</span>':''}<span class="tool-card-desc">${t.desc}</span><span class="tool-card-open">Abrir ${icon('play')}</span></span></button><button class="save tool-share-button" data-tool-share="${t.id}" aria-label="Compartir ${t.title}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11 16 6M9 13 16 18"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg></button></article>`).join('')}</section>
+ <div class="tool-empty" id="tool-empty" hidden><h2>No encontramos esa herramienta</h2><p>Prueba con otra palabra.</p></div></div>`;
+}
+export function renderTools(root,selected=null,{resumeRoom=null}={}){
+ let dispose=null;
+ const release=()=>{dispose?.destroy?.();dispose=null};
+ const show=id=>{
+   release();
+   const attachResume=()=>{
+    if(!resumeRoom)return;
+    const shell=root.querySelector('.tools-shell'),bar=document.createElement('div');
+    bar.className='tool-resume-room';bar.innerHTML='<span>Tu sala sigue guardada.</span><button type="button" class="btn btn-outline">Volver a mi sala</button>';
+    shell?.prepend(bar);bar.querySelector('button').onclick=resumeRoom;
+   };
+   if(!isTool(id)){
+     root.innerHTML=toolsCatalogHTML();attachResume();
+     const q=s=>root.querySelector(s),search=q('#tool-search'),clear=q('#tool-search-clear');
+     const refresh=()=>{const results=findTools(search.value);root.querySelectorAll('[data-tool-card]').forEach(el=>{el.hidden=!results.some(t=>t.id===el.dataset.toolCard)});q('#tool-empty').hidden=!!results.length;clear.hidden=!search.value;q('#tool-count').textContent=results.length+(results.length===1?' herramienta':' herramientas');};
+     search.oninput=refresh;clear.onclick=()=>{search.value='';refresh();search.focus()};
+     root.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{show(b.dataset.tool);window.scrollTo(0,0)});
+     root.querySelectorAll('[data-tool-share]').forEach(b=>b.onclick=()=>{const t=TOOL_CATALOG.find(x=>x.id===b.dataset.toolShare);if(t)sharePayload({title:t.title+' · GameQuiz',text:'Mira esta herramienta: '+t.title+' 🛠️',url:toolURL(location.href,t.id)},'Comparte '+t.title)});
+     return;
+   }
+   dispose=renderToolPage(root,id,()=>{show(null);window.scrollTo(0,0)});attachResume();
+ };
+ show(selected);
+ return {destroy:release};
+}
+function renderToolPage(root,selected,onBack){
+ const t=TOOL_CATALOG.find(x=>x.id===selected);
+ const header=`<header class="tools-detail-heading"><button class="tool-back" type="button" id="tools-back" aria-label="Volver a herramientas">‹</button><div><span class="tool-kicker">HERRAMIENTAS</span><h1>${esc(t.title)}</h1></div><button class="tool-detail-share" type="button" id="tool-detail-share" aria-label="Compartir herramienta">Compartir</button></header>`;
+ const bindTabs=()=>{
+   root.querySelector('#tools-back').onclick=onBack;
+   root.querySelector('#tool-detail-share').onclick=()=>sharePayload({title:t.title+' · GameQuiz',text:'Mira esta herramienta: '+t.title+' 🛠️',url:toolURL(location.href,selected)},'Comparte '+t.title);
+ };
+ const newTool={ruleta:renderWheelTool,sorteos:renderRaffleTool,gastos:renderExpensesTool,torneos:renderTournamentTool,cronometro:renderTimerTool,memes:renderMemeTool}[selected];
+ if(newTool){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();return newTool(root.querySelector('#extra-tool-root'));}
+ if(selected==='dados'||selected==='amigo-secreto'){root.innerHTML=`<div class="tools-shell">${header}<div id="extra-tool-root"></div></div>`;bindTabs();const slot=root.querySelector('#extra-tool-root');if(selected==='dados')return renderDiceTool(slot);else return renderSecretSanta(slot)}
+ if(selected==='invitacion'){root.innerHTML=`<div class="tools-shell">${header}<div id="invite-editor-root"></div></div>`;bindTabs();return renderInviteCreator(root.querySelector('#invite-editor-root'))}
+ root.innerHTML=`<div class="tools-shell">${header}
 
  <section class="qr-tool-card" aria-labelledby="qr-title">
  <div class="qr-tool-title"><span class="tool-qr-icon">${qrGlyph}</span><div><h2 id="qr-title">Generador de código QR</h2><p>Crea tu código, personalízalo y compártelo.</p></div></div>
