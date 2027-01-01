@@ -7,3 +7,8 @@ test('Penales Copa protects aiming, preparing, defending, replay and feedback fr
  for(const phase of ['help','shoot','save','defending','replay','outcome','result','classic'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false,phase)
  assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
 })
+
+test('Pizzería Festival update guard protects prep, oven, change, serving and results',()=>{
+ for(const phase of ['help','prep','oven','cash','served','end','classic'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
+ assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
+})

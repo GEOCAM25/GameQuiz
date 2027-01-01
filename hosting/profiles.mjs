@@ -1,3 +1,4 @@
+import {pizzaFestivalFields,accumulatePizzaFestivalStats} from '../arcade/pizza-festival-progress.mjs'
 import {penaltyCupProgressFields,accumulatePenaltyCupStats} from '../arcade/penalty-cup-progress.mjs'
 import {francoProgressFields} from '../arcade/franco-progress.mjs'
 import {normalizeTriviaStats,accumulateTriviaStats} from '../arcade/trivia-progress.mjs';
@@ -36,7 +37,7 @@ import {MODES} from '../arcade/catalog.mjs'
 // Personal GameQuiz profiles. The public identifier is deliberately different
 // from the private recovery credential. Only its SHA-256 verifier is persisted.
 const ROW_LIMIT=2000, BODY_LIMIT=1536*1024
-const allowedModes=new Set([...MODES.map(m=>m.id),'duel','zumba','penales'])
+const allowedModes=new Set([...MODES.map(m=>m.id),'duel','zumba','penales','pizza'])
 const kinds=new Set(['solo','online','shared','legacy'])
 const encoder=new TextEncoder()
 const feedSchema=`CREATE TABLE IF NOT EXISTS game_feed (game TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL, stamp TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(game,kind,owner,stamp))`
@@ -241,6 +242,7 @@ function cleanRow(value,now){
  if(Number.isFinite(value.revision))row.revision=int(value.revision,1000000000)
  if(Number.isFinite(value.startedAt))row.startedAt=int(value.startedAt,now+300000)
  const key=bounded(value.key7,160);if(key)row.key7=key
+ if(value.mode==='pizza'){const stats=pizzaFestivalFields(value.pizzaFestivalStats);if(!stats||!/^pizza:[\w-]{8,96}$/.test(id))return null;Object.assign(row,stats)}
  if(value.mode==='penales'){const stats=penaltyCupProgressFields(value.penaltyCupStats);if(!stats||!/^penales:[\w-]{8,96}$/.test(id))return null;Object.assign(row,stats)}
  if(value.mode==='zumba'){const stats=francoProgressFields(value.francoStats);if(!stats||!/^zumba:[\w-]{8,96}$/.test(id))return null;Object.assign(row,stats)}
  if(value.mode==='cruci'&&value.cruciStats){const stats=normalizeCruciStats(value.cruciStats);if(!validCruciRowId(row,stats))return null;row.cruciStats=stats;row.completed=true;row.win=null;row.kind='solo';row.score=stats.score;row.correct=row.total=stats.words;row.streak=0;row.final=true;row.accuracy=false;}
@@ -367,7 +369,7 @@ export function profileSummary(rows,allGames=false){
  for(const row of rows){
   const m=modes.get(row.mode)||{mode:row.mode,played:0,completed:0,wins:0,rounds:0,score:0,quizCorrect:0,quizTotal:0,accuracyPercent:null}
   for(const t of [summary,m]){t.played++;t.completed+=Number(row.completed);t.wins+=Number(row.win===true);t.rounds+=row.total;t.score+=row.score;if(row.accuracy){t.quizCorrect+=Math.min(row.correct,row.total);t.quizTotal+=row.total;t.accuracyPercent=t.quizTotal?Math.round(100*t.quizCorrect/t.quizTotal):null}}
-  if(row.mode==='penales')accumulatePenaltyCupStats(m,row);if(row.mode==='floor')accumulateFloorStats(m,row);if(row.mode==='fruit')accumulateFruitStats(m,row);if(row.mode==='tower')accumulateTowerStats(m,row);if(row.mode==='odd')accumulateOddStats(m,row);if(row.mode==='vote')accumulateVoteStats(m,row);if(row.mode==='snake-online')accumulateSerpentStats(m,row);if(row.mode==='cross')accumulateCrossStats(m,row);if(row.mode==='hockey')accumulateHockeyStats(m,row);if(row.mode==='formula')accumulateFormulaStats(m,row);if(row.mode==='snake')accumulateRetroStats(m,row);if(row.mode==='partes')accumulatePartsStats(m,row);if(row.mode==='galeria')accumulateGalleryStats(m,row);if(row.mode==='blind')accumulateBlindStats(m,row);if(row.mode==='football')accumulateFootballStats(m,row);if(row.mode==='motor')accumulateMotorStats(m,row);if(row.mode==='race')accumulateSaltoStats(m,row);if(row.mode==='bowling')accumulateBowlingStats(m,row);if(row.mode==='domino')accumulateDominoStats(m,row);if(row.mode==='pool')accumulatePoolStats(m,row);if(row.mode==='trivia')accumulateTriviaStats(m,row);if(row.mode==='party')accumulatePartyStats(m,row);if(row.mode==='balance')accumulateBalanceStats(m,row);if(row.mode==='stroop')accumulateStroopStats(m,row);if(row.mode==='impostor')accumulateSpyStats(m,row);if(row.mode==='golf')accumulateGolfStats(m,row);if(row.mode==='ludo')accumulateLudoStats(m,row);if(row.mode==='bingo')accumulateBingoStats(m,row);if(row.mode==='bachillerato')accumulateBachStats(m,row);if(row.mode==='cruci')accumulateCruciStats(m,row);modes.set(row.mode,m)
+  if(row.mode==='pizza')accumulatePizzaFestivalStats(m,row);if(row.mode==='penales')accumulatePenaltyCupStats(m,row);if(row.mode==='floor')accumulateFloorStats(m,row);if(row.mode==='fruit')accumulateFruitStats(m,row);if(row.mode==='tower')accumulateTowerStats(m,row);if(row.mode==='odd')accumulateOddStats(m,row);if(row.mode==='vote')accumulateVoteStats(m,row);if(row.mode==='snake-online')accumulateSerpentStats(m,row);if(row.mode==='cross')accumulateCrossStats(m,row);if(row.mode==='hockey')accumulateHockeyStats(m,row);if(row.mode==='formula')accumulateFormulaStats(m,row);if(row.mode==='snake')accumulateRetroStats(m,row);if(row.mode==='partes')accumulatePartsStats(m,row);if(row.mode==='galeria')accumulateGalleryStats(m,row);if(row.mode==='blind')accumulateBlindStats(m,row);if(row.mode==='football')accumulateFootballStats(m,row);if(row.mode==='motor')accumulateMotorStats(m,row);if(row.mode==='race')accumulateSaltoStats(m,row);if(row.mode==='bowling')accumulateBowlingStats(m,row);if(row.mode==='domino')accumulateDominoStats(m,row);if(row.mode==='pool')accumulatePoolStats(m,row);if(row.mode==='trivia')accumulateTriviaStats(m,row);if(row.mode==='party')accumulatePartyStats(m,row);if(row.mode==='balance')accumulateBalanceStats(m,row);if(row.mode==='stroop')accumulateStroopStats(m,row);if(row.mode==='impostor')accumulateSpyStats(m,row);if(row.mode==='golf')accumulateGolfStats(m,row);if(row.mode==='ludo')accumulateLudoStats(m,row);if(row.mode==='bingo')accumulateBingoStats(m,row);if(row.mode==='bachillerato')accumulateBachStats(m,row);if(row.mode==='cruci')accumulateCruciStats(m,row);modes.set(row.mode,m)
  }
  // Points from different minigames have different units: rank by wins and
  // finished games first, not by the raw score of a racing/high-score title.

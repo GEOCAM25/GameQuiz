@@ -467,3 +467,18 @@ test('Penales Copa: replay derives score, deduplicates, ranks and respects priva
   const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].pkBestPerfect,5);assert.ok(!JSON.stringify(pub).includes('"actions"'))
  }
 })
+
+test('Pizzería Festival: exact replay score, public aggregates, privacy and deduplication',async t=>{
+ const {makePizzaFestival,pizzaTicket,ingredientBits,toggleQuarter,submitPizza,removePizza,takeChange,deliverPizza}=await import('../arcade/pizza-festival-core.mjs')
+ const {pizzaFestivalRow}=await import('../arcade/pizza-festival-progress.mjs')
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  function match(id,good){let g=makePizzaFestival('festival','normal',12);while(!g.finished){const t=pizzaTicket(g);t.masks.forEach((m,q)=>ingredientBits(m).forEach(i=>{g=toggleQuarter(g,q,i)}));g=submitPizza(g);g=removePizza(g,good?t.center:0);g=takeChange(g,t.change);g=deliverPizza(g)}return pizzaFestivalRow(g,'pizza:'+id,now-1000)}
+  const gold=match('private-gold',true),silver=match('private-silver',false)
+  const a=await create('Chef uno',[{...gold,score:999999,correct:200}]);const b=await create('Chef dos',[silver]);await create('Chef privado',[match('private-third',true)],{shareProgress:false})
+  assert.equal(a.rows[0].score,2600);assert.equal(a.rows[0].correct,5);assert.equal(a.summary.bestGames[0].pzOrders,5);assert.equal(a.summary.bestGames[0].pzPerfectOrders,5)
+  const rank=await get('leaderboard?mode=pizza',{credential:a.credential});assert.deepEqual(rank.players.map(p=>p.name),[a.profile.name,b.profile.name]);assert.equal(rank.players[0].score,2600);assert.ok(!JSON.stringify(rank).includes('private-gold'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[gold,{...gold,id:'pizza:invalid123',pizzaFestivalStats:{...gold.pizzaFestivalStats,orders:[]}}]}});assert.equal(sync.rows.length,1)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].pzBestPerfect,5);assert.ok(!JSON.stringify(pub).includes('"orders"'))
+ }
+})

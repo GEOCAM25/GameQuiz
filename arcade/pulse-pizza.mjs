@@ -3,7 +3,7 @@ import {storage} from './ui.mjs'
 import {bake,checkOrder,customers,heat,kitchen,nextTicket,pulseKey,safeBest,selectTopping,serve,toppings} from './pulse-pair-core.mjs'
 import {customer,ingredients,ingredient,pizzaBase,toppingLayer} from './pulse-pizza-art.mjs'
 
-export function playPizza(root,ctx){
+export function playClassicPizza(root,ctx,onMenu){
  root.innerHTML=`<div class="pz-game">
  ${ingredients()}
  <div class="pz-hud"><b></b><span></span><button class="pz-mode"></button></div>
@@ -98,6 +98,7 @@ export function playPizza(root,ctx){
   q('.pz-ticket').innerHTML=customer(0)+`<div><b>¡Turno completo!</b><strong>${state.score} puntos</strong></div>`
   tray.innerHTML=`<div class="pz-note">${state.score>prev?'¡Nuevo récord!':'Récord · '+prev+' pts'}</div>`
   send.textContent='Jugar otra vez'
+  if(onMenu)tray.insertAdjacentHTML('beforeend','<button class="pz-back" data-legacy-menu>Volver a los modos</button>')
   Audio.sfx('win')
  }
  function act(){
@@ -119,6 +120,7 @@ export function playPizza(root,ctx){
   say(next==='libre'?'Horneado automático':'Controla el horno con un toque',2100)
  }
  tray.onclick=e=>{
+  if(e.target.closest('[data-legacy-menu]')){onMenu?.();return}
   const b=e.target.closest('[data-ingredient]')
   if(b){Audio.unlock();mark(Number(b.dataset.ingredient))}
  }
@@ -146,3 +148,5 @@ export function playPizza(root,ctx){
  reset()
  return ()=>cancelAnimationFrame(frame)
 }
+
+export {playPizzaFestival as playPizza} from './pulse-pizza-festival.mjs'

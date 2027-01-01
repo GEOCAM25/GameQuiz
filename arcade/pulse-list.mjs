@@ -1,7 +1,7 @@
 export const originals={
  zumba:['Zumba con Franco','¡Fiesta y Carnaval con Franco Alvarado! Baila, supera retos de ritmo y memoria. Toma agua y come plátano para seguir.','Baile'],
  penales:['Penales de barrio','Patea y ataja en una copa rápida, desafío diario o escuela sin reloj.','Deportes'],
- pizza:['Pizza al toque','Prepara seis pedidos y saca cada pizza en la zona verde.','Cocina'],
+ pizza:['Pizzería festival','Prepara porciones, controla el horno y calcula el vuelto en pesos chilenos.','Cocina'],
  hoops:['Canasta orbital','Canasta orbital 3D: apunta, lanza, encesta y domina cuatro modos sin sala.','Deportes'],
  reef:['Pesca pirata','Expedición coral: recupera tesoros, recicla residuos y fotografía especies.','Didáctico'],
  gems:['Jardín de gemas','Jardín de gemas 3D: combina formas, recoge colores, rescata cristales y activa el poder solar.','Ingenio'],

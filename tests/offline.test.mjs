@@ -191,3 +191,10 @@ test('Penales Copa · all new assets load offline on Pages, including versionles
  for(const route of routes){const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0])),0,route)}
  assert.equal(h.calls.length,prior,'no network requests')
 })
+
+test('Pizzería Festival · new modules, CSS and all Blender WebP bytes load offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ const routes=['arcade/pulse-pizza-festival.mjs?v='+version,'arcade/pizza-festival-core.mjs?v='+version,'arcade/pizza-festival-progress.mjs?v='+version,'arcade/pizza-festival.css?v='+version,...['chef','kitchen'].flatMap(k=>[0,1,2].map(n=>'arcade/media/pizza-festival-'+k+'-'+n+'.webp')),'arcade/media/pizza-festival-pie-0.webp','arcade/media/pizza-festival-pie-1.webp']
+ for(const route of routes){const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0])),0,route)}
+ assert.equal(h.calls.length,prior)
+})
