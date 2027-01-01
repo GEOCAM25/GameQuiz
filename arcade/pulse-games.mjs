@@ -1,6 +1,7 @@
 import {playFranco} from './pulse-franco.mjs'
 import {playPenalties} from './pulse-penalty.mjs'
 import {playPizza} from './pulse-pizza.mjs'
+import {playMeadowMagic} from './pulse-meadow-magic.mjs'
 import {miniGame} from './pulse-mini.mjs'
 import {pulseFrioV2} from './pulse-frio-v2.mjs';
 import {pulseSnake} from './pulse-extra.mjs'
@@ -324,7 +325,7 @@ export function playPulse(root,game,ctx){
  const ac=new AbortController()
  ctx.signal=ac.signal
  const mini=(r,c)=>miniGame(game,canvas(r),c)
- const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:garden,aurora,neon:pulseNeon,road:(r,c)=>runner(r,c,true),cake:pulseLuna,luck:lucky,
+ const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:(r,c)=>playMeadowMagic(r,c,garden),aurora,neon:pulseNeon,road:(r,c)=>runner(r,c,true),cake:pulseLuna,luck:lucky,
   casefile:r=>story(r,game),central:r=>story(r,game),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulsePairs,reaction:pulseOrbita,snake:pulseSnake,'sliding-puzzle':lazySlideFlash,'eco-sort':lazyEcoFlash}
  if(game==='zumba')Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
  const stop=game==='numbers'?pulseMath(root,ctx):game==='trivia'?lazyTriviaArena(root,ctx):game==='stroop'?lazyChroma(root,ctx):game==='words'?lazyWordsFlash(root,ctx):game==='sequence'?lazyPatterns(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)

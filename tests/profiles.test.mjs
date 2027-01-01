@@ -482,3 +482,19 @@ test('Pizzería Festival: exact replay score, public aggregates, privacy and ded
   const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].pzBestPerfect,5);assert.ok(!JSON.stringify(pub).includes('"orders"'))
  }
 })
+
+test('Jardín de margaritas: exact proof, private controls and public medals',async t=>{
+ const {makeMeadow,meadowTask,startMemory,togglePetal,submitPetals,choosePollination,waterFlower,nextMeadow,expireMeadow,meadowDifficulties}=await import('../arcade/meadow-magic-core.mjs')
+ const {meadowProgressRow}=await import('../arcade/meadow-magic-progress.mjs')
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  function match(id,good){let g=makeMeadow('jardin','normal',12);while(!g.finished){const r=meadowTask(g);if(g.stage==='study')g=startMemory(g);if(!good)g=expireMeadow(g,meadowDifficulties.normal.time);else if(r.type==='petalos'){for(let i=0;i<r.target;i++)g=togglePetal(g,i);g=submitPetals(g,0)}else if(r.type==='polinizacion')g=choosePollination(g,r.target,0);else{for(const i of r.sequence)g=waterFlower(g,i,0)}g=nextMeadow(g)}return meadowProgressRow(g,'meadow:'+id,now-1000)}
+  const gold=match('private-gold',true),silver=match('private-silver',false)
+  const a=await create('Jardinero uno',[{...gold,score:999999}]);const b=await create('Jardinero dos',[silver]);await create('Jardinero privado',[match('private-third',true)],{shareProgress:false})
+  assert.equal(a.rows[0].score,1080);assert.equal(a.rows[0].correct,6);assert.equal(a.summary.bestGames[0].mgHits,6)
+  const rank=await get('leaderboard?mode=meadow',{credential:a.credential});assert.deepEqual(rank.players.map(x=>x.name),[a.profile.name,b.profile.name]);assert.equal(rank.players[0].score,1080)
+  assert.ok(!JSON.stringify(rank).includes('private-gold'));assert.ok(!JSON.stringify(rank).includes('"proof"'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[gold,{...gold,id:'meadow:invalid123',meadowMagicStats:{...gold.meadowMagicStats,rounds:[]}}]}})
+  assert.equal(sync.rows.length,1);const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].mgBestPerfect,6);assert.ok(!JSON.stringify(pub).includes('"proof"'))
+ }
+})

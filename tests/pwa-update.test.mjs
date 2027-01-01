@@ -12,3 +12,8 @@ test('Pizzería Festival update guard protects prep, oven, change, serving and r
  for(const phase of ['help','prep','oven','cash','served','end','classic'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
  assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
 })
+
+test('Jardín protects study, active rounds, feedback and classic play from automatic reload',()=>{
+ for(const phase of ['help','study','play','flight','feedback','done','classic'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
+ assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
+})

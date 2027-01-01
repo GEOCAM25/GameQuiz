@@ -198,3 +198,10 @@ test('Pizzería Festival · new modules, CSS and all Blender WebP bytes load off
  for(const route of routes){const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0])),0,route)}
  assert.equal(h.calls.length,prior)
 })
+
+test('Jardín de margaritas · every original render and module is ready offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const calls=h.calls.length
+ const files=['arcade/meadow-magic-core.mjs?v='+version,'arcade/meadow-magic-progress.mjs?v='+version,'arcade/pulse-meadow-magic.mjs?v='+version,'arcade/meadow-magic.css?v='+version,...['garden-0','garden-1','garden-2','bee-0','bee-1','bee-2','bee-fly','bird','butterfly','flower-0','flower-1','flower-2','flower-3'].map(x=>'arcade/media/meadow-magic-'+x+'.webp')]
+ for(const path of files){const r=await h.dispatch(path);assert.equal(r.status,200,path);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(path.split('?')[0])),0,path)}
+ assert.equal(h.calls.length,calls)
+})

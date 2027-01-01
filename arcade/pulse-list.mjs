@@ -10,7 +10,7 @@ export const originals={
  'party-quick':['Fiesta exprés','Fiesta exprés 3D: ocho disciplinas, rachas, trofeos, retos diarios y modo sin reloj. Sin sala.','Didáctico'],
  'balance-quick':['Balanza exprés','Balanza exprés 3D: seis talleres, arrastra pesas, construye equivalencias, compara y resuelve gramos. Sin sala.','Didáctico'],
  'impostor-quick':['Agencia Lupa','Agencia Lupa 3D: deduce 54 claves, encuentra pistas intrusas y juega encubierto con cuatro agentes.','Didáctico'],
- meadow:['Me quiere…','Elige una margarita y quita los pétalos.','Jardín'],
+ meadow:['Jardín de margaritas','Cuenta pétalos, ayuda a los polinizadores y recuerda el riego. Incluye Me quiere… clásico.','Didáctico'],
  tv:['Televisión','Seis cortos automáticos y cinco señales de noticias y dibujos.','TV'],
  neon:['Fuga de neón','Fuga de neón 3D: salta, deslízate, esquiva drones y recoge cristales en tres misiones.','Arcade'],
  aurora:['Aurora austral','Dibuja luz en el cielo y guarda tu obra.','Taller'],
