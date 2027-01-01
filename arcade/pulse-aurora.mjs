@@ -12,34 +12,49 @@ const swatches={Azul:'#71dbff',Naranja:'#ffac67',Violeta:'#bd9bff',Coral:'#ff756
 function answerArt(v){const colors=v.split(' + ').map(x=>swatches[x]||swatches[x.charAt(0).toUpperCase()+x.slice(1)]).filter(Boolean);return colors.length?'<span class="au-answer-swatches" aria-hidden="true">'+colors.map(c=>'<i style="--swatch:'+c+'"></i>').join('')+'</span>':''}
 function lightArt(prompt){const parts=prompt.includes('roja + verde')?['#ff585f','#65ff91']:prompt.includes('roja + azul')?['#ff585f','#6086ff']:prompt.includes('verde + azul')?['#65ff91','#6086ff']:prompt.includes('máxima intensidad')?['#ff585f','#65ff91','#6086ff']:prompt.includes('apagas')?['#151827','#151827','#151827']:[];return parts.length?'<div class="au-light-demo" aria-hidden="true">'+parts.map(c=>'<i style="--glow:'+c+'"></i>').join('<span>+</span>')+'<span>=</span><b>?</b></div>':''}
 
-function paint(c,art,images,active=null,phase=0,withCursor=null){
+function paint(c,art,images,active=null,overlayOnly=false){
  c.globalCompositeOperation='source-over';c.shadowBlur=0;c.globalAlpha=1
- const grad=c.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#09152f');grad.addColorStop(.64,'#24356a');grad.addColorStop(1,'#101e34');c.fillStyle=grad;c.fillRect(0,0,W,H)
- const im=images[art.scene];if(im?.complete&&im.naturalWidth)c.drawImage(im,0,0,W,H)
- c.save();c.globalCompositeOperation='screen';c.lineJoin=c.lineCap='round'
- for(const s of [...art.strokes,...(active?[active]:[])]){
+ if(!overlayOnly){
+  const grad=c.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#09152f');grad.addColorStop(.64,'#24356a');grad.addColorStop(1,'#101e34');c.fillStyle=grad;c.fillRect(0,0,W,H)
+  const im=images[art.scene];if(im?.complete&&im.naturalWidth)c.drawImage(im,0,0,W,H)
+ }
+ const strokes=overlayOnly?(active?[active]:[]):art.strokes
+ const total=strokes.reduce((n,s)=>n+s.points.length,0),stride=Math.max(2,Math.ceil(total/300))
+ c.save();c.globalCompositeOperation='screen';c.lineJoin=c.lineCap='round';c.shadowBlur=0
+ for(const s of strokes){
   const color=auroraColors[s.color][1],width=widths[s.width],points=s.points
-  const xy=(p,i)=>[p[0],p[1]+(phase&&s.brush===0?Math.sin(phase+p[0]/70+i/16)*4:0)]
-  const path=()=>{c.beginPath();points.forEach((p,i)=>{const [x,y]=xy(p,i);if(i===0)c.moveTo(x,y);else c.lineTo(x,y)});if(points.length===1){const [x,y]=xy(points[0],0);c.lineTo(x+.01,y+.01)}}
+  const path=()=>{c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(points.length===1)c.lineTo(points[0][0]+.01,points[0][1]+.01)}
   if(s.brush===2){
-   for(let i=0;i<points.length;i+=Math.max(1,Math.floor(13/(width/2)))){
-    const [x,y]=xy(points[i],i);c.fillStyle=color;c.shadowColor=color;c.shadowBlur=width*1.5;c.globalAlpha=.86;c.beginPath()
-    for(let j=0;j<8;j++){const a=-Math.PI/2+j*Math.PI/4,r=j%2?width*.28:width*1.25;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.fill()
+   const step=Math.max(stride,Math.floor(13/(width/2)))
+   for(const [scale,alpha] of [[1.7,.16],[1,.90]]){
+    c.fillStyle=color;c.globalAlpha=alpha;c.beginPath()
+    for(let i=0;i<points.length;i+=step){const [x,y]=points[i];for(let j=0;j<8;j++){const a=-Math.PI/2+j*Math.PI/4,r=(j%2?width*.28:width*1.25)*scale,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(j===0)c.moveTo(px,py);else c.lineTo(px,py)}c.closePath()}c.fill()
    }
   }else{
-   path();for(const [mult,alpha] of [[5,.09],[2.3,.24],[1,.9]]){c.globalAlpha=alpha;c.shadowColor=color;c.shadowBlur=width*1.2;c.strokeStyle=color;c.lineWidth=width*mult;c.stroke()}
-   if(s.brush===0){c.shadowBlur=0;for(let i=0;i<points.length;i+=Math.max(2,Math.ceil(points.length/120))){const [x,y]=xy(points[i],i),height=20+width*4+Math.sin(i*.4+phase)*8,g=c.createLinearGradient(x,y,x,y-height);g.addColorStop(0,color+'70');g.addColorStop(1,color+'00');c.strokeStyle=g;c.globalAlpha=.72;c.lineWidth=width*.8;c.beginPath();c.moveTo(x,y);c.lineTo(x+3,y-height);c.stroke()}}
+   path();for(const [mult,alpha] of [[5,.09],[2.3,.24],[1,.9]]){c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=width*mult;c.stroke()}
+   if(s.brush===0){for(let i=0;i<points.length;i+=stride){const [x,y]=points[i],height=20+width*4+Math.sin(i*.4)*8,g=c.createLinearGradient(x,y,x,y-height);g.addColorStop(0,color+'70');g.addColorStop(1,color+'00');c.strokeStyle=g;c.globalAlpha=.72;c.lineWidth=width*.8;c.beginPath();c.moveTo(x,y);c.lineTo(x+3,y-height);c.stroke()}}
   }
  }
- c.restore();if(withCursor){const [x,y]=withCursor;c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.stroke();c.setLineDash([])}
+ c.restore()
+}
+// Animate only a cheap light overlay on the cached static artwork. No expensive
+// per-frame shadows, gradients or redraw of thousands of drawing points.
+function shimmer(c,art,time){
+ c.save();c.globalCompositeOperation='screen';c.lineCap='round';c.lineJoin='round';c.shadowBlur=0
+ for(const [j,s] of art.strokes.entries()){
+  const points=s.points,color=auroraColors[s.color][1],width=widths[s.width],phase=time/1000+j*.29
+  if(s.brush===0){const step=Math.max(1,Math.ceil(points.length/14));c.globalAlpha=.13+.10*(1+Math.sin(phase*2));c.strokeStyle=color;c.lineWidth=width*.75;c.beginPath();for(let i=0;i<points.length;i+=step){const [x,y]=points[i],v=y+Math.sin(phase*3+x/65)*4;if(i===0)c.moveTo(x,v);else c.lineTo(x,v)}c.stroke()}
+  else{const p=points[Math.floor((time/90+j*7)%points.length)];c.globalAlpha=.24+.18*(1+Math.sin(phase*3));c.fillStyle=color;c.beginPath();c.arc(p[0],p[1],Math.max(2,width*.65),0,Math.PI*2);c.fill()}
+ }
+ c.restore()
 }
 export function playAurora(root,ctx,classic){
  const reduced=ctx.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches
  const q=s=>root.querySelector(s),owner=()=>ctx.profileScope?.()||'guest',opts={signal:ctx.signal}
- let exportUrl='',phase='intro',profile=owner(),art=newArtwork(),history=[],future=[],pointer=null,active=null,frame=0,lastAnim=0,animated=false,dead=false,selectedColor=0,brush=0,width=1,cursor=null,toolPanel='brush',guide=-1,draftId='',status='',legacyStop=null,legacyAbort=null,mode='reto',seed=0,day='',tasks=[],answers=[],selection=[],feedback=null
+ let staticCanvas=null,staticArt=null,staticImageReady=false,drawFrame=0,exportUrl='',phase='intro',profile=owner(),art=newArtwork(),history=[],future=[],pointer=null,active=null,frame=0,lastAnim=0,animated=false,dead=false,selectedColor=0,brush=0,width=1,cursor=null,toolPanel='brush',guide=-1,draftId='',status='',legacyStop=null,legacyAbort=null,mode='reto',seed=0,day='',tasks=[],answers=[],selection=[],feedback=null
  const images=auroraScenes.map((_,i)=>{const im=new Image();im.src=picture(i);im.onload=()=>{if(phase==='editor')draw()};return im})
  const shell=(content,state=phase)=>'<section class="au-game" data-aurora-phase="'+state+'" data-reduced="'+reduced+'">'+content+'</section>'
- function stop(){if(exportUrl){URL.revokeObjectURL(exportUrl);exportUrl=''}cancelAnimationFrame(frame);frame=0;lastAnim=0;animated=false;active=null;pointer=null}
+ function stop(){cancelAnimationFrame(drawFrame);drawFrame=0;staticCanvas=null;staticArt=null;if(exportUrl){URL.revokeObjectURL(exportUrl);exportUrl=''}cancelAnimationFrame(frame);frame=0;lastAnim=0;animated=false;active=null;pointer=null}
  function closeClassic(){legacyAbort?.abort();legacyStop?.();legacyAbort=null;legacyStop=null}
  function menu(){if(phase==='editor'&&profile===owner())finishStroke();stop();closeClassic();phase='intro';profile=owner();root.innerHTML=shell('<div class="au-menu p-scroll"><div class="au-cover"><div><small>ESTUDIO DE LUZ</small><h1>Aurora Austral</h1><p>Dibuja un cielo mágico</p></div></div><div class="au-choices"><button class="au-main" data-action="edit">🎨 Taller libre</button><button data-action="gallery">🖼 Mi galería</button><button data-action="reto">⭐ Reto de luz</button><button data-action="diario">🗓 Reto diario</button><button data-action="escuela">💡 Escuela sin reloj</button><button data-action="classic">Original</button><button data-action="help">Cómo jugar</button></div></div>');q('.au-cover').style.backgroundImage='linear-gradient(90deg,#06102bb0,#101a4600),url('+picture(0)+')'}
  function help(){phase='help';root.innerHTML=shell('<div class="au-help p-scroll"><h2>Tu cielo, tus reglas</h2><p>Desliza sobre el paisaje para dejar estelas. Cambia pincel, tamaño y color. Puedes deshacer, rehacer y animar tu obra. En Guías sigue una línea punteada, o añade un ejemplo para aprender.</p><p>En el reto aprenderás colores cálidos y fríos y mezclas de luz RGB. También unirás estrellas numeradas; las figuras son imaginarias. Elige respuestas o toca los números en orden. Cada acierto da puntos y una racha aumenta el premio. Escuela te ayuda sin guardar puntos.</p><p>En Mi galería caben ocho obras privadas de este perfil en el dispositivo. Puedes exportarlas como PNG. El borrador se guarda automáticamente si hay espacio.</p><button class="au-main" data-action="menu">¡Entendido!</button></div>')}
@@ -60,11 +75,16 @@ export function playAurora(root,ctx,classic){
  }
  function coords(e){const b=q('canvas').getBoundingClientRect();return [bounded((e.clientX-b.left)/Math.max(1,b.width)*W,W),bounded((e.clientY-b.top)/Math.max(1,b.height)*H,H)]}
  function count(){return art.strokes.reduce((n,s)=>n+s.points.length,0)}
- function startStroke(p){if(art.strokes.length>=MAX_STROKES||count()>=MAX_POINTS){announce('Lienzo lleno. Guarda o deshaz para seguir.');return}active={color:selectedColor,brush,width,points:[p]};draw()}
- function addPoint(p){if(!active)return;const a=active.points.at(-1);let d=Math.hypot(p[0]-a[0],p[1]-a[1]);if(d<4)return;let n=Math.min(Math.ceil(d/9),MAX_POINTS-count()-active.points.length);for(let i=1;i<=n;i++)active.points.push([bounded(a[0]+(p[0]-a[0])*i/n,W),bounded(a[1]+(p[1]-a[1])*i/n,H)]);draw()}
- function finishStroke(){pointer=null;if(!active)return;const next=appendStroke(art,active);active=null;if(next!==art){remember();art=next;draft();Audio.sfx('aurora-stroke');if(guide>=0){const value=traceQuality(guide,next.strokes.at(-1).points);announce(value>=72?'¡Trazo logrado! '+value+'% de coincidencia.':'Vas bien: '+value+'%. Recorre la línea punteada.');if(value>=72){guide=(guide+1)%auroraGuides.length;setGuideTools()}}}sync();draw()}
+ function startStroke(p){if(animated){animated=false;cancelAnimationFrame(frame);frame=0;sync()}if(art.strokes.length>=MAX_STROKES||count()>=MAX_POINTS){announce('Lienzo lleno. Guarda o deshaz para seguir.');return}active={color:selectedColor,brush,width,points:[p]};draw()}
+ function addPoint(p){if(!active)return;const a=active.points.at(-1);let d=Math.hypot(p[0]-a[0],p[1]-a[1]);if(d<4)return;let n=Math.min(Math.ceil(d/9),MAX_POINTS-count()-active.points.length);for(let i=1;i<=n;i++)active.points.push([bounded(a[0]+(p[0]-a[0])*i/n,W),bounded(a[1]+(p[1]-a[1])*i/n,H)]);if(!drawFrame)drawFrame=requestAnimationFrame(()=>{drawFrame=0;draw()})}
+ function finishStroke(){cancelAnimationFrame(drawFrame);drawFrame=0;pointer=null;if(!active)return;const next=appendStroke(art,active);active=null;if(next!==art){remember();art=next;draft();Audio.sfx('aurora-stroke');if(guide>=0){const value=traceQuality(guide,next.strokes.at(-1).points);announce(value>=72?'¡Trazo logrado! '+value+'% de coincidencia.':'Vas bien: '+value+'%. Recorre la línea punteada.');if(value>=72){guide=(guide+1)%auroraGuides.length;setGuideTools()}}}sync();draw()}
  function remember(){history.push(art);if(history.length>20)history.shift();future=[]}
- function draw(time=0){if(phase!=='editor')return;const cv=q('canvas');if(cv){const c=cv.getContext('2d');paint(c,art,images,active,animated?time/1000:0,cursor);if(guide>=0){c.save();c.setLineDash([7,9]);c.strokeStyle='#ffffffb8';c.lineWidth=3;c.beginPath();auroraGuides[guide].points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.setLineDash([]);c.fillStyle='#dcffd7';for(const p of [auroraGuides[guide].points[0],auroraGuides[guide].points.at(-1)]){c.beginPath();c.arc(p[0],p[1],6,0,Math.PI*2);c.fill()}c.restore()}}}
+ function draw(time=0){if(phase!=='editor')return;const cv=q('canvas');if(cv){const c=cv.getContext('2d'),ready=!!(images[art.scene]?.complete&&images[art.scene]?.naturalWidth)
+ if(!staticCanvas){staticCanvas=document.createElement('canvas');staticCanvas.width=W;staticCanvas.height=H}
+ if(staticArt!==art||staticImageReady!==ready){paint(staticCanvas.getContext('2d'),art,images);staticArt=art;staticImageReady=ready}
+ c.globalCompositeOperation='source-over';c.globalAlpha=1;c.drawImage(staticCanvas,0,0);if(active)paint(c,art,images,active,true);if(animated&&time)shimmer(c,art,time)
+ if(cursor){const [x,y]=cursor;c.save();c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.stroke();c.restore()}
+ if(guide>=0){c.save();c.setLineDash([7,9]);c.strokeStyle='#ffffffb8';c.lineWidth=3;c.beginPath();auroraGuides[guide].points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.setLineDash([]);c.fillStyle='#dcffd7';for(const p of [auroraGuides[guide].points[0],auroraGuides[guide].points.at(-1)]){c.beginPath();c.arc(p[0],p[1],6,0,Math.PI*2);c.fill()}c.restore()}}}
  function animate(t){if(!animated||dead||phase!=='editor')return;if(!ctx.paused()&&t-lastAnim>=50){lastAnim=t;draw(t)}frame=requestAnimationFrame(animate)}
  function sync(){if(phase!=='editor')return;q('.au-toolbar').dataset.panel=toolPanel;root.querySelectorAll('[data-panel-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.panelChoice===toolPanel)));root.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.color===selectedColor)));q('[data-action=undo]').disabled=!history.length;q('[data-action=redo]').disabled=!future.length;q('[data-action=clear]').disabled=!art.strokes.length;q('[data-action=save]').disabled=!art.strokes.length;q('[data-action=animate]').disabled=reduced;q('[data-action=animate]').textContent=animated?'Detener':'Animar';q('.au-live').hidden=!animated;q('.au-guide-label').hidden=guide<0;q('.au-guide-label').textContent=guide<0?'':auroraGuides[guide].name;q('[data-action=guide]').textContent=guide<0?'Guías':'Salir guía';q('[data-action=sample]').hidden=guide<0;q('[data-scene]').value=art.scene}
  function setGuideTools(){if(guide<0)return;const g=auroraGuides[guide];selectedColor=g.color;brush=g.brush;width=g.width;q('[data-brush]').value=brush;q('[data-width]').value=width}
