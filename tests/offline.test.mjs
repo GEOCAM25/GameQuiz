@@ -221,3 +221,11 @@ test('El último tren · complete cases, original scenes and evidence available 
  }
  assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
 })
+
+test('Central de rescate · complete board, original dioramas and vehicles available offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ for(const route of ['arcade/central-routes-core.mjs?v='+version,'arcade/pulse-central-routes.mjs?v='+version,'arcade/central-routes.css?v='+version,...['scene-0','scene-1','scene-2','guide','cart-blue','cart-coral','cart-green'].map(i=>'arcade/media/central-routes-'+i+'.webp')]){
+  const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0]))
+ }
+ assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})

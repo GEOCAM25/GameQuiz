@@ -545,3 +545,19 @@ test('El último tren: proof, daily canonical id, private leaderboard and medals
   for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('trainCaseStats'))
  }
 })
+
+test('Central: replay proof, best daily record, private profile and six medals',async t=>{
+ const {centralTasks,centralDailySeed,centralDailyMission,centralProgressRow}=await import('../arcade/central-routes-core.mjs')
+ const day='2027-01-01',seed=centralDailySeed(day),mission=centralDailyMission(day)
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  const match=(id,hint)=>centralProgressRow({rules:1,mode:'diario',day,seed,mission,answers:centralTasks(mission,seed).map(t=>({answer:t.solution||t.correct,hint}))},'central:'+id,now-1000)
+  const gold=match('private-gold',false),weak=match('private-weak',true)
+  const a=await create('Operador Uno',[{...gold,score:999999,notes:'hidden-text'}]);await create('Operador Dos',[weak]);await create('Operador Privado',[gold],{shareProgress:false})
+  assert.equal(a.rows[0].score,800);assert.equal(a.summary.bestGames[0].crPerfect,1)
+  const rank=await get('leaderboard?mode=central',{credential:a.credential});assert.equal(rank.players[0].name,a.profile.name);assert.equal(rank.players[0].score,800);assert.ok(!rank.players.some(x=>x.name==='Operador Privado'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[{...weak,revision:999999},{...gold,id:'central:invalid123'},{...gold,centralRoutesStats:{...gold.centralRoutesStats,answers:[]}}]}});assert.equal(sync.rows.length,1);assert.equal(sync.rows[0].score,800)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].crDaily,1);assert.equal(pub.summary.bestGames[0].crMapped,1)
+  for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('centralRoutesStats'))
+ }
+})
