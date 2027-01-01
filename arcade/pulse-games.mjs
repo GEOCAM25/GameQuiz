@@ -1,3 +1,4 @@
+import {playOracleChance} from './pulse-oracle-chance.mjs'
 import {playCentralRoutes} from './pulse-central-routes.mjs'
 import {playTrainCase} from './pulse-train-case.mjs'
 import {playAurora} from './pulse-aurora.mjs'
@@ -256,11 +257,11 @@ function runner(root,ctx,road){
  targets=road?[{d:-136,lane:0},{d:-295,lane:2}]:[{d:274,h:59}];paint();menu(road?'Turno de noche':'Fuga de neón','Empezar')
  return ()=>cancelAnimationFrame(frame)
 }
-function lucky(root){
+function lucky(root,ctx={}){
  root.innerHTML='<div class="p-lucky"><h2>Tu oráculo</h2><div class="p-orb"><strong>Elige una pregunta y mezcla</strong></div><div class="p-nums"></div><button class="pulse-btn">Mezclar</button></div>'
  const q=s=>root.querySelector(s)
  q('button').onclick=()=>{
-  q('.p-orb').animate([{transform:'rotateY(180deg) scale(.7)'},{transform:'none'}],{duration:530})
+  if(ctx.paused?.())return;if(!ctx.reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)q('.p-orb').animate([{transform:'rotateY(180deg) scale(.7)'},{transform:'none'}],{duration:530})
   q('strong').textContent=choices(['Hoy te toca dar el primer paso','Sí, pero con paciencia','Es hora de cambiar de plan','Dile lo que piensas','Pregunta de nuevo al atardecer','Hazlo con amigos','La respuesta está en un mensaje pendiente'])
   const nums=new Set();while(nums.size<3)nums.add(1+Math.floor(Math.random()*99))
   q('.p-nums').innerHTML=[...nums].map(n=>'<b>'+n+'</b>').join('');Audio.sfx('dice')
@@ -329,9 +330,9 @@ export function playPulse(root,game,ctx){
  const ac=new AbortController()
  ctx.signal=ac.signal
  const mini=(r,c)=>miniGame(game,canvas(r),c)
- const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:(r,c)=>playMeadowMagic(r,c,garden),aurora:(r,c)=>playAurora(r,c,aurora),neon:pulseNeon,road:(r,c)=>playNightDelivery(r,c,(a,b)=>runner(a,b,true)),cake:pulseLuna,luck:lucky,
+ const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:(r,c)=>playMeadowMagic(r,c,garden),aurora:(r,c)=>playAurora(r,c,aurora),neon:pulseNeon,road:(r,c)=>playNightDelivery(r,c,(a,b)=>runner(a,b,true)),cake:pulseLuna,luck:(r,c)=>playOracleChance(r,c,lucky),
   casefile:(r,c)=>playTrainCase(r,c,a=>story(a,'casefile')),central:(r,c)=>playCentralRoutes(r,c,a=>story(a,'central')),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulsePairs,reaction:pulseOrbita,snake:pulseSnake,'sliding-puzzle':lazySlideFlash,'eco-sort':lazyEcoFlash}
- if(['zumba','aurora','casefile','central'].includes(game))Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
+ if(['zumba','aurora','casefile','central','luck'].includes(game))Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
  const stop=game==='numbers'?pulseMath(root,ctx):game==='trivia'?lazyTriviaArena(root,ctx):game==='stroop'?lazyChroma(root,ctx):game==='words'?lazyWordsFlash(root,ctx):game==='sequence'?lazyPatterns(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)
  return {destroy(){ac.abort();stop?.()}}
 }

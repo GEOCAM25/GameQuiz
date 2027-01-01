@@ -229,3 +229,11 @@ test('Central de rescate · complete board, original dioramas and vehicles avail
  }
  assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
 })
+
+test('Oráculo · probability experiments, original tokens and lab scenes available offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ for(const route of ['arcade/oracle-chance-core.mjs?v='+version,'arcade/pulse-oracle-chance.mjs?v='+version,'arcade/oracle-chance.css?v='+version,...['scene-0','scene-1','scene-2','owl','machine','die','sun','moon','star','planet'].map(i=>'arcade/media/oracle-chance-'+i+'.webp')]){
+  const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0]))
+ }
+ assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})

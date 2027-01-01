@@ -561,3 +561,19 @@ test('Central: replay proof, best daily record, private profile and six medals',
   for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('centralRoutesStats'))
  }
 })
+
+test('Oráculo: daily proof, ranking, privacy and replay do not depend on random reward',async t=>{
+ const {oracleTasks,oracleDailySeed,oracleDailyLab,oracleProgressRow}=await import('../arcade/oracle-chance-core.mjs')
+ const day='2027-01-01',seed=oracleDailySeed(day),lab=oracleDailyLab(day)
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  const match=(id,hint)=>oracleProgressRow({rules:1,mode:'diario',day,seed,lab,answers:oracleTasks(lab,seed).map(t=>({answer:t.correct,hint}))},'oracle:'+id,now-1000)
+  const gold=match('private-gold',false),weak=match('private-weak',true)
+  const a=await create('Cosmo Uno',[{...gold,score:999999,notes:'hidden-text'}]);await create('Cosmo Dos',[weak]);await create('Cosmo Privado',[gold],{shareProgress:false})
+  assert.equal(a.rows[0].score,800);assert.equal(a.summary.bestGames[0].ocPerfect,1)
+  const rank=await get('leaderboard?mode=luck',{credential:a.credential});assert.equal(rank.players[0].name,a.profile.name);assert.equal(rank.players[0].score,800);assert.ok(!rank.players.some(x=>x.name==='Cosmo Privado'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[{...weak,revision:999999},{...gold,id:'oracle:invalid123'},{...gold,oracleChanceStats:{...gold.oracleChanceStats,answers:[]}}]}});assert.equal(sync.rows.length,1);assert.equal(sync.rows[0].score,800)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].ocDaily,1);assert.equal(pub.summary.bestGames[0].ocExperiments,1)
+  for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('oracleChanceStats'))
+ }
+})
