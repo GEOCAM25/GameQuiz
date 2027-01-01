@@ -28,7 +28,7 @@ export const originals={
  stroop:['Color o palabra','Laboratorio Chroma 3D: tinta, palabras, figuras, flechas y cantidades. Incluye modo sin colores, pistas, escuela y reto diario.','Didáctico'],
  words:['Palabras amigas','Palabras amigas 3D: 144 páginas de sinónimos, antónimos, ortografía, vocabulario chileno, significados y letras.','Didáctico'],
  memory:['Parejas flash','Parejas flash 3D: animales, nombres, traducciones al inglés y operaciones; aprende con memoria visual.','Didáctico'],
- snake:['Serpiente mini','Come frutas y evita tu cola en una partida de 45 segundos.','Arcade'],
+ snake:['Serpiente mini · Huerto turbo','Cosecha frutas, completa recetas y explora tres huertos; desafío diario y Escuela.','Arcade'],
  'sliding-puzzle':['Rompecabezas flash','Rompecabezas 3D: números e imágenes, 8 o 15 fichas, pistas, escuela y retos diarios.','Didáctico'],
  'eco-sort':['Clasifica y recicla','Eco misión 3D: separa, limpia y reutiliza con Roco; escuela y retos diarios.','Didáctico'],
  reaction:['Atrapa estrellas','Órbita Flash: reflejos, memoria, atención y precisión en cuatro retos; juega solo, contra Nova o el desafío diario.','Arcade'],

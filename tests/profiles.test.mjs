@@ -577,3 +577,18 @@ test('Oráculo: daily proof, ranking, privacy and replay do not depend on random
   for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('oracleChanceStats'))
  }
 })
+
+test('Serpiente mini: deterministic replay, daily score, private profiles and separate ranking',async t=>{
+ const {orchardDailySeed,orchardDailyMap,orchardCreate,orchardStep,orchardNeighbor,orchardOpposite,orchardTarget,orchardProgressRow}=await import('../arcade/snake-orchard-core.mjs')
+ const day='2027-01-01',seed=orchardDailySeed(day),map=orchardDailyMap(day),conf={rules:1,mode:'diario',seed,map,difficulty:'normal',skin:0,day}
+ function drive(s){const target=orchardTarget(s),goals=s.food.filter(f=>f.type===target).map(f=>f.cell),blocked=new Set([...s.walls,...s.body.slice(1,-1)]),q=[[s.body[0],-1]],seen=new Set([s.body[0],...blocked]);for(let at=0;at<q.length;at++){const [p,first]=q[at];if(goals.includes(p)&&first>=0)return first;for(let d=0;d<4;d++){if(first<0&&d===orchardOpposite(s.dir))continue;const n=orchardNeighbor(p,d);if(n>=0&&!seen.has(n)){seen.add(n);q.push([n,first<0?d:first])}}}return [0,1,2,3].find(d=>d!==orchardOpposite(s.dir)&&orchardNeighbor(s.body[0],d)>=0&&!blocked.has(orchardNeighbor(s.body[0],d)))??s.dir}
+ function produce(bot,id,now){let s=orchardCreate(conf),steps='';while(!s.finished){const d=bot?drive(s):s.dir;orchardStep(s,d);steps+=d}return orchardProgressRow({...conf,steps},'orchard:'+id,now-1000)}
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory}),gold=produce(true,'garden-gold',now),weak=produce(false,'garden-weak',now);assert.ok(gold.score>weak.score)
+  const a=await create('Huerto Uno',[{...gold,score:999999,notes:'hidden-text'}]);await create('Huerto Dos',[weak]);await create('Huerto Privado',[gold],{shareProgress:false});assert.equal(a.rows[0].score,gold.score)
+  const rank=await get('leaderboard?mode=snake-mini',{credential:a.credential});assert.equal(rank.players[0].name,a.profile.name);assert.equal(rank.players[0].score,gold.score);assert.ok(!rank.players.some(x=>x.name==='Huerto Privado'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[{...weak,revision:999999},{...gold,id:'orchard:invalid123'},{...gold,snakeOrchardStats:{...gold.snakeOrchardStats,steps:'3'}}]}});assert.equal(sync.rows.length,1);assert.equal(sync.rows[0].score,gold.score)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].soFruits,gold.snakeOrchardStats.fruits);assert.equal(pub.summary.bestGames[0].mode,'snake-mini')
+  for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('snakeOrchardStats'))
+ }
+})

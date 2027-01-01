@@ -237,3 +237,11 @@ test('Oráculo · probability experiments, original tokens and lab scenes availa
  }
  assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
 })
+
+test('Serpiente mini · Huerto turbo core, original fruits, characters and maps work offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ for(const route of ['arcade/snake-orchard-core.mjs?v='+version,'arcade/pulse-snake-orchard.mjs?v='+version,'arcade/snake-orchard.css?v='+version,...['scene-0','scene-1','scene-2','snake-mint','snake-coral','snake-nova','apple','banana','berry','melon','gold','stone','log','crystal'].map(i=>'arcade/media/snake-orchard-'+i+'.webp')]){
+  const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0]))
+ }
+ assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})

@@ -1,3 +1,4 @@
+import {playSnakeOrchard} from './pulse-snake-orchard.mjs'
 import {playOracleChance} from './pulse-oracle-chance.mjs'
 import {playCentralRoutes} from './pulse-central-routes.mjs'
 import {playTrainCase} from './pulse-train-case.mjs'
@@ -331,8 +332,8 @@ export function playPulse(root,game,ctx){
  ctx.signal=ac.signal
  const mini=(r,c)=>miniGame(game,canvas(r),c)
  const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:(r,c)=>playMeadowMagic(r,c,garden),aurora:(r,c)=>playAurora(r,c,aurora),neon:pulseNeon,road:(r,c)=>playNightDelivery(r,c,(a,b)=>runner(a,b,true)),cake:pulseLuna,luck:(r,c)=>playOracleChance(r,c,lucky),
-  casefile:(r,c)=>playTrainCase(r,c,a=>story(a,'casefile')),central:(r,c)=>playCentralRoutes(r,c,a=>story(a,'central')),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulsePairs,reaction:pulseOrbita,snake:pulseSnake,'sliding-puzzle':lazySlideFlash,'eco-sort':lazyEcoFlash}
- if(['zumba','aurora','casefile','central','luck'].includes(game))Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
+  casefile:(r,c)=>playTrainCase(r,c,a=>story(a,'casefile')),central:(r,c)=>playCentralRoutes(r,c,a=>story(a,'central')),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulsePairs,reaction:pulseOrbita,snake:(r,c)=>playSnakeOrchard(r,c,pulseSnake),'sliding-puzzle':lazySlideFlash,'eco-sort':lazyEcoFlash}
+ if(['zumba','aurora','casefile','central','luck','snake'].includes(game))Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
  const stop=game==='numbers'?pulseMath(root,ctx):game==='trivia'?lazyTriviaArena(root,ctx):game==='stroop'?lazyChroma(root,ctx):game==='words'?lazyWordsFlash(root,ctx):game==='sequence'?lazyPatterns(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)
  return {destroy(){ac.abort();stop?.()}}
 }
