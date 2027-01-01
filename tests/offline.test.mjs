@@ -184,3 +184,10 @@ test('Pulso 14.2 · catálogo, logos, pizza, penales y dibujos locales abren off
  }
  assert.equal(h.calls.length,before)
 })
+
+test('Penales Copa · all new assets load offline on Pages, including versionless Blender WebP URLs',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ const routes=['arcade/pulse-penalty-cup.mjs?v='+version,'arcade/penalty-cup-core.mjs?v='+version,'arcade/penalty-cup-progress.mjs?v='+version,'arcade/penalty-cup.css?v='+version,...['stadium','keeper','striker'].flatMap(k=>[0,1,2].map(n=>'arcade/media/penalty-cup-'+k+'-'+n+'.webp'))]
+ for(const route of routes){const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0])),0,route)}
+ assert.equal(h.calls.length,prior,'no network requests')
+})

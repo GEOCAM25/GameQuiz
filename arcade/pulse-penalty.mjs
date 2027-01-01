@@ -3,7 +3,7 @@ import {storage} from './ui.mjs'
 import {cups,kick,settleKick,shootout,pulseKey,safeBest} from './pulse-pair-core.mjs'
 import {penaltyArt} from './pulse-penalty-art.mjs'
 
-export function playPenalties(root,ctx){
+export function playClassicPenalties(root,ctx,onMenu){
  root.innerHTML=`<div class="pk-game">
   <canvas data-gesture="penalty" role="application" tabindex="0" aria-label="Penales de barrio. Toca el arco o apunta con las flechas y dispara con espacio. La estrella suma 80 puntos extra."></canvas>
   <div class="pk-hud"><span></span><div class="pk-shots"></div><b></b></div>
@@ -44,7 +44,7 @@ export function playPenalties(root,ctx){
    <p>${state.score} pts · ${state.score>prev?'Nuevo récord':'Récord '+best}</p>
    <p>${state.bonus?'Tiros de oro · '+state.bonus:'Apunta al lado libre. La estrella da 80 puntos extra.'}</p>
    ${won?`<button data-level="${last?0:state.level+1}">${last?'Jugar otra copa':'Siguiente cancha'}</button>`:''}
-   <button data-level="${state.level}">Repetir tanda</button></section>`
+   <button data-level="${state.level}">Repetir tanda</button>${onMenu?'<button data-pk-menu>Volver a los modos</button>':''}</section>`
   popup.querySelector('button').focus({preventScroll:true})
   if(won)Audio.sfx('win')
  }
@@ -117,6 +117,7 @@ export function playPenalties(root,ctx){
   }else if(!e.repeat)fire(aim)
  },opt)
  popup.onclick=e=>{
+  if(e.target.closest('[data-pk-menu]')){onMenu?.();return}
   const b=e.target.closest('[data-level]')
   if(!b||!finish)return
   start(Number(b.dataset.level));tick();cv.focus({preventScroll:true})
@@ -125,3 +126,5 @@ export function playPenalties(root,ctx){
  start(0);tick()
  return ()=>{cancelAnimationFrame(frame);art.stop()}
 }
+
+export {playPenaltyCup as playPenalties} from './pulse-penalty-cup.mjs'

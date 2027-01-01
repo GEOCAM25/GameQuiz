@@ -446,3 +446,24 @@ test('Zumba: sincroniza resultados validados, muestra Top 20 y respeta perfiles 
   assert.equal(sync.rows.length,1)
  }
 })
+
+test('Penales Copa: replay derives score, deduplicates, ranks and respects private profiles',async t=>{
+ const {makePenaltyCup,currentPenalty,resolveShot,resolveSave}=await import('../arcade/penalty-cup-core.mjs')
+ const {penaltyCupProgressRow}=await import('../arcade/penalty-cup-progress.mjs')
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  function match(id,good){let g=makePenaltyCup('copa','normal',12);while(!g.finished){const r=currentPenalty(g);g=resolveShot(g,r.target,good?r.center:.01);g=resolveSave(g,r.striker,1000)}return penaltyCupProgressRow(g,'penales:'+id,now-1000)}
+  const gold=match('private-gold',true),silver=match('private-silver',false)
+  const a=await create('Arquero uno',[{...gold,score:999999,correct:200}])
+  const b=await create('Arquero dos',[silver])
+  await create('Arquero privado',[match('private-third',true)],{shareProgress:false})
+  assert.equal(a.rows[0].score,1750);assert.equal(a.rows[0].correct,10)
+  assert.equal(a.summary.bestGames[0].pkGoals,5);assert.equal(a.summary.bestGames[0].pkSaves,5)
+  const rank=await get('leaderboard?mode=penales',{credential:a.credential})
+  assert.deepEqual(rank.players.map(x=>x.name),[a.profile.name,b.profile.name]);assert.equal(rank.players[0].score,1750)
+  assert.ok(!JSON.stringify(rank).includes('private-gold'));assert.ok(!JSON.stringify(rank).includes('"actions"'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[gold,{...gold,id:'penales:bad-row',penaltyCupStats:{...gold.penaltyCupStats,actions:[]}}]}})
+  assert.equal(sync.rows.length,1)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].pkBestPerfect,5);assert.ok(!JSON.stringify(pub).includes('"actions"'))
+ }
+})
