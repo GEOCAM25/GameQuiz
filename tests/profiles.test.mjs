@@ -428,3 +428,21 @@ test('Bowling v2 D1 profile derives points and badges from validated pins, never
  const invalid={...rec,id:'bad-bowl',bowlingStats:{...stats,records:stats.records.map((r,i)=>i?r:{...r,standing:1023})}}
  const b=await get('sync',{credential:a.credential,body:{rows:[invalid]}});assert.ok(b.rows.every(r=>r.id!=='bad-bowl'))
 })
+
+test('Zumba: sincroniza resultados validados, muestra Top 20 y respeta perfiles privados',async t=>{
+ for(const memory of [false,true]){
+  const {get,create,now}=setup(t,{memory})
+  const dance=(id,points,hits)=>({id:'zumba:'+id,mode:'zumba',date:now-1000,kind:'solo',completed:true,score:points,total:39,correct:hits,streak:20,win:true,francoStats:{rules:1,mode:'carnaval',reason:'fin',hits,misses:39-hits,perfect:20,streak:20,points,challenges:3,water:3,banana:3,day:'2027-01-01'}})
+  const first=await create('Bailarín uno',[dance('private-one',12000,34)])
+  const second=await create('Bailarín dos',[dance('private-two',9000,29)])
+  await create('Bailarín privado',[dance('private-three',16000,39)],{shareProgress:false})
+  assert.equal(first.rows[0].francoStats.mode,'carnaval')
+  const rank=await get('leaderboard?mode=zumba',{credential:first.credential})
+  assert.deepEqual(rank.players.map(p=>p.name),[first.profile.name,second.profile.name])
+  assert.equal(rank.players[0].score,12000)
+  assert.equal(rank.mine.name,first.profile.name)
+  assert.ok(!JSON.stringify(rank).includes('private-one'))
+  const sync=await get('sync',{credential:first.credential,body:{rows:[dance('private-one',12000,34)],revision:first.revision}})
+  assert.equal(sync.rows.length,1)
+ }
+})

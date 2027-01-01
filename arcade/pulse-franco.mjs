@@ -1,4 +1,6 @@
-import {challenge,upcoming,partyCount,venues,locker,looks,echoIndex} from './franco-party.mjs'
+import {training,demoCurrent,demoAction,demos} from './franco-training.mjs'
+import {francoProgressRow} from './franco-progress.mjs'
+import {challenge,upcoming,partyCount,venues,locker,looks,echoIndex,isParty,isMemory,activeSlot,carnivalVenues,localDateKey,dailySeed,carnivalJournal,recordCarnival,medalDays} from './franco-party.mjs'
 import {createPartyView,shirtIcon,wardrobeHTML,ribbons} from './franco-party-view.mjs'
 import {Audio} from './audio.mjs'
 import {storage} from './ui.mjs'
@@ -23,7 +25,10 @@ export function playFranco(root,ctx){
  const set=(el,value)=>{const t=String(value);if(el.textContent!==t)el.textContent=t}
  const owner=()=>ctx.profileScope?.()||'local'
  const best=(mode,keyOwner=owner())=>Math.max(0,Math.min(999999,Number(storage.get(makeKey(keyOwner,mode),0))||0))
- let game=null,paused=false,dead=false,frame=0,drag=null,last=0,lastPaint=0,stage,hud,who,mode='fiesta',notes=[],party,outfit,cheered=-1e5,cue=''
+ let day='',roundId='',academy=null,game=null,paused=false,dead=false,frame=0,drag=null,last=0,lastPaint=0,stage,hud,who,mode='fiesta',notes=[],party,outfit,cheered=-1e5,cue=''
+ const journalKey=(profile=owner())=>makeKey(profile,'carnaval-diario')
+ const journal=(profile=owner())=>carnivalJournal(storage.get(journalKey(profile),{}))
+ const dayBest=(profile=owner(),key=localDateKey())=>journal(profile)[key]?.points||0
  const kitKey=(profile=owner())=>makeKey(profile,'vestuario')
  const wardrobe=(profile=owner())=>locker(storage.get(kitKey(profile),{}))
  root.innerHTML='<div class="fz" data-gesture="zumba"></div>'
@@ -31,16 +36,16 @@ export function playFranco(root,ctx){
  function phase(name){app.dataset.zumbaPhase=name}
  function clear(){cancelAnimationFrame(frame);music.stop();drag=null;paused=false}
  function lobby(){
-  clear();game=null;party=null;outfit=null;phase('intro')
+  clear();game=null;party=null;outfit=null;academy=null;phase('intro')
   app.innerHTML=`<div class="fz-lobby">
    <div class="fz-cover"><img alt="Franco Alvarado dirigiendo a su clase de baile" src="${hero}">
-   <div class="fz-badge"><i></i> GIRA DE VERANO</div>
+   <div class="fz-badge"><i></i><span>GIRA DE VERANO</span></div>
    <button class="fz-shirt" data-cmd="outfits" style="--shirt:${looks[wardrobe().chosen].shirt}">${shirtIcon}<span>Vestuario</span></button>
    <h1><em>ZUMBA</em><span>con Franco</span></h1></div>
    <div class="fz-menu">
     <div class="fz-kicker">PROFE FRANCO ALVARADO</div>
     <p>Toca las flechas al ritmo. ¡Que bailen los seis!</p>
-    <div class="fz-options">${['fiesta','ensayo','clase','turbo'].map(k=>`<button data-mode="${k}" aria-pressed="${mode===k}">${modes[k].name}</button>`).join('')}</div>
+    <div class="fz-options">${['fiesta','carnaval','ensayo','clase','turbo'].map(k=>`<button data-mode="${k}" aria-pressed="${mode===k}">${modes[k].name}</button>`).join('')}</div>
     <button class="fz-primary" data-cmd="play"></button>
     <div class="fz-hints"><button data-cmd="help">Cómo jugar</button><small></small></div>
    </div></div>`
@@ -48,10 +53,12 @@ export function playFranco(root,ctx){
  }
  function pick(m){
   mode=m
+  app.dataset.chosenMode=m
+  set(q('.fz-badge span'),m==='carnaval'?'CARNAVAL DE HOY':'GIRA DE VERANO')
   all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m?'true':'false'))
-  set(q('.fz-menu p'),({fiesta:'Baila al ritmo y supera los 4 retos.',ensayo:'Aprende los pasos sin perder energía por el tiempo.',clase:'Sigue las flechas. ¡Que bailen los seis!',turbo:'70 pasos. ¡Ni un segundo de descanso!'})[m])
-  set(q('[data-cmd=play]'),m==='fiesta'?'¡A la fiesta! · 64 s':m==='ensayo'?'Ensayar paso a paso':m==='turbo'?'Bailar en turbo · 48 s':'¡A bailar! · 48 s')
-  set(q('.fz-hints small'),m==='ensayo'?'12 pasos · Sin reloj':'Récord '+scoreText(best(mode))+' pts')
+  set(q('.fz-menu p'),({fiesta:'Baila al ritmo y supera los 4 retos.',carnaval:'¡Reto diario! Cuatro pruebas nuevas y cuatro escenarios.',ensayo:'Aprende los pasos sin perder energía por el tiempo.',clase:'Sigue las flechas. ¡Que bailen los seis!',turbo:'70 pasos. ¡Ni un segundo de descanso!'})[m])
+  set(q('[data-cmd=play]'),m==='carnaval'?'¡Al carnaval! · 64 s':m==='fiesta'?'¡A la fiesta! · 64 s':m==='ensayo'?'Ensayar paso a paso':m==='turbo'?'Bailar en turbo · 48 s':'¡A bailar! · 48 s')
+  set(q('.fz-hints small'),m==='carnaval'?'Hoy: '+scoreText(dayBest())+' pts':m==='ensayo'?'12 pasos · Sin reloj':'Récord '+scoreText(best(mode))+' pts')
  }
  function panel(content,type=''){
   const area=document.createElement('div')
@@ -71,9 +78,6 @@ export function playFranco(root,ctx){
    for(const b of all('[data-look]'))b.setAttribute('aria-pressed',String(+b.dataset.look===i))
    model.preview(i)
   }
-  const avatar=new Image()
-  avatar.onload=()=>{if(outfit&&!dead)outfit(info.chosen)}
-  avatar.src='arcade/media/franco-cara.webp'
   outfit(info.chosen)
  }
  function help(){
@@ -82,14 +86,40 @@ export function playFranco(root,ctx){
    <p><b>1. Marca los pasos.</b> Toca la flecha del mismo color cuando llegue al círculo. También puedes deslizar sobre la pista.</p>
    <p><b>2. Cuida al profe.</b> Toca Agua si tiene sed y Plátano para recuperar energía. Si una barra se vacía, tienes 5 segundos para llenarla.</p>
    <p><b>3. Enciende la clase.</b> Cada acierto suma un alumno hasta llegar a seis. Completa el 60 % de los pasos para ganar.</p>
+   ${mode==='carnaval'?'<p><b>Retos de Carnaval</b><br>Persigue las luces de colores. Toca solo si el semáforo está verde. En Espejo, haz el paso contrario (←↔→, ↑↔↓). En el final, sigue cada flecha iluminada. Todos tienen la misma rutina del día.</p>':''}
    ${mode==='fiesta'?' <p><b>Retos de Fiesta</b><br>Atrapa 5 premios. En Estatua, suelta las flechas. Recuerda 3 pasos y repítelos. Al final, alterna 10 palmas. Al ganar un reto, la clase te puede rescatar una vez.</p>':''}
    <p class="fz-pc">Usa las flechas, A para agua, P para plátano y espacio para pausar.</p>
-   <button class="fz-primary" data-cmd="lesson">Probar el ensayo</button><button class="fz-alt" data-cmd="menu">Volver</button>`)
+   ${mode==='carnaval'?'<button class="fz-primary" data-cmd="academy">Practicar los 4 retos</button><button class="fz-alt" data-cmd="lesson">Aprender los pasos</button>':'<button class="fz-primary" data-cmd="lesson">Probar el ensayo</button>'}<button class="fz-alt" data-cmd="menu">Volver</button>`)
+ }
+ function startAcademy(){
+  clear();game=null;mode='carnaval';academy=training()
+  q('.fz-screen')?.remove()
+  phase('help');panel('<div class="fz-academy-body"></div>','fz-academy')
+  paintAcademy()
+ }
+ function paintAcademy(){
+  const body=q('.fz-academy-body'),current=demoCurrent(academy),active=document.activeElement?.dataset?.demoDir,hadFocus=body.contains(document.activeElement)
+  if(!current){
+   body.innerHTML='<div class="fz-medal">★ ★ ★</div><h2>¡Ya puedes ir al Carnaval!</h2><p>Aprendiste las cuatro pruebas, sin reloj ni perder energía.</p><button class="fz-primary" data-cmd="play">¡Vamos a bailar!</button><button class="fz-alt" data-cmd="menu">Volver</button>'
+   body.querySelector('[data-cmd=play]').focus({preventScroll:true});return
+  }
+  const {lesson,move}=current,traffic=lesson.kind==='traffic',green=move.green!==false
+  body.innerHTML='<div class="fz-academy-progress">Taller de Carnaval · '+(academy.lesson+1)+' / '+demos.length+'</div><h2 tabindex="-1">'+lesson.name+'</h2><p>'+lesson.hint+'</p><div class="fz-demo-card '+(traffic?(green?'green':'red'):'')+'" style="'+style(move.shown)+'"><strong>'+(traffic?(green?'VERDE · '+steps[move.shown].label.toUpperCase():'ROJO · ESPERA'):'PASO DEL PROFE · '+steps[move.shown].label.toUpperCase())+'</strong>'+icon(move.shown)+'</div><div class="fz-demo-arrows">'+steps.map((step,i)=>'<button data-demo-dir="'+i+'" style="'+style(i)+'" aria-label="'+step.label+'">'+icon(i)+'</button>').join('')+'</div>'+(traffic?'<button class="fz-alt" data-demo-dir="wait">Esperar</button>':'')+'<p role="status" class="fz-demo-feedback">'+(academy.feedback||'Elige una respuesta')+'</p><button class="fz-alt" data-cmd="menu">Salir del taller</button>'
+  const focus=active!==undefined?body.querySelector('[data-demo-dir="'+active+'"]'):null
+  if(focus)focus.focus({preventScroll:true});else if(!hadFocus||academy.step===0)body.querySelector('h2').focus({preventScroll:true})
+ }
+ function practiceAction(value){
+  if(!academy||academy.done)return
+  const ok=demoAction(academy,value)
+  Audio.sfx(ok?'fiesta-tile':'fiesta-miss')
+  paintAcademy()
  }
  function start(m){
-  clear();mode=m;who=owner()
+  clear();academy=null;mode=m;who=owner()
+  roundId='zumba:'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))
   music.unlock(mode)
-  game=makeDance(m,Math.floor(Math.random()*10000))
+  day=m==='carnaval'?localDateKey():''
+  game=makeDance(m,day?dailySeed(day):Math.floor(Math.random()*10000))
   game.look=wardrobe(who).chosen;cheered=-1e5;cue=''
   phase(game.phase)
   app.innerHTML=`<section class="fz-game" aria-label="Clase de Franco Alvarado">
@@ -114,7 +144,7 @@ export function playFranco(root,ctx){
    el.className='fz-note';el.style.cssText=style(dir);el.hidden=true;el.innerHTML=icon(dir)
    hud.track.appendChild(el);return el
   })
-  party=game.mode==='fiesta'?createPartyView(app,game,icon,style,careIcon):null
+  party=isParty(game.mode)?createPartyView(app,game,icon,style,careIcon):null
   last=ctx.now();lastPaint=last;paint(0);frame=requestAnimationFrame(tick)
  }
  function paint(ms){
@@ -125,13 +155,13 @@ export function playFranco(root,ctx){
    cheered=g.celebrateAt
    if(g.time-cheered<400)music.cheer()
   }
-  const available=!bonus&&current&&!waiting&&!empty&&(practice||Math.abs(current.t-time)<=modes[g.mode].window)
+  const available=(g.phase==='dance'||g.time>=-200)&&!bonus&&current&&!waiting&&!empty&&(practice||Math.abs(current.t-time)<=modes[g.mode].window)
   set(hud.score,scoreText(g.points));set(hud.group,g.students+'/6')
   set(hud.time,practice?g.hits+'/12':Math.ceil((g.duration-Math.max(time,0))/1000)+' s')
   hud.combo.classList.toggle('fire',g.combo>=5);set(hud.combo,!bonus&&g.combo>=3?'Racha '+g.combo+(g.boost>1?' ×'+g.boost:''):'')
   const saved=g.rescueAt!==null&&g.time-g.rescueAt<1400
   hud.count.classList.toggle('saved',saved)
-  set(hud.count,saved?'¡Rescate!':g.phase==='count'?Math.ceil(-time/500):empty?Math.max(1,Math.ceil((5000-g.zero)/1000)):'')
+  set(hud.count,saved?'¡Rescate!':g.phase==='count'?Math.max(1,Math.ceil(-time/670)):empty?Math.max(1,Math.ceil((5000-g.zero)/1000)):'')
   set(hud.call,instruction(g))
   hud.call.dataset.mood=bonus&&!empty?'bonus':waiting||empty||(!practice&&Math.min(g.energy,g.water)<=28)?'need':time-g.last<540?g.lastType:''
   for(const kind of ['water','energy']){
@@ -145,11 +175,13 @@ export function playFranco(root,ctx){
    if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label)
   }
   hud.ring.classList.toggle('ready',!!available)
+  hud.ring.classList.toggle('perfect',!!(available&&!practice&&Math.abs(current.t-time)<=(g.mode==='turbo'?95:148)))
   hud.ring.style.transform='translate(-50%,-50%) scale('+(reduce?1:1+.06*Math.cos(time/500*Math.PI*2))+')'
   const distance=g.mode==='turbo'||party?3.6:2.65
   for(let j=0;j<notes.length;j++){
    const el=notes[j],n=g.notes[j],left=practice?18+(j-g.i)*29:18+(n.t-time)*distance/100
    const hidden=!!bonus||j<g.i||left>108||!!waiting||empty
+   el.classList.toggle('current',j===g.i&&!!available)
    if(el.hidden!==!!hidden)el.hidden=!!hidden
    if(!hidden)el.style.left=Math.max(18,left)+'%'
   }
@@ -160,9 +192,14 @@ export function playFranco(root,ctx){
   stage.draw(g,ms,reduce)
  }
  function result(){
+  if(app.dataset.zumbaPhase==='done')return
   const g=game,report=summary(g),practice=g.mode==='ensayo',prev=best(mode,who)
   clear();phase('done')
+  const row=francoProgressRow(g,roundId,Date.now(),day)
+  if(row&&who===owner())try{ctx.recordResult?.(row)}catch{}
   if(!practice&&g.points>prev)storage.set(makeKey(who,mode),g.points)
+  const today=day?dayBest(who,day):0
+  if(day&&g.reason==='fin')storage.set(journalKey(who),recordCarnival(journal(who),day,g.points,report.stars,partyCount(g)))
   if(report.won||practice)Audio.sfx('win')
   if(report.won)music.cheer()
   let unlocked=''
@@ -174,19 +211,25 @@ export function playFranco(root,ctx){
     storage.set(kitKey(who),{...info,best})
    }
   }
+  const rhythmTip=g.early>g.late+2?'Intenta tocar un instante después.':g.late>g.early+2?'Intenta tocar un instante antes.':'¡Vas bien con el ritmo!';
+  const placeNames=mode==='carnaval'?carnivalVenues:party?venues:scenes
+  const shortNames=mode==='carnaval'?['Jardín','Carnaval','Piscina','Estadio']:placeNames
+  const stageReport=g.sceneStats.map((st,i)=>{const count=g.notes.filter(n=>n.scene===i).length;return '<span title="'+placeNames[i]+'"><b>'+st.hits+'/'+count+'</b>'+shortNames[i]+'</span>'}).join('')
   const tip=practice?'Ahora prueba la clase con música y reloj.':g.reason==='sed'?'Toma agua cuando la barra azul esté baja.':g.reason==='cansancio'?'Come plátano antes de quedarte sin energía.':report.won?'¡Seguiste el ritmo hasta el final!':'Llega al 60 % de aciertos para ganar.'
   panel(`<div class="fz-medal">${practice?'✓':'★'.repeat(report.stars)+'☆'.repeat(3-report.stars)}</div>
    <h2>${report.title}</h2><strong class="fz-total">${scoreText(g.points)} pts</strong>
    ${party?ribbons(g.events):''}
+   ${!practice?'<div class="fz-stage-report">'+stageReport+'</div>':''}
    <p>${g.hits}/${g.notes.length} pasos · ${report.precision}% de acierto<br>${g.perfect} perfectos · Racha de ${g.maxCombo}<br>Agua ×${g.waterCount} · Plátano ×${g.energyCount}</p>
-   <p>${!practice&&g.points>prev?'<b>¡Nuevo récord!</b> ':''}${unlocked?'¡Ganaste '+unlocked+'! Mira Vestuario.':tip}</p>
-   <button class="fz-primary" data-cmd="${practice?'class':'play'}">${practice?'Empezar clase':party?'Otra fiesta':'Otra clase'}</button>
+   <p>${!practice&&g.points>prev?'<b>¡Nuevo récord!</b> ':''}${unlocked?'¡Ganaste '+unlocked+'! Mira Vestuario.':tip} ${!practice&&g.reason==='fin'&&!unlocked?rhythmTip:''}</p>
+   ${day&&g.reason==='fin'?'<p class="fz-today">'+(g.points>today?'¡Récord del día!':'Mejor del día: '+scoreText(today)+' pts')+' · '+medalDays(journal(who))+(medalDays(journal(who))===1?' día':' días')+' con medalla</p>':''}
+   <button class="fz-primary" data-cmd="${practice?'class':'play'}">${practice?'Empezar clase':mode==='carnaval'?'Repetir reto de hoy':party?'Otra fiesta':'Otra clase'}</button>
    <div class="fz-result-tools"><button class="fz-alt" data-cmd="menu">Cambiar de modo</button>${unlocked?'<button class="fz-alt" data-cmd="try">Probar traje</button>':''}</div>`,'fz-result')
  }
  function hold(){
   if(!game||game.phase==='done'||paused)return
   paused=true;drag=null;cancelAnimationFrame(frame);music.stop();phase('paused')
-  panel(`<h2>Clase en pausa</h2><p>${modes[game.mode].name} · ${(party?venues:scenes)[game.scene]}<br>${game.hits} pasos · ${game.points} pts</p>
+  panel(`<h2>Clase en pausa</h2><p>${modes[game.mode].name} · ${(mode==='carnaval'?carnivalVenues:party?venues:scenes)[game.scene]}<br>${game.hits} pasos · ${game.points} pts</p>
    <button class="fz-primary" data-cmd="resume">Seguir bailando</button>
    <button class="fz-alt" data-cmd="play">Reiniciar</button>
    <button class="fz-alt" data-cmd="menu">Salir de la clase</button>`)
@@ -213,11 +256,13 @@ export function playFranco(root,ctx){
   const b=challenge(game)
   music.sync(game.time+(mode==='ensayo'?0:2000),b?.kind!=='freeze')
   if(party){
-   const tone=b?.kind==='echo'?'echo'+echoIndex(b,game.time):b?.kind||upcoming(game)?.kind+'-soon'
+   const slot=activeSlot(b,game.time)
+   const tone=isMemory(b)?'echo'+echoIndex(b,game.time):slot?b.kind+'-'+(slot.start??b.slots.indexOf(slot)):b?.kind||upcoming(game)?.kind+'-soon'
    if(tone!==cue){
     if(tone==='echo3')Audio.sfx('fiesta-go')
     if(['echo0','echo1','echo2'].includes(tone))Audio.sfx('fiesta-tile')
     if(upcoming(game))Audio.sfx('fiesta-hint')
+    if(slot&&!slot.hit&&b.kind!=='traffic')Audio.sfx('fiesta-tile')
     cue=tone
    }
   }
@@ -229,13 +274,16 @@ export function playFranco(root,ctx){
   if(!run())return
   const supply=typeof cmd==='string'
   const b=challenge(game)
+  const previousMisses=game.misses,previousBroken=b?.broken
   const ok=supply?refuel(game,cmd):doStep(game,cmd)
   if(ok){
    if(!reduce)stage.burst(supply?(cmd==='water'?'#42eaff':'#ffe756'):steps[cmd].color)
    if(supply)Audio.sfx(cmd==='energy'?'bite':'tap')
    else if(b)Audio.sfx(b.kind==='clap'?'fiesta-tile':'fiesta-hit')
+   else if(game.lastType==='perfect')Audio.sfx('fiesta-tile')
    else if(!Audio.enabled||music.unavailable)Audio.sfx('tap')
-  }
+   else if(Audio.haptics)try{navigator.vibrate?.(7)}catch{}
+  }else if(game.misses>previousMisses||b?.broken&&!previousBroken)Audio.sfx('fiesta-miss')
   paint(0)
   if(game.phase==='done')result()
  }
@@ -258,13 +306,15 @@ export function playFranco(root,ctx){
  app.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b||b.disabled||outside())return
+  if(b.hasAttribute('data-demo-dir')){practiceAction(b.dataset.demoDir==='wait'?'wait':+b.dataset.demoDir);return}
   if(b.hasAttribute('data-look')){outfit?.(+b.dataset.look);return}
   if(b.dataset.mode){pick(b.dataset.mode);return}
   if(b.hasAttribute('data-use')||b.hasAttribute('data-dir')){if(!e.detail)press(b);return}
-  const commands={play:()=>start(mode),lesson:()=>start('ensayo'),class:()=>start('clase'),menu:lobby,try:()=>{lobby();outfits()},outfits,help,pause:hold,resume}
+  const commands={play:()=>start(mode),lesson:()=>start('ensayo'),class:()=>start('clase'),menu:lobby,try:()=>{lobby();outfits()},outfits,help,academy:startAcademy,pause:hold,resume}
   commands[b.dataset.cmd]?.()
  },opts)
  document.addEventListener('keydown',e=>{
+  if(academy&&!academy.done&&!outside()&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){const dir=steps.findIndex(s=>s.key===e.key);if(dir>=0||e.key===' '&&!e.target.matches?.('button')){e.preventDefault();practiceAction(dir>=0?dir:'wait');return}}
   if(!game||game.phase==='done'||e.repeat||outside()||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,select,textarea,[contenteditable=true]'))return
   const dir=steps.findIndex(s=>s.key===e.key),key=e.key.toLowerCase()
   if(key===' '&&e.target.matches?.('button')&&e.target.closest('.fz-screen'))return

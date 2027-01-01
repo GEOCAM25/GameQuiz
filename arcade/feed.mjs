@@ -32,7 +32,7 @@ const glyph={
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[k]}"/></svg>`
 const catalog=[...stream]
 const button=(key,label,icon,more='')=>`<button class="${key}" aria-label="${label}" title="${label}">${ico(icon)}${more}</button>`
-export function openFeed(root,{profile,profileScope,credential,reduced,exit,open,record,edit}){
+export function openFeed(root,{profile,profileScope,credential,reduced,exit,open,record,recordResult,edit}){
  const requested=pulseId(location.hash)||storage.get('pulso-current',stream[0]),first=resolvePulse(requested)||stream[0];if(pulseId(location.hash)&&!resolvePulse(requested))toast('Este juego completo está en GameQuiz; Pulso solo tiene partidas rápidas.')
  let index=Math.max(0,catalog.indexOf(first)),version=0,dispose=()=>{},touch,locked=false
  const ctrl=new AbortController(),opts={signal:ctrl.signal}
@@ -154,7 +154,7 @@ export function openFeed(root,{profile,profileScope,credential,reduced,exit,open
    interval=setInterval(refresh,45)
   }
   dispose=()=>{document.removeEventListener('visibilitychange',freeze);clearInterval(interval);view?.destroy();Audio.stop()}
-  if(custom)view=playPulse(area,game,{now,reduced,paused:()=>!!paused,go,profileScope})
+  if(custom)view=playPulse(area,game,{now,reduced,paused:()=>!!paused,go,profileScope,recordResult})
   else if(game==='cross')showCrossIntro(area,start)
   else if(quick.includes(game))start()
   else{area.innerHTML='<div class="p-story"><p>Este contenido no está disponible en modo rápido.</p><button class="pulse-btn">Siguiente juego</button></div>';area.querySelector('button').onclick=()=>change(1)}

@@ -29,7 +29,7 @@ const group=id=>{
  if(['Simulación','Cocina','Historias','Taller','Jardín','Azar'].includes(type))return 'Creativos'
  return 'Arcade'
 }
-const aliases={zumba:'profe zumba franco alvarado clase bailar ritmo gimnasia agua platano energia profesor',tv:'canales señal televisión dibujos animados',radio:'emisoras fm música',retro:'emulador consola chip 8',penales:'fútbol arqueros gol pelota',pizza:'comida cocinar pizzería horno',cake:'torta pastel comer',cross:'cruzar calle autos',hoops:'baloncesto básquetbol', 'maestro-frio':'aire acondicionado mantención'}
+const aliases={zumba:'profe zumba franco alvarado clase bailar ritmo gimnasia agua platano energia profesor carnaval diario semaforo coreografia espejo',tv:'canales señal televisión dibujos animados',radio:'emisoras fm música',retro:'emulador consola chip 8',penales:'fútbol arqueros gol pelota',pizza:'comida cocinar pizzería horno',cake:'torta pastel comer',cross:'cruzar calle autos',hoops:'baloncesto básquetbol', 'maestro-frio':'aire acondicionado mantención'}
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 const index=Object.fromEntries(stream.map(id=>{
  const author=pulseCreator(id)

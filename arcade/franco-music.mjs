@@ -33,7 +33,7 @@ export function danceMusic(){
    crowdGain=context.createGain();crowdGain.connect(context.destination)
    load(context,'publico').then(b=>{if(!dead)applause=b}).catch(()=>{})
   }
-  const name=mode==='fiesta'?'fiesta':'pulso'
+  const name=mode==='fiesta'||mode==='carnaval'?'fiesta':'pulso'
   if(song===name&&buffer)return
   stop();song=name;buffer=null;silent=false
   load(context,name).then(b=>{if(!dead&&song===name)buffer=b}).catch(()=>{if(song===name)silent=true})

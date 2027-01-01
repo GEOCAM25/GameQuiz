@@ -178,7 +178,8 @@ function feel(){
  specialView=openFeed(main,{profile:()=>profile,profileScope:()=>cloud.accountId||'guest',credential:()=>cloud.credential,reduced,
   exit:()=>{storage.set('view13','normal');if(/^#(feel|pulso)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);navigate('home')},
   edit:()=>editProfile(),open:id=>{if(newGames[id])openArcade(id,{fromPulso:true});else setup(id)},
-  record:s=>{const result=recordRoomProgress(s);if(result.firstCompletion)celebrateResult(result);cloud.schedule()}
+  record:s=>{const result=recordRoomProgress(s);if(result.firstCompletion)celebrateResult(result);cloud.schedule()},
+  recordResult:saveArcadeResult
  })
 }
 $('#feel').onclick=feel

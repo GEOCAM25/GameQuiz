@@ -1,4 +1,4 @@
-import {partyNotes,makeParty,settleParty,challenge,playChallenge,upcoming,challengeTitles,bonusText,venues} from './franco-party.mjs'
+import {partyNotes,makeParty,settleParty,challenge,playChallenge,upcoming,challengeTitles,bonusText,venues,carnivalVenues,isParty,makeCarnival} from './franco-party.mjs'
 // Original four-step dance game. One quarter note is 500 ms, eight counts per phrase.
 export const BEAT=500, PEOPLE=6
 export const steps=[
@@ -9,6 +9,7 @@ export const steps=[
 ]
 export const modes={
  fiesta:{name:'Fiesta',window:365},
+ carnaval:{name:'Carnaval',window:405},
  ensayo:{name:'Ensayo',window:9999},
  clase:{name:'Clase',window:450},
  turbo:{name:'Turbo',window:235}
@@ -21,7 +22,7 @@ const patterns=[
  [0,2,3,1,3,2,0,1],[1,2,3,0,3,2,1,0],[0,3,2,1,1,3,0,2]
 ]
 export function routine(mode='clase',seed=0){
- if(mode==='fiesta')return partyNotes(seed)
+ if(isParty(mode))return partyNotes(seed)
  const list=[],turbo=mode==='turbo'
  if(mode==='ensayo')return [0,3,1,2,0,0,3,3,1,2,1,2].map((dir,i)=>({dir,t:i*1000,scene:0}))
  let k=0
@@ -43,11 +44,11 @@ export function routine(mode='clase',seed=0){
 }
 export function makeDance(mode='clase',seed=0){
  if(!Object.hasOwn(modes,mode))mode='clase'
- const practice=mode==='ensayo',party=mode==='fiesta'
+ const practice=mode==='ensayo',party=isParty(mode)
  seed=Math.abs(Math.trunc(seed)||0)%(party?60:5)
- return {mode,notes:routine(mode,seed),duration:party?64000:48000,events:party?makeParty(seed):[],celebrateAt:-1e5,rewardAt:-1e5,rescueAt:null,look:0,i:0,time:practice?0:-2000,phase:practice?'dance':'count',
-  points:0,combo:0,maxCombo:0,hits:0,perfect:0,misses:0,water:100,energy:100,waterUntil:0,energyUntil:0,
-  waterCount:0,energyCount:0,students:2,scene:0,boost:0,zero:0,pose:-1,poseAt:-1e4,feedback:'',last:-1e4,lastType:'',reason:''}
+ return {mode,notes:routine(mode,seed),duration:party?64000:48000,events:party?(mode==='carnaval'?makeCarnival(seed):makeParty(seed)):[],celebrateAt:-1e5,rewardAt:-1e5,rescueAt:null,look:0,i:0,time:practice?0:-2000,phase:practice?'dance':'count',
+  points:0,combo:0,maxCombo:0,hits:0,perfect:0,misses:0,missStreak:0,water:100,energy:100,waterUntil:0,energyUntil:0,
+  waterCount:0,energyCount:0,students:2,scene:0,sceneStats:Array.from({length:party?4:3},()=>({hits:0,misses:0,perfect:0})),late:0,early:0,boost:0,zero:0,pose:-1,poseAt:-1e4,feedback:'',last:-1e4,lastType:'',reason:''}
 }
 export function lesson(g){
  if(g.mode!=='ensayo')return ''
@@ -57,7 +58,7 @@ export function lesson(g){
 }
 export function instruction(g){
  if(g.phase==='done')return ''
- if(g.phase==='count')return 'Primero, izquierda al círculo'
+ if(g.phase==='count')return '¡Prepárate! Primera flecha: izquierda'
  if(lesson(g))return lesson(g)==='water'?'Toca Agua para quitar la sed':'Toca Plátano para recargar'
  const b=challenge(g),next=upcoming(g)
  if(b&&(g.water&&g.energy||b.kind==='rain'))return bonusText(g,b)
@@ -69,9 +70,10 @@ export function instruction(g){
  const note=g.notes[g.i]
  if(!note)return '¡Último compás!'
  if(g.mode==='ensayo')return 'Toca '+steps[note.dir].label.toLowerCase()
+ if(g.mode==='carnaval'&&Math.abs(note.t-g.time)<=modes[g.mode].window)return '¡Ahora: '+steps[note.dir].label.toLowerCase()+'!'
  if(g.time<3000)return 'Toca al llegar al círculo'
  if(g.combo>=5)return ['¡Se prendió la clase!','¡Eso, con ganas!','¡Hasta el fondo!','¡Vamos con todo!'][g.scene]
- return g.mode==='fiesta'?venues[g.scene]:scenes[g.scene]
+ return g.mode==='carnaval'?carnivalVenues[g.scene]:g.mode==='fiesta'?venues[g.scene]:scenes[g.scene]
 }
 function feedback(g,txt,type){
  g.feedback=txt;g.last=g.time;g.lastType=type
@@ -80,8 +82,10 @@ function end(g,reason){
  g.phase='done';g.reason=reason
 }
 function miss(g,reason){
- g.misses++;g.combo=0;g.boost=0
- g.students=Math.max(0,g.students-1)
+ g.misses++;g.missStreak++;g.sceneStats[g.notes[g.i].scene].misses++;g.combo=0;g.boost=0
+ // Carnaval is the welcoming daily party: a single slip never empties the class.
+ if(g.mode==='carnaval'){if(g.missStreak%2===0)g.students=Math.max(1,g.students-1)}
+ else g.students=Math.max(0,g.students-1)
  g.i++;feedback(g,reason,'miss')
 }
 export function advanceDance(g,ms){
@@ -133,10 +137,12 @@ export function doStep(g,dir){
   miss(g,'¡Otro paso!');return false
  }
  const onTime=!practice&&diff<=(g.mode==='turbo'?95:148)
- g.hits++;g.combo++;g.i++
+ g.hits++;g.combo++;g.i++;g.missStreak=0
  if(!practice&&(g.combo===5||g.combo===10||g.combo%15===0))g.celebrateAt=g.time
  g.maxCombo=Math.max(g.maxCombo,g.combo)
- if(onTime)g.perfect++
+ g.sceneStats[note.scene].hits++
+ if(onTime){g.perfect++;g.sceneStats[note.scene].perfect++}
+ else if(!practice){if(g.time<note.t)g.early++;else g.late++}
  if(g.students<PEOPLE)g.students++
  g.boost=g.combo>=10?3:g.combo>=5?2:1
  const reward=(onTime?150:100)*g.boost

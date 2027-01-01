@@ -1,3 +1,4 @@
+import {francoProgressFields} from '../arcade/franco-progress.mjs'
 import {normalizeTriviaStats,accumulateTriviaStats} from '../arcade/trivia-progress.mjs';
 import {normalizePartyStats,accumulatePartyStats} from '../arcade/party-progress.mjs';
 import {normalizeBalanceStats,accumulateBalanceStats} from '../arcade/balance-progress.mjs';
@@ -34,7 +35,7 @@ import {MODES} from '../arcade/catalog.mjs'
 // Personal GameQuiz profiles. The public identifier is deliberately different
 // from the private recovery credential. Only its SHA-256 verifier is persisted.
 const ROW_LIMIT=2000, BODY_LIMIT=1536*1024
-const allowedModes=new Set([...MODES.map(m=>m.id),'duel'])
+const allowedModes=new Set([...MODES.map(m=>m.id),'duel','zumba'])
 const kinds=new Set(['solo','online','shared','legacy'])
 const encoder=new TextEncoder()
 const feedSchema=`CREATE TABLE IF NOT EXISTS game_feed (game TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL, stamp TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(game,kind,owner,stamp))`
@@ -239,6 +240,7 @@ function cleanRow(value,now){
  if(Number.isFinite(value.revision))row.revision=int(value.revision,1000000000)
  if(Number.isFinite(value.startedAt))row.startedAt=int(value.startedAt,now+300000)
  const key=bounded(value.key7,160);if(key)row.key7=key
+ if(value.mode==='zumba'){const stats=francoProgressFields(value.francoStats);if(!stats||!/^zumba:[\w-]{8,96}$/.test(id))return null;Object.assign(row,stats)}
  if(value.mode==='cruci'&&value.cruciStats){const stats=normalizeCruciStats(value.cruciStats);if(!validCruciRowId(row,stats))return null;row.cruciStats=stats;row.completed=true;row.win=null;row.kind='solo';row.score=stats.score;row.correct=row.total=stats.words;row.streak=0;row.final=true;row.accuracy=false;}
  if(value.mode==='cruci'&&!value.cruciStats){const match=/^cruci-level:(\d+)$/.exec(row.id),legacy=match&&row.completed&&cruciRow(+match[1],row.total,0,null,row.date);if(!legacy)return null;row.score=0;row.correct=row.total=legacy.total;row.win=null;row.kind='solo';row.streak=0;row.final=true;row.accuracy=false;}
  if(value.mode==='bachillerato'&&value.bachStats?.rules===2){const stats=normalizeBachStats(value.bachStats);if(!stats)return null;row.bachStats=stats;row.completed=stats.completed;row.win=stats.win;row.kind=stats.kind;row.score=stats.points;row.correct=stats.accepted;row.total=stats.rounds.length;row.streak=0;row.final=stats.ended;row.accuracy=false;}

@@ -1,5 +1,5 @@
 export const originals={
- zumba:['Zumba con Franco','¡Fiesta con Franco Alvarado! Baila, atrapa premios y supera cuatro retos. Toma agua y come plátano para seguir.','Baile'],
+ zumba:['Zumba con Franco','¡Fiesta y Carnaval con Franco Alvarado! Baila, supera retos de ritmo y memoria. Toma agua y come plátano para seguir.','Baile'],
  penales:['Penales de barrio','Toca el arco o arrastra la pelota. Gana las tres canchas.','Deportes'],
  pizza:['Pizza al toque','Prepara seis pedidos y saca cada pizza en la zona verde.','Cocina'],
  hoops:['Canasta orbital','Canasta orbital 3D: apunta, lanza, encesta y domina cuatro modos sin sala.','Deportes'],

@@ -1,4 +1,4 @@
-import {challenge,echoIndex,watching,looks} from './franco-party.mjs'
+import {challenge,echoIndex,watching,looks,isParty,isMemory,activeSlot} from './franco-party.mjs'
 import {BEAT,steps} from './franco-core.mjs'
 const TAU=2*Math.PI,cos=Math.cos,sin=Math.sin
 const colors=[
@@ -14,11 +14,15 @@ const skies=[
 ]
 export function danceStudio(cv){
  const c=cv.getContext('2d'),face=new Image(),bg=document.createElement('canvas')
+ let previewLook=null
+ face.onload=()=>{if(previewLook!==null)preview(previewLook)}
  face.src=new URL('./media/franco-cara.webp',import.meta.url).href
  let pen=c,w=0,h=0,d=1,scene=-1,fx=[],kit=looks[0],lastParty=-1e5
- const stages=new Image()
+ const stages=new Image(),carnival=new Image()
  stages.onload=()=>{scene=-1}
  stages.src=new URL('./media/franco-gira.webp',import.meta.url).href
+ carnival.onload=()=>{scene=-1}
+
  const ink='#1b123d'
  function path(points,fill,stroke='',size=1,close=true){
   pen.beginPath()
@@ -43,15 +47,16 @@ export function danceStudio(cv){
   }
   pen.restore()
  }
- function backdrop(s){
-  scene=s;bg.width=cv.width;bg.height=cv.height
+ function backdrop(s,festival){
+  scene=s+(festival?10:0);bg.width=cv.width;bg.height=cv.height
   pen=bg.getContext('2d');pen.scale(d,d);pen.lineJoin='round'
   const [top,mid,low,back,floor,accent]=skies[s],base=h*.63
-  if(stages.complete&&stages.naturalWidth){
-   const W=stages.naturalWidth/2,H=stages.naturalHeight/2
+  const image=festival?carnival:stages
+  if(image.complete&&image.naturalWidth){
+   const W=image.naturalWidth/2,H=image.naturalHeight/2
    const full=Math.min(W-6,(H-6)*w/h*1.12),left=(s%2)*W+(W-full)/2
    const height=Math.min(H-6,full*h/w*1.24),top=Math.floor(s/2)*H+(H-height)*.55
-   pen.drawImage(stages,left,top,full,height,0,0,w,h)
+   pen.drawImage(image,left,top,full,height,0,0,w,h)
    pen.fillStyle=grad(0,h,['#210a3b6e','#1f082214','#18053b52']);pen.fillRect(0,0,w,h)
    pen=c;return
   }
@@ -218,7 +223,7 @@ export function danceStudio(cv){
   c.restore()
  }
  function burst(color){
-  for(let i=0;i<14;i++)fx.push({x:w/2,y:h*.33,vx:(Math.random()-.5)*w*1.4,vy:-Math.random()*h*.9,color:i%2?color:'#fffab6',life:0})
+  for(let i=0;i<14&&fx.length<160;i++)fx.push({x:w/2,y:h*.33,vx:(Math.random()-.5)*w*1.4,vy:-Math.random()*h*.9,color:i%2?color:'#fffab6',life:0})
  }
  function heart(x,y,scale){
   c.save();c.translate(x,y);c.scale(scale,scale)
@@ -233,15 +238,17 @@ export function danceStudio(cv){
    w=W;h=H;d=ratio;cv.width=Math.round(w*d);cv.height=Math.round(h*d)
    c.setTransform(d,0,0,d,0,0);c.lineJoin='round';c.lineCap='round';c.textAlign='center';scene=-1
   }
-  if(scene!==g.scene)backdrop(g.scene)
+  const festival=g.mode==='carnaval'
+  if(festival&&!carnival.getAttribute('src'))carnival.src=new URL('./media/franco-carnaval.webp',import.meta.url).href
+  if(scene!==g.scene+(festival?10:0))backdrop(g.scene,festival)
   c.drawImage(bg,0,0,w,h)
   kit=looks[g.look]||looks[0]
-  const b=challenge(g),freeze=b?.kind==='freeze',echo=b?.kind==='echo'&&watching(b,g.time)
+  const b=challenge(g),freeze=b?.kind==='freeze',echo=isMemory(b)&&watching(b,g.time)
   const t=(freeze?b.start:g.time)/BEAT,age=g.time-g.poseAt,care=g.pose===4||g.pose===5
   const party=g.time-g.celebrateAt
   if(!reduced&&party>=0&&party<750&&lastParty!==g.celebrateAt){
    lastParty=g.celebrateAt
-   for(let i=0;i<42;i++)fx.push({x:w*(i%2),y:h*.83,vx:(i%2?-1:1)*w*(.2+Math.random()*.68),vy:-h*(1.3+Math.random()*.8),color:steps[i%4].color,life:0})
+   for(let i=0;i<42&&fx.length<160;i++)fx.push({x:w*(i%2),y:h*.83,vx:(i%2?-1:1)*w*(.2+Math.random()*.68),vy:-h*(1.3+Math.random()*.8),color:steps[i%4].color,life:0})
   }
   const intensity=age>=0?Math.min(1,age/105)*Math.max(0,Math.min(1,((care?900:g.pose===6?320:620)-age)/(g.pose===6?130:245))):0
   const p=reduced?.4:t
@@ -250,13 +257,41 @@ export function danceStudio(cv){
    path([x-5,0,x+5,0,u+w*.09,h*.8,u-w*.09,h*.8],'#fffec617')
    oval(x,3,8,3,'#fffde8')
   }
+  if(festival){
+   const palette=['#2affbd','#ffda54','#ff68a7','#a17aff'],accent=palette[g.scene]
+   const beatPulse=reduced?.2:.15+.15*Math.max(0,cos(p*TAU))
+   for(let j=0;j<6;j++){
+    const xx=w*(.08+j*.168),light=palette[(j+g.scene)%4]
+    c.globalAlpha=.40+beatPulse
+    oval(xx,h*.93,w*.058,h*.024,light)
+    c.globalAlpha=1
+   }
+   const slot=activeSlot(b,g.time)
+   if(b?.kind==='traffic'){
+    c.fillStyle=slot?.green?'#2beaa025':'#ff32582b';c.fillRect(0,0,w,h)
+   }else if(b?.kind==='finale'&&slot&&!slot.hit){
+    const xx=w*(.14+.24*slot.dir)
+    path([xx-w*.024,0,xx+w*.024,0,xx+w*.16,h*.98,xx-w*.16,h*.98],steps[slot.dir].color+'2b')
+   }
+   if(g.students===6&&!reduced){
+    for(let j=0;j<3;j++){
+     const pp=((p*.5+j/3)%1+1)%1
+     c.save();c.globalAlpha=(1-pp)*.75
+     heart(w*(.06+j*.44),h*(.33-pp*.23),.4+pp*.25);c.restore()
+    }
+   }
+   // Corner LEDs change with the current tempo; shapes remain readable without color.
+   for(const x of [w*.036,w*.964]){
+    for(let j=0;j<4;j++)oval(x,h*(.08+j*.045),2.3,2.3,j<=Math.floor((g.time/BEAT)%4)?accent:'#5e487c')
+   }
+  }
   const k=Math.min(h/190,w/310)
   const formation=[[.125,.865,.69],[.875,.865,.69],[.25,.76,.61],[.75,.76,.61],[.358,.65,.55],[.642,.65,.55]]
   const showFreeze=freeze&&(!care||age>850)
   if(freeze){c.fillStyle='#189cff68';c.fillRect(0,0,w,h)}
   if(echo){c.fillStyle='#140b3291';c.fillRect(0,0,w,h)}
   const wave=j=>reduced||b?.kind==='freeze'?0:Math.sin(Math.PI*Math.max(0,Math.min(1,(party-105*j)/530)))
-  const dance=g.mode==='fiesta'?g.scene:0
+  const dance=isParty(g.mode)?g.scene:0
   const pupil=j=>{
    const [x,y,s]=formation[j],lead=echo&&j===b.leader,on=j<g.students||lead
    const step=lead?echoIndex(b,g.time):-1,show=step>=0&&step<3
@@ -293,6 +328,7 @@ export function danceStudio(cv){
   fx=fx.filter(f=>f.life<.85)
  }
  function preview(index){
+  previewLook=index
   kit=looks[index]||looks[0]
   const W=cv.clientWidth,H=cv.clientHeight
   cv.width=W*2;cv.height=H*2;c.setTransform(2,0,0,2,0,0)

@@ -32,7 +32,7 @@ import {towerAchievementMedals} from './tower-progress.mjs';
 import {floorAchievementMedals} from './floor-progress.mjs';
 import {esc,icon,modal,toast} from './ui.mjs';
 import {cleanShareURL,tryNativeShare} from './share.mjs';
-const modes=[...MODES,{id:'duel',name:'Duelo en mesa'}].sort((a,b)=>a.name.localeCompare(b.name,'es'));
+const modes=[...MODES,{id:'duel',name:'Duelo en mesa'},{id:'zumba',name:'Zumba con Franco'}].sort((a,b)=>a.name.localeCompare(b.name,'es'));
 const format=n=>Math.max(0,Math.floor(Number(n)||0)).toLocaleString('es-CL');
 const label=mode=>modes.find(m=>m.id===mode)?.name||'Juego';
 const cruciExtra=(g,show=false)=>{if(g.mode!=='cruci')return '';const summary=g.cruciLevels!=null?'<br><small>'+format(g.cruciLevels)+'/40 niveles · '+format(g.cruciWords)+' palabras · '+format(g.cruciStars||0)+' estrellas</small>':'';return summary+(show?'<div class="floor-achievements" aria-label="Logros de Cruci Quiz">'+cruciAchievementMedals(g,true).map(m=>'<span class="floor-achievement '+(m.earned?'earned':'')+'">'+m.mark+' '+esc(m.name)+' · '+(m.earned?'Ganado':'Pendiente')+'</span>').join('')+'</div>':'')};
