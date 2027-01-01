@@ -1,0 +1,7 @@
+# Fiesta exprés 3D (Pulso)
+Original standalone festival, existing Party Mix room engine and old local scores retained. Eight stations: trivia, arithmetic, ordering symbols from memory, sentence assembly, repetition patterns, reaction wait and target, word-vs-ink, and weights. 192 fixed original cards, seeded shuffled playlists with no repeats and balanced cycles.
+- Festival, Liga mental and Ritmo y reflejos; 8/12/16 rounds with three difficulty tiers. Practice without timer allows retries and a manually ended memory study; reaction still requires a ready cue.
+- 3 original Blender hosts, 3 stages, 8 physical trophies and 6 character poses; 17 optimized WebP assets. Sound effects with platform vibration where available, reduced motion and low-resource mode.
+- One daily card set with all eight stations twice; score and accuracy, per-station results, eight local badges and date-based sharing. Old score fields untouched. Records isolated by local profile, new points not written into old multiplayer protocols.
+- Keyboard 1–8, Enter, Backspace, Space for hint and Escape for pause; tap targets of at least 44×44px. Compact landscape and portrait with scrollable ordered tray, no unnecessary rooms. Local-only offline-ready data.
+- Automated logic tests and browser QA include all cards in 320px portrait and 667px landscape, simulated installed app, cross-platform keyboard and cache recovery. Physical iPhone not tested.

@@ -1,0 +1,8 @@
+# Color o palabra 3D · Laboratorio Chroma
+Juego Pulso autónomo, sin salas. Mantiene intactos el protocolo y las reglas Stroop v2 online existentes.
+- Cuatro familias de estímulo: color/tinta, figura, dirección de flecha y número/cantidad de puntos. Modo mixto, modos dedicados y modo sin colores. Tres consignas (alternancia equilibrada, solo mirar, solo leer) y tres dificultades (8/12/16 retos; 24/15/10 segundos, 4/4/6 opciones).
+- Banco experto de 288 pares distintos; generaciones con semilla, cuotas de congruencia, reglas equilibradas por familia y posiciones de respuesta no repetidas más de dos veces.
+- Ejemplo interactivo sin puntuación, modo escuela sin reloj, reintentos, pista que aísla la señal correcta y cuesta 30 puntos del primer acierto; corrección inmediata, colección y repaso. Estadísticas de primera respuesta, cambios de tarea, confusiones, mediana de respuestas correctas. No es una evaluación médica.
+- Teclado 1-6, espacio o ? para pista, Enter, Escape; controles táctiles; pausa y visibilidad respetadas. Perfil local por modo/consigna/dificultad/ritmo; conserva récords anteriores sin mezclarlos con la nueva escala. Reto diario compartible y modo offline.
+- Escenas, personajes y distintivos originales Blender; marcas geométricas/numéricas SVG de alto contraste, texto accesible y opciones no dependientes del color. Seis efectos sonoros breves no musicales, hápticas opcionales, reducción visual según preferencia/capacidad.
+- Ocho insignias de logro locales por perfil; se desbloquean solo al completar un reto y conservan la colección con independencia del marcador. Ejemplos: precisión, tinta, lectura, figuras, sin colores, cambios, Turbo y aprendizaje sin reloj.

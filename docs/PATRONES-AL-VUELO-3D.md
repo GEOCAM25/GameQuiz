@@ -1,0 +1,9 @@
+# Patrones al vuelo 3D · 14.1.18
+A stand-alone Pulso logic game. Tap, drag a piece to the missing slot, or use number keys 1–4. No room or remote opponent required. Drag does not submit if released outside the missing tile. Space/? for hint, Enter to proceed, Esc to pause, and touch controls remain available.
+* 144 original deterministic cards: repeated geometric shapes, rotations, visual quantities, constant numerical steps, alternating steps, and missing middle slots. 24 distinct visible sequences per challenge family, each with four unique alternatives and one correct result under the stated family of rules.
+* Three levels (8/12/16 cards, 25/20/16 seconds), a mixed mode covering all families, a school mode without time pressure with retries and separate mastery/first attempt accuracy, and deterministic shareable daily challenges.
+* First correct answer gives 100 plus streak bonus (10–50), hints subtract 30, school retry after incorrect earns 35. Explicit explanation and completed sequence show after each answer. Review and full collection available after the result.
+* Local profile-scoped records and daily records, plus read-only preservation of the old `pulso-quick-best-sequence` value. No account data sent by this game.
+* Original Blender props, three different robots (Prisma, Trini and Órbito), three sets (factory, garden, orbital station), contrasting shape silhouettes and redundant text labels, 24 small WebP files. Short original non-musical sound/vibration cues with settings respected. Reduced-motion/low-device memory paths; no remote media or runtime dependencies.
+* First-party game resources included in the release cache, daily share strips other query values. The previous generic sequence quiz remains intact for other callers.
+* No physical iPhone tested: standalone iOS CSS/browser simulation and regular mobile viewport tests are explicitly separate.

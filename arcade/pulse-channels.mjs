@@ -9,5 +9,5 @@ const portraits={
  'sliding-puzzle':22,'eco-sort':12,reaction:14,calculator:27,converter:39,'date-counter':30
 }
 export function channelFor(id){
- return {...pulseCreator(id),image:avatarThumbnail({character:'c'+portraits[id]})}
+ return {...pulseCreator(id),image:id==='zumba'?'arcade/media/franco-cara.webp':id==='penales'?'arcade/media/pulso-penales.svg':id==='pizza'?'arcade/media/pulso-pizza.svg':id==='reaction'?'arcade/media/orbita-logo.webp':id==='impostor-quick'?'arcade/media/lupa-badge.webp':id==='words'?'arcade/media/words-flash-icon-logo.webp':id==='sequence'?'arcade/media/patterns-icon-logo.webp':id==='stroop'?'arcade/media/chroma-icon-logo.webp':id==='balance-quick'?'arcade/media/scale-icon-logo.webp':avatarThumbnail({character:'c'+portraits[id]})}
 }

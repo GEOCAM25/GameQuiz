@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#123f52"/><stop offset=".6" stop-color="#126c70"/><stop offset="1" stop-color="#269887"/></linearGradient>
+  <linearGradient id="paper" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fffff6"/><stop offset="1" stop-color="#f1e5c8"/></linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5da87"/><stop offset="1" stop-color="#e5aa43"/></linearGradient>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#f8f2d8" opacity=".17"/></pattern>
+  <g id="blank"><rect x="0" y="3" width="41" height="41" rx="7" fill="#c9bc99"/><rect width="41" height="41" rx="7" fill="#fffff9" stroke="#d4c6a2" stroke-width="1.5"/></g>
+  <g id="solved"><rect x="0" y="3" width="41" height="41" rx="7" fill="#adbaa0"/><rect width="41" height="41" rx="7" fill="#dce9c4" stroke="#becfab" stroke-width="1.5"/></g>
+  <g id="gold"><rect x="0" y="3" width="41" height="41" rx="7" fill="#c78b33"/><rect width="41" height="41" rx="7" fill="url(#key)" stroke="#ce9a3c" stroke-width="1.5"/></g>
+ </defs>
+ <rect width="600" height="420" fill="url(#bg)"/><rect width="600" height="420" fill="url(#dots)"/>
+ <circle cx="503" cy="85" r="39" fill="#fada87" opacity=".93"/>
+ <path d="M0 198L89 99L146 160L239 62L345 195L408 103L524 193L600 123V420H0Z" fill="#89c0b5" opacity=".55"/>
+ <path d="M143 160L239 62L299 138L268 125L243 142L219 116L194 160Z" fill="#e2f0da" opacity=".92"/>
+ <path d="M0 278Q106 212 231 272T451 261T600 274V420H0Z" fill="#0d5259"/>
+ <path d="M0 315Q102 279 213 324T438 319T600 324V420H0Z" fill="#164956"/>
+ <g transform="translate(106 76) rotate(-6 190 142)">
+ <rect x="3" y="11" width="390" height="309" rx="25" fill="#082d39" opacity=".48"/>
+ <rect width="390" height="305" rx="26" fill="url(#paper)" stroke="#e0cfaa" stroke-width="2"/>
+ <rect x="14" y="14" width="362" height="278" rx="17" fill="none" stroke="#cfc39e" stroke-dasharray="4 6"/>
+ <text x="30" y="36" fill="#224c54" font-size="14" font-weight="700" font-family="DejaVu Sans, sans-serif" letter-spacing="2">CRUCI QUIZ CHILE</text>
+ <g transform="translate(28 53)" font-family="DejaVu Sans, sans-serif" font-weight="900" font-size="23" text-anchor="middle" fill="#214d50">
+  <use href="#blank" x="45" y="0"/><use href="#blank" x="90" y="0"/><use href="#solved" x="135" y="0"/><use href="#gold" x="180" y="0"/><use href="#blank" x="225" y="0"/>
+  <text x="156" y="29">U</text><text x="201" y="29">C</text>
+  <use href="#solved" x="135" y="46"/><use href="#gold" x="180" y="46"/><use href="#solved" x="225" y="46"/><use href="#solved" x="270" y="46"/>
+  <text x="156" y="75">C</text><text x="201" y="75">H</text><text x="246" y="75">O</text><text x="291" y="75">R</text>
+  <use href="#blank" x="90" y="92"/><use href="#solved" x="135" y="92"/><use href="#gold" x="180" y="92"/><use href="#solved" x="225" y="92"/><use href="#blank" x="270" y="92"/>
+  <text x="156" y="121">E</text><text x="201" y="121">I</text><text x="246" y="121">N</text>
+  <use href="#blank" x="45" y="138"/><use href="#blank" x="90" y="138"/><use href="#solved" x="135" y="138"/><use href="#gold" x="180" y="138"/><use href="#blank" x="225" y="138"/>
+  <text x="156" y="167">A</text><text x="201" y="167">L</text>
+  <use href="#gold" x="180" y="184"/><use href="#solved" x="225" y="184"/><use href="#blank" x="270" y="184"/><use href="#blank" x="315" y="184"/>
+  <text x="201" y="213">E</text><text x="246" y="213">S</text>
+ </g>
+ </g>
+ <g transform="translate(460 235) rotate(26)">
+ <rect x="-1" y="0" width="26" height="118" rx="7" fill="#0c3444" opacity=".45" transform="translate(5 8)"/>
+ <path d="M0 12H25V112L12.5 137L0 112Z" fill="#ffd06b" stroke="#c47f31" stroke-width="2"/>
+ <path d="M0 112L12.5 137L25 112Z" fill="#f7e2ba"/><path d="M9 130L12.5 137L16 130Z" fill="#24474c"/>
+ <rect y="0" width="25" height="19" rx="6" fill="#d65d67"/><rect x="0" y="15" width="25" height="12" rx="2" fill="#c5dae0"/><path d="M7 29V108" stroke="#ffe9ae" stroke-width="4"/>
+ </g>
+ <g transform="translate(28 330)"><circle cx="35" cy="35" r="32" fill="#f4df9d" stroke="#fff1cf" stroke-width="3"/><path d="M35 13L41 28L57 29L44 39L49 55L35 45L21 55L26 39L13 29L29 28Z" fill="#a66b26"/></g>
+ <g fill="#f8df88"><path d="M65 46l4 9 9 4-9 4-4 9-4-9-9-4 9-4Z"/><path d="M548 150l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z"/><circle cx="542" cy="360" r="4"/><circle cx="81" cy="179" r="3"/></g>
+</svg>

@@ -118,3 +118,87 @@ body.in-match[data-game="cross"] .chat-drawer{top:51px;bottom:auto;right:0;max-h
 .cross-stick.stick13.grip{border-color:#8cfde5}
 .cross-stick[data-axis=up] span:nth-of-type(1),.cross-stick[data-axis=right] span:nth-of-type(2),
 .cross-stick[data-axis=down] span:nth-of-type(3),.cross-stick[data-axis=left] span:nth-of-type(4){color:#73ffe0;text-shadow:0 0 7px cyan}
+/* Distinct surface meanings and visible synchronized roster. */
+.cross-legend-road{color:#ffd8d9}.cross-legend-water{color:#b9ffcf}.cross-legend-safe{color:#ffe4a8}
+.cross-lineup{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,402px);padding:10px;border:2px solid #f0ffd3;border-radius:16px;background:linear-gradient(145deg,#164e57ef,#225a44ef);color:#fff9dc;box-shadow:0 4px 18px #13374777;text-align:center;pointer-events:none}
+.cross-lineup[hidden]{display:none!important}
+.cross-lineup-head{display:grid;gap:2px;justify-items:center;margin-bottom:7px}
+.cross-lineup-head small{font-weight:900;letter-spacing:.1em;font-size:.68rem;color:#c4f4e0}
+.cross-lineup-head strong{font-size:clamp(30px,8vw,48px);line-height:1;color:#fff2a3;text-shadow:0 2px #786337;font-variant-numeric:tabular-nums}
+.cross-lineup-head b{font-weight:850;font-size:.72rem;line-height:1.1}
+.cross-lineup-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;align-items:start}
+.cross-lineup-player{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;background:#133840;border-radius:9px;border:1px solid #64a69e}
+.cross-lineup-player.mine{border:2px solid #ffdf5b;background:#42583c}
+.cross-lineup-player>div{width:clamp(31px,11vw,53px);height:clamp(31px,11vw,53px);border-radius:50%;overflow:hidden;background:#ebf7df;display:grid;place-items:center}
+.cross-lineup-player img{width:100%;height:100%;object-fit:cover;display:block}
+.cross-lineup-player b{font-size:.7rem;white-space:nowrap;width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.cross-lineup-player small{font-size:.61rem;color:#b4f0d0}
+.cross-lineup-more{grid-column:1/-1;font-weight:850;font-size:.67rem;color:#ffe3a0}
+@media(orientation:landscape) and (max-height:560px){.cross-lineup{padding:6px}.cross-lineup-head{gap:1px;margin-bottom:4px}.cross-lineup-head strong{font-size:28px}.cross-lineup-player>div{width:34px;height:34px}.cross-lineup-player small{display:none}}
+@media(max-width:340px){.cross-lineup{padding:6px}.cross-lineup-head strong{font-size:32px}.cross-lineup-grid{gap:3px}.cross-lineup-player b{font-size:.62rem}}
+/* Pulso's explicit quick-start gate: no race/time advances while browsing. */
+.p-cross-intro{box-sizing:border-box;width:100%;height:100%;overflow:auto;overscroll-behavior:contain;padding:8px;background:linear-gradient(145deg,#dff8c9,#d5f0ed 65%,#ffffca);color:#224c43;text-align:left}
+.p-cross-intro *{box-sizing:border-box}
+.p-cross-intro button{font:inherit;min-height:44px;color:#22433d;background:#f8fff0;border:1.5px solid #95c4a6;border-radius:12px;padding:6px;font-weight:850;box-shadow:0 2px #8aba9c;touch-action:manipulation}
+.p-cross-intro button:focus-visible{outline:3px solid #154a52;outline-offset:2px}
+.p-cross-intro button[aria-pressed=true]{background:#fff4a9;border-color:#a1aa43;box-shadow:0 3px #9ea450}
+.p-cross-intro [hidden]{display:none!important}
+.pci-hero{position:relative;min-height:155px;overflow:hidden;border-radius:18px;background:linear-gradient(125deg,#b9e487,#5abac8);border:2px solid #e7ffd3;box-shadow:0 4px #79a995;padding:13px}
+.pci-hero-copy{position:relative;z-index:3;max-width:53%;text-shadow:0 1px #e5f7ce}
+.pci-hero-copy small{font-size:10px;letter-spacing:.12em;font-weight:900;color:#246158}
+.pci-hero h1{font-size:clamp(29px,7vw,43px);font-weight:1000;letter-spacing:-.04em;line-height:.98;margin:7px 0;color:#153c37}
+.pci-hero p{margin:0;font-size:12px;font-weight:850;line-height:1.15;color:#25554c}
+.pci-road,.pci-water{position:absolute;right:-10%;width:66%;transform:rotate(-10deg);height:39%;border-radius:10px}
+.pci-road{top:5%;background:repeating-linear-gradient(0deg,#314958 0 24px,#4c6069 25px 49px);border-top:4px dashed #f2d7b1;border-bottom:4px dashed #f2d7b1}
+.pci-water{bottom:5%;background:repeating-linear-gradient(0deg,#4cc9e2 0 15px,#2cb5ca 16px 28px);border-top:3px solid #a6f5f1;border-bottom:3px solid #a6f5f1}
+.pci-hero img{position:absolute;z-index:2;object-fit:contain;filter:drop-shadow(0 4px 2px #203b4266);pointer-events:none}
+.pci-car{right:4%;top:7%;width:29%;height:27%;transform:rotate(-10deg)}
+.pci-bus{right:26%;top:17%;width:30%;height:27%;transform:rotate(-10deg)}
+.pci-log{right:0;bottom:10%;width:38%;height:28%;transform:rotate(-10deg)}
+.pci-lily{right:26%;bottom:2%;width:36%;height:25%;transform:rotate(-10deg)}
+.pci-badge{position:absolute;bottom:7px;right:7px;z-index:4;background:#fff0a6;color:#4f562c;font-size:10px;font-weight:900;padding:4px 7px;border-radius:20px}
+.p-cross-intro .pci-start{display:block;width:100%;background:linear-gradient(#2cbd90,#178a74);border-color:#d6ffdb;color:#fffef2;font-size:17px;margin:9px 0 3px;min-height:48px;box-shadow:0 4px #28785c;text-shadow:0 1px #286c5b}
+.pci-quick{font-size:11px;font-weight:800;text-align:center;margin:5px 0;color:#426b57}
+.pci-label{display:flex;align-items:center;justify-content:space-between;margin:9px 1px 5px;gap:5px}
+.pci-label small{font-size:11px;font-weight:750}
+.pci-paces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pci-paces button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:65px;gap:3px;text-align:center;font-size:12px;padding:4px}
+.pci-paces button span{font-size:21px;line-height:1}.pci-paces small{font-size:10px;line-height:1.12;color:#4e6c59;font-weight:650}
+.pci-route{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:9px;font-size:12px!important}
+.pci-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px}
+.pci-routes button{font-size:11px;min-height:44px}
+.pci-legend{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}
+.pci-legend>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;padding:6px 3px;background:#f8fff1;border:1px solid #a5c9b1;border-radius:11px;min-width:0}
+.pci-legend img{width:100%;height:32px;object-fit:contain}.pci-legend>div>span{font-size:29px;line-height:32px}
+.pci-legend b{font-size:10px;font-weight:900}.pci-legend small{font-size:10px;line-height:1.15}
+.pci-legend>div:first-child b{color:#9b2b32}.pci-legend>div:nth-child(2) b{color:#16724e}
+.pci-note{font-size:11px;line-height:1.3;color:#44715b;text-align:center;margin:8px 0 0}
+@media(max-width:340px){.p-cross-intro{padding:6px}.pci-hero{min-height:126px;padding:9px}.pci-hero h1{font-size:29px}.pci-paces button{min-height:61px}.pci-legend{margin-top:7px}.pci-legend small{font-size:9px}}
+@media(orientation:landscape) and (max-height:560px){.pci-hero{min-height:100px;padding:8px}.pci-hero h1{font-size:28px}.pci-hero-copy{max-width:48%}}
+/* The checkpoint is a saved refuge, while the flag-to-finish is actual progress. */
+.cross-modern [data-cross-best]{font-weight:900;color:#fff5bd;white-space:nowrap}
+.pulso .cross-modern .cross-district [data-cross-zone-tip]{display:none}
+.pulso .cross-modern .cross-district{justify-content:space-between;gap:3px}
+.pulso .cross-modern .cross-district [data-cross-checkpoint]{white-space:nowrap;padding:2px 4px}
+@media(max-width:340px){.pulso .cross-modern .cross-district strong{max-width:91px;white-space:normal;line-height:1.15}.pulso .cross-modern .cross-district>span{font-size:.62rem}}
+.cross-modern .cross-district [data-cross-best]{display:block!important}
+/* Each direction has its own prediction; a moving obstacle can still change
+   the result before an online input arrives. Symbols supplement the colors. */
+.cross-dpad button[data-cross-safety]{position:relative}
+.cross-dpad button[data-cross-safety=safe]{background:linear-gradient(145deg,#d9ffb1,#75d8a2)!important;color:#19563c!important;border-color:#55b47d!important;box-shadow:0 2px #367d59,inset 0 1px white!important}
+.cross-dpad button[data-cross-safety=danger]{background:linear-gradient(145deg,#ffe2bb,#ffb37c)!important;color:#6e3626!important;border-color:#c98050!important}
+.cross-dpad button[data-cross-safety=blocked]{background:#b8ccc3!important;color:#587369!important;opacity:.75;box-shadow:none!important}
+.cross-dpad button:is([data-cross-safety=safe],[data-cross-safety=danger],[data-cross-safety=blocked])::after{position:absolute;right:2px;top:2px;width:13px;height:13px;display:grid;place-content:center;border-radius:50%;font:900 10px/1 system-ui;color:white;pointer-events:none}
+.cross-dpad button[data-cross-safety=safe]::after{content:'✓';background:#238453}
+.cross-dpad button[data-cross-safety=danger]::after{content:'×';background:#a14a2f}
+.cross-dpad button[data-cross-safety=blocked]::after{content:'–';background:#526f64}
+@media(orientation:landscape) and (max-height:560px){
+ .pulso:has(.p-page[data-post="cross"]) .p-top .p-logo{display:none!important}
+ .pulso .rush-screen.rush-cross .cross-game.cross-modern{grid-template-columns:minmax(86px,.6fr) minmax(0,3.3fr) minmax(140px,.8fr)}
+ .pulso .cross-modern .cross-overview>div:first-child,.pulso .cross-modern .cross-overview>div:nth-child(3){display:none!important}
+ .pulso .rush-screen .cross-modern .cross-overview{grid-template-columns:1fr;grid-template-rows:auto auto;gap:3px}
+ .pulso .cross-modern .cross-progress{grid-area:auto;grid-row:1}
+ .pulso .cross-modern .cross-own-score{grid-area:auto;grid-row:2}
+ .pulso .cross-modern .cross-mark-live{grid-row:3}
+ .pulso .cross-modern .cross-district [data-cross-best],.pulso .cross-modern .cross-district [data-cross-position]{font-size:.62rem}
+}

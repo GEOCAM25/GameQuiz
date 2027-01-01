@@ -35,7 +35,7 @@ writeFileSync('texto-qr.html',qrText)
 let classic=readFileSync('classic.html','utf8');classic=classic.replace(/(arcade\/classic-share\.mjs)(?:\?v=[^"]+)?"/, '$1?v='+version+'"');writeFileSync('classic.html',classic)
 // Match the bundled first-party static files. In particular all trivia
 // reference photographs are now ready offline, even if never opened before.
-// Only the existing compact first-party arcade loop is cached for offline play.
+// Cache only the first-party loops and dance effects for offline play.
 // All other audio, karaoke music and remote streams stay out of the worker.
 const allowedTypes=new Set(['.html','.json','.css','.js','.mjs','.webp','.svg','.png','.woff','.txt'])
 function staticFiles(dir){
@@ -44,7 +44,7 @@ function staticFiles(dir){
   return entry.isDirectory()?staticFiles(path):entry.isFile()&&allowedTypes.has(extname(path))?[path]:[]
  })
 }
-const assets=['index.html','classic.html','invitacion.html','amigo-secreto.html','texto-qr.html','manifest.json','audio/pulse.mp3',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
+const assets=['index.html','classic.html','invitacion.html','amigo-secreto.html','texto-qr.html','manifest.json','audio/pulse.mp3','audio/franco-pulso.mp3','audio/franco-fiesta.mp3','audio/franco-publico.mp3',...['arcade','css','data','icons','js'].flatMap(staticFiles).sort()]
 // HTML may receive provider-added scripts; its release is validated via its versioned entrypoint.
 const hashes=Object.fromEntries(assets.filter(path=>!path.endsWith('.html')).map(path=>[path,createHash('sha256').update(readFileSync(path)).digest('hex')]))
 let sw=readFileSync('sw.js','utf8')

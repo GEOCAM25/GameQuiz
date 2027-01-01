@@ -1,46 +1,54 @@
 export const originals={
- hoops:['Canasta orbital','Tira hacia atrás y suelta. Encesta cinco veces.','Deportes'],
- reef:['Pesca pirata','Baja la pinza y atrapa el tesoro. Evita las botas.','Arcade'],
- gems:['Jardín de gemas','Revienta grupos del mismo color antes de quedarte sin turnos.','Ingenio'],
- fireflies:['Luces del bosque','Mira el orden y repite la secuencia de luciérnagas.','Memoria'],
- 'maestro-frio':['Maestro del Frío','Instala, limpia y enfría con el técnico del taller. Tres contratos rápidos, sin sala.','Simulación'],
- 'party-quick':['Fiesta exprés','Ocho retos de memoria, cálculo, reflejos y mucho más. Sin sala.','Didáctico'],
- 'balance-quick':['Balanza exprés','Equilibra los platillos, descubre pesos y resuelve operaciones en ocho retos sin sala.','Didáctico'],
- 'impostor-quick':['Agencia Lupa','Cinco casos de deducción contra personajes CPU, sin sala.','Didáctico'],
+ zumba:['Zumba con Franco','¡Fiesta con Franco Alvarado! Baila, atrapa premios y supera cuatro retos. Toma agua y come plátano para seguir.','Baile'],
+ penales:['Penales de barrio','Toca el arco o arrastra la pelota. Gana las tres canchas.','Deportes'],
+ pizza:['Pizza al toque','Prepara seis pedidos y saca cada pizza en la zona verde.','Cocina'],
+ hoops:['Canasta orbital','Canasta orbital 3D: apunta, lanza, encesta y domina cuatro modos sin sala.','Deportes'],
+ reef:['Pesca pirata','Expedición coral: recupera tesoros, recicla residuos y fotografía especies.','Didáctico'],
+ gems:['Jardín de gemas','Jardín de gemas 3D: combina formas, recoge colores, rescata cristales y activa el poder solar.','Ingenio'],
+ fireflies:['Luces del bosque','Luces del bosque 3D: memoriza secuencias, repite al revés, reconoce el grupo y encuentra al amigo perdido.','Memoria'],
+ 'maestro-frio':['Maestro del Frío','Turbo: instala, atrapa polvo, conecta el aire y aprende con ocho desafíos. Partidas rápidas, sin sala.','Simulación'],
+ 'party-quick':['Fiesta exprés','Fiesta exprés 3D: ocho disciplinas, rachas, trofeos, retos diarios y modo sin reloj. Sin sala.','Didáctico'],
+ 'balance-quick':['Balanza exprés','Balanza exprés 3D: seis talleres, arrastra pesas, construye equivalencias, compara y resuelve gramos. Sin sala.','Didáctico'],
+ 'impostor-quick':['Agencia Lupa','Agencia Lupa 3D: deduce 54 claves, encuentra pistas intrusas y juega encubierto con cuatro agentes.','Didáctico'],
  meadow:['Me quiere…','Elige una margarita y quita los pétalos.','Jardín'],
- tv:['Televisión','Enciende la señal oficial: noticias, dibujos y ciencia.','TV'],
- neon:['Fuga de neón','Toca para saltar. Supera los 18 obstáculos.','Arcade'],
+ tv:['Televisión','Seis cortos automáticos y cinco señales de noticias y dibujos.','TV'],
+ neon:['Fuga de neón','Fuga de neón 3D: salta, deslízate, esquiva drones y recoge cristales en tres misiones.','Arcade'],
  aurora:['Aurora austral','Dibuja luz en el cielo y guarda tu obra.','Taller'],
  retro:['Bit 64','Consola CHIP-8 y cartuchos locales.','Retro'],
  radio:['Sintonía','Elige una radio chilena.','Radio'],
- cake:['Luna de azúcar','Toca para comer las cuatro tortas.','Arcade'],
+ cake:['Luna de azúcar','Pastelería lunar: mezcla, bate, hornea, decora, reparte porciones y sirve pedidos. Incluye comer cuatro tortas.','Didáctico'],
  casefile:['El último tren','Cruza las pistas y resuelve el misterio.','Historias'],
  road:['Turno de noche','Cambia de carril y evita el tráfico.','Arcade'],
  luck:['Oráculo','Mezcla tu suerte del día.','Azar'],
  central:['Central de rescate','Resuelve llamadas ficticias.','Historias'],
  'duel-online':['Duelo relámpago','Cinco preguntas rápidas contra la máquina, sin sala.','Didáctico'],
- trivia:['Trivia exprés','Ocho preguntas de cultura, aprendizaje o pistas visuales. Sin sala.','Didáctico'],
- numbers:['Mente matemática','Practica sumas, restas y tablas en rondas cortas.','Didáctico'],
- sequence:['Patrones al vuelo','Completa secuencias numéricas y desarrolla tu lógica.','Didáctico'],
- stroop:['Color o palabra','Ocho retos rápidos: identifica tinta, palabra o figura. Tres niveles sin sala.','Didáctico'],
- words:['Palabras amigas','Encuentra sinónimos, antónimos y significados.','Didáctico'],
- memory:['Parejas flash','Descubre seis parejas de animales y ejercita tu memoria.','Didáctico'],
+ trivia:['Trivia exprés','Trivia exprés 3D: concurso de conocimiento, preguntas doradas, comodines, imágenes y retos diarios. Sin sala.','Didáctico'],
+ numbers:['Mente matemática','Mente matemática 3D: operaciones, comparaciones, fracciones, compras y retos mixtos con explicaciones.','Didáctico'],
+ sequence:['Patrones al vuelo','Patrones al vuelo 3D: 144 secuencias de figuras, giros, cantidades y números; seis talleres, pistas y reto diario.','Didáctico'],
+ stroop:['Color o palabra','Laboratorio Chroma 3D: tinta, palabras, figuras, flechas y cantidades. Incluye modo sin colores, pistas, escuela y reto diario.','Didáctico'],
+ words:['Palabras amigas','Palabras amigas 3D: 144 páginas de sinónimos, antónimos, ortografía, vocabulario chileno, significados y letras.','Didáctico'],
+ memory:['Parejas flash','Parejas flash 3D: animales, nombres, traducciones al inglés y operaciones; aprende con memoria visual.','Didáctico'],
  snake:['Serpiente mini','Come frutas y evita tu cola en una partida de 45 segundos.','Arcade'],
- 'sliding-puzzle':['Rompecabezas flash','Ordena las ocho fichas moviéndolas al espacio vacío.','Didáctico'],
- 'eco-sort':['Clasifica y recicla','Identifica de qué material son los residuos.','Didáctico'],
- reaction:['Atrapa estrellas','Toca la estrella correcta sin caer en los señuelos.','Arcade'],
+ 'sliding-puzzle':['Rompecabezas flash','Rompecabezas 3D: números e imágenes, 8 o 15 fichas, pistas, escuela y retos diarios.','Didáctico'],
+ 'eco-sort':['Clasifica y recicla','Eco misión 3D: separa, limpia y reutiliza con Roco; escuela y retos diarios.','Didáctico'],
+ reaction:['Atrapa estrellas','Órbita Flash: reflejos, memoria, atención y precisión en cuatro retos; juega solo, contra Nova o el desafío diario.','Arcade'],
  'calculator':['Calculadora rápida','Suma, resta, multiplica y divide al instante.','Herramienta'],
  'converter':['Conversor de medidas','Convierte longitudes, peso y temperatura.','Herramienta'],
  'date-counter':['Contador de días','Calcula días entre dos fechas o hasta una fecha elegida.','Herramienta']
 };
 export const quick=['odd','fruit','tower','crown','floor','cross','bomb'];
 export const pulseTools=['calculator','converter','date-counter'];
-export const stream=['hoops','maestro-frio','tv','reef','meadow','duel-online','fireflies','neon','numbers','snake','aurora','retro','odd','radio','cake','gems','memory','sliding-puzzle','fruit','casefile','impostor-quick','balance-quick','party-quick','trivia','road','tower','sequence','luck','cross','words','eco-sort','central','crown','stroop','floor','reaction','bomb',...pulseTools];
+export const stream=['zumba','penales','pizza','hoops','maestro-frio','tv','reef','meadow','duel-online','fireflies','neon','numbers','snake','aurora','retro','odd','radio','cake','gems','memory','sliding-puzzle','fruit','casefile','impostor-quick','balance-quick','party-quick','trivia','road','tower','sequence','luck','cross','words','eco-sort','central','crown','stroop','floor','reaction','bomb',...pulseTools];
 // Legacy deep links for full-room posts now land in equivalent no-room quick play.
 const aliases={'duel':'duel-online','snake-online':'snake','impostor':'impostor-quick','balance':'balance-quick','party':'party-quick'};
 export const resolvePulse=id=>stream.includes(id)?id:(Object.hasOwn(aliases,id)?aliases[id]:'');
-export const pulseId=hash=>{const id=/^#pulso(?:\/([a-z0-9-]+))?$/.exec(hash)?.[1]||'';return id};
+export const pulseId=hash=>{const id=/^#(?:pulso|feel)(?:\/([a-z0-9-]+))?$/.exec(hash)?.[1]||'';return id};
+const safePulseEntryViews=new Set(['home','games','multi','progress','help']);
+export function pulseHashIntent(hash,{view='home',room=false,localRoom=false,savedRoom=false,dialogOpen=false,editing=false}={}){if(!/^#(?:pulso|feel)(?:\/[a-z0-9-]+)?$/.test(hash))return 'ignore';if(view==='feel')return 'existing';if(room||localRoom||savedRoom||dialogOpen||editing||!safePulseEntryViews.has(view))return 'blocked';return 'open'}
 const authors={
+ zumba:['Ritmo de barrio','franco.ritmo','♬','#ff5087','#45209f'],
+ penales:['Club La Pichanga','la.pichanga','⚽','#ff7d3c','#5a2bc0'],
+ pizza:['Pizzería Bigotes','pizza.bigotes','🍕','#ffb840','#bf3031'],
  hoops:['Astro Dunk','astro.dunk','🏀','#fd9338','#54235f'],
  reef:['Puerto Coral','puerto.coral','🐠','#29d7bc','#2860a5'],
  gems:['Prisma','prisma.gemas','💎','#dc5cba','#3852c4'],

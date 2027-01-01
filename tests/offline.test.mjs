@@ -11,7 +11,7 @@ const cacheName='gamequiz-copa-release-'+version
 const types=/\.(?:html|json|css|js|mjs|webp|svg|png|woff|txt)$/
 
 function harness(scope='https://example.com/GameQuiz/'){
- const handlers={},storage=new Map(),calls=[],broken=new Set(),failures=new Map(),stale=new Set()
+ const handlers={},storage=new Map(),calls=[],broken=new Set(),failures=new Map(),stale=new Set(),negativeCache=new Set()
  let online=true,waiting=false,claimed=false
  const caches={
   async keys(){return [...storage.keys()]},
@@ -31,7 +31,7 @@ function harness(scope='https://example.com/GameQuiz/'){
   if(!online)throw Error('offline')
   const path=url.pathname
   if(failures.has(path)&&failures.get(path)>0){failures.set(path,failures.get(path)-1);throw Error('transient')}
-  if(broken.has(path))return new Response('Missing',{status:404})
+  if(broken.has(path)||negativeCache.has(path)&&!url.searchParams.has('_gq_retry'))return new Response('Missing',{status:404})
   if(stale.has(path))return new Response('old build bytes')
   if(path.endsWith('/index.html'))return new Response(readFileSync('index.html','utf8'))
   if(path.endsWith('/invitacion.html'))return new Response(readFileSync('invitacion.html','utf8'))
@@ -41,7 +41,7 @@ function harness(scope='https://example.com/GameQuiz/'){
  }})
  const event=name=>{let promise;handlers[name]({waitUntil(p){promise=p}});return promise}
  const dispatch=(path,options={})=>{let promise;handlers.fetch({request:new Request(new URL(path,scope),options),respondWith(p){promise=p}});return promise}
- return {event,dispatch,caches,storage,calls,broken,failures,stale,get waiting(){return waiting},get claimed(){return claimed},offline(){online=false}}
+ return {event,dispatch,caches,storage,calls,broken,failures,stale,negativeCache,get waiting(){return waiting},get claimed(){return claimed},offline(){online=false}}
 }
 test('la descarga inicial contiene todas las imágenes, módulos y bancos de juegos locales, sin API ni medios de streaming',()=>{
  for(const dir of ['arcade','css','data','icons','js']){
@@ -50,7 +50,7 @@ test('la descarga inicial contiene todas las imágenes, módulos y bancos de jue
  }
  assert.equal(new Set(assets).size,assets.length)
  assert.ok(assets.includes('index.html')&&assets.includes('manifest.json'))
- assert.deepEqual(assets.filter(p=>/^(?:api|audio|music)\//.test(p)),['audio/pulse.mp3'])
+ assert.deepEqual(assets.filter(p=>/^(?:api|audio|music)\//.test(p)),['audio/pulse.mp3','audio/franco-pulso.mp3','audio/franco-fiesta.mp3','audio/franco-publico.mp3'])
 })
 test('tras abrir una vez en Pages, el inicio con cualquier enlace y los juegos locales cargan sin red',async()=>{
  const h=harness()
@@ -62,7 +62,7 @@ test('tras abrir una vez en Pages, el inicio con cualquier enlace y los juegos l
  assert.equal(h.claimed,true)
  h.offline()
  const priorCalls=h.calls.length
- for(const route of ['','?v=99.0.0','index.html?room=ARENA','index.html?challenge=demo','invitacion.html#i=demo','arcade/invite-recipient.mjs?v='+version,'arcade/app.mjs?v='+version,'arcade/pool.mjs?v='+version,'arcade/parts-core.mjs?v='+version,'arcade/parts-art.mjs?v='+version,'arcade/parts-editor.mjs?v='+version,'arcade/parts-icons.mjs?v='+version,'arcade/parts-progress.mjs?v='+version,'arcade/parts-view-modern.mjs?v='+version,'arcade/parts-remaster.css?v='+version,'arcade/gallery-rules.mjs?v='+version,'arcade/gallery-editor-core.mjs?v='+version,'arcade/gallery-render.mjs?v='+version,'arcade/gallery-editor.mjs?v='+version,'arcade/gallery-modern-view.mjs?v='+version,'arcade/gallery-progress.mjs?v='+version,'arcade/gallery-remaster.css?v='+version,'arcade/rush-arena.mjs?v='+version,'audio/pulse.mp3','arcade/media/golf.webp','arcade/reference/photos/moai.webp','data/trivia.json','data/cruci-chile.json']){
+ for(const route of ['','?v=99.0.0','index.html?room=ARENA','index.html?challenge=demo','invitacion.html#i=demo','arcade/invite-recipient.mjs?v='+version,'arcade/app.mjs?v='+version,'arcade/pool.mjs?v='+version,'arcade/parts-core.mjs?v='+version,'arcade/parts-art.mjs?v='+version,'arcade/parts-editor.mjs?v='+version,'arcade/parts-icons.mjs?v='+version,'arcade/parts-progress.mjs?v='+version,'arcade/parts-view-modern.mjs?v='+version,'arcade/parts-remaster.css?v='+version,'arcade/gallery-rules.mjs?v='+version,'arcade/gallery-editor-core.mjs?v='+version,'arcade/gallery-render.mjs?v='+version,'arcade/gallery-editor.mjs?v='+version,'arcade/gallery-modern-view.mjs?v='+version,'arcade/gallery-progress.mjs?v='+version,'arcade/gallery-remaster.css?v='+version,'arcade/rush-arena.mjs?v='+version,'audio/pulse.mp3','audio/franco-fiesta.mp3','audio/franco-publico.mp3','arcade/franco-party.mjs','arcade/media/franco-gira.webp','arcade/media/golf.webp','arcade/reference/photos/moai.webp','data/trivia.json','data/cruci-chile.json']){
   const result=await h.dispatch(route)
   assert.equal(result.status,200,route)
   if(route===''||route.startsWith('?')||route.startsWith('index.html'))assert.match(await result.text(),/gamequiz-import-map/)
@@ -144,3 +144,43 @@ test('Party Mix v2 · playlist, progresos, Pulso y portada se leen offline desde
 
 test('Súper Trivia v2 · diagramas originales, retos, progreso y Pulso instalados con bytes exactos',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/trivia-modern.mjs','arcade/trivia-didactic.mjs','arcade/trivia-visual-bank.mjs','arcade/trivia-progress.mjs','arcade/trivia-images.mjs','arcade/trivia-remaster.css','arcade/pulse-trivia.mjs','arcade/media/trivia.webp','arcade/reference/trivia-visual/card-01.svg','arcade/reference/trivia-visual/card-38.svg','arcade/reference/trivia-visual/card-50.svg']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/action',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});
 test('Maestro del Frío · nueve retos, arte original y juego Pulso permanecen disponibles offline',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/frio-core.mjs','arcade/pulse-frio.mjs','arcade/frio.css','arcade/media/frio-ac.webp','arcade/media/frio-tecnico.webp','arcade/pulse-list.mjs','arcade/pulse-games.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/profile/feed',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});
+test('Dibujo sorpresa vivo · los doce montajes, guías, escena y exportación están disponibles offline',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/parts-layout.mjs','arcade/parts-guide.mjs','arcade/parts-smart.mjs','arcade/parts-scene.mjs','arcade/parts-life.css','arcade/parts-view-modern.mjs','arcade/parts-editor.mjs','arcade/parts-art.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)});
+test('Maestro del Frío Turbo · los ocho minirretos y sus recursos quedan disponibles offline',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/frio-v2-core.mjs','arcade/frio-v2-art.mjs','arcade/pulse-frio-v2.mjs','arcade/frio-v2.css','arcade/media/frio-tecnico.webp','arcade/media/frio-ac.webp']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before)});
+
+test('prior complete release reuses every byte-identical hash and downloads only changed or HTML assets',async()=>{
+ const h=harness(),oldVersion='14.1.2-old',old=await h.caches.open('gamequiz-copa-release-'+oldVersion),hashes=JSON.parse(source.match(/const ASSET_HASHES=(\{[^\n]*\});/)[1]);
+ const changed=new Set(['arcade/app.mjs','arcade/frio-v2-core.mjs','arcade/frio-v2-art.mjs']);
+ for(const p of Object.keys(hashes)){if(p==='arcade/frio-v2-art.mjs')continue;await old.put(new Request('https://example.com/GameQuiz/'+p+'?v='+oldVersion),new Response(changed.has(p)?'wrong bytes':readFileSync(p)))}
+ await h.event('install');assert.equal(h.waiting,true);assert.equal(h.storage.get(cacheName).size,assets.length);assert.equal(h.calls.length,8);
+ assert.deepEqual(h.calls.map(x=>new URL(x).pathname.replace('/GameQuiz/','')).sort(),['amigo-secreto.html','arcade/app.mjs','arcade/frio-v2-art.mjs','arcade/frio-v2-core.mjs','classic.html','index.html','invitacion.html','texto-qr.html'].sort());
+ await h.event('activate');h.offline();const r=await h.dispatch('arcade/pulse-frio-v2.mjs?v='+version);assert.equal(r.headers.get('Content-Type'),'text/javascript; charset=utf-8');assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync('arcade/pulse-frio-v2.mjs'));
+ const img=await h.dispatch('arcade/media/frio-ac.webp?v='+version);assert.equal(img.headers.get('Content-Type'),'image/webp');assert.deepEqual(Buffer.from(await img.arrayBuffer()),readFileSync('arcade/media/frio-ac.webp'));
+ assert.equal((await h.dispatch('arcade/app.mjs?v='+oldVersion)).status,200)
+});
+test('retry bypasses a temporary cached 404 but stores only the canonical version key',async()=>{
+ const h=harness();h.negativeCache.add('/GameQuiz/arcade/frio-v2-core.mjs');await h.event('install');assert.equal(h.waiting,true);
+ const requests=h.calls.filter(x=>x.includes('/frio-v2-core.mjs'));assert.equal(requests.length,2);assert.ok(new URL(requests[1]).searchParams.has('_gq_retry'));assert.ok([...h.storage.get(cacheName).keys()].every(k=>!k.includes('_gq_retry')));
+ h.offline();const r=await h.dispatch('arcade/frio-v2-core.mjs?v='+version);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync('arcade/frio-v2-core.mjs'))
+});
+test('prior stale bytes are rejected if the correct version is not reachable',async()=>{
+ const h=harness(),old=await h.caches.open('gamequiz-copa-release-14.0.0');await old.put(new Request('https://example.com/GameQuiz/arcade/frio-v2-core.mjs?v=14.0.0'),new Response('corrupt prior bytes'));h.broken.add('/GameQuiz/arcade/frio-v2-core.mjs');await assert.rejects(h.event('install'));assert.equal(h.waiting,false);assert.ok(h.storage.has('gamequiz-copa-release-14.0.0'));assert.equal(await (await old.match(new Request('https://example.com/GameQuiz/arcade/frio-v2-core.mjs?v=14.0.0'))).text(),'corrupt prior bytes')
+});
+test('after interrupted install already verified bytes are reused, missing resource retried without losing previous cache',async()=>{
+ const h=harness();h.broken.add('/GameQuiz/arcade/frio-v2-core.mjs');await assert.rejects(h.event('install'));const partial=h.storage.get(cacheName).size;assert.ok(partial>10);h.broken.clear();const before=h.calls.length;await h.event('install');assert.equal(h.waiting,true);assert.equal(h.storage.get(cacheName).size,assets.length);assert.ok(h.calls.length-before<assets.length);
+});
+test('Órbita Flash: four skills, daily challenge, mascot and styles are available offline',async()=>{const h=harness();await h.event('install');await h.event('activate');h.offline();const before=h.calls.length;for(const p of ['arcade/orbita-core.mjs','arcade/pulse-orbita.mjs','arcade/orbita.css','arcade/media/orbita-mascot.webp','arcade/media/orbita-logo.webp','arcade/media/orbita-wave.webp','arcade/media/orbita-nova.webp','arcade/media/orbita-world-nebula.webp','arcade/media/orbita-world-aurora.webp','arcade/media/orbita-world-solar.webp','arcade/pulse-list.mjs','arcade/pulse-games.mjs','arcade/pwa-update.mjs']){const r=await h.dispatch(p+'?v='+version);assert.equal(r.status,200,p);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(p))}assert.equal(h.calls.length,before)});
+test('Pulso 14.2 · catálogo, logos, pizza, penales y dibujos locales abren offline bajo /GameQuiz/',async()=>{
+ const h=harness()
+ await h.event('install')
+ await h.event('activate')
+ h.offline()
+ const before=h.calls.length
+ const paths=['pulse-bite.mjs','pulse-pair-core.mjs','pulse-penalty.mjs','pulse-penalty-art.mjs','pulse-pizza.mjs','pulse-pizza-art.mjs','pulso-directory.mjs','pulso-pair.css','pulso-discover.css','media/pulso-pizza.svg','media/pulso-penales.svg','pulse-live.mjs','pulse-toons.mjs','pulse-cartoons.mjs']
+ for(const name of paths){
+  const path='arcade/'+name
+  const res=await h.dispatch(path+'?v='+version)
+  assert.equal(res.status,200,name)
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()),readFileSync(path))
+ }
+ assert.equal(h.calls.length,before)
+})

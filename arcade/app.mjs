@@ -1,3 +1,4 @@
+import {canAutoApplyUpdate,updateMessage} from './pwa-update.mjs';
 import {TRIVIA_PACKS,TRIVIA_SKILLS,TRIVIA_THEMES,TRIVIA_IMAGES,TRIVIA_COUNTS,TRIVIA_TIMES,TRIVIA_TOPICS,modernTriviaSettings,triviaHistoryKey} from './trivia-modern.mjs';
 import {PARTY_KINDS,PARTY_PACKS,PARTY_THEMES,PARTY_SKILLS,PARTY_COUNTS,PARTY_TIMES,modernPartySettings} from './party-modern.mjs';
 import {BALANCE_MODES,BALANCE_THEMES,BALANCE_SKILLS,BALANCE_FORMATS,BALANCE_TIMES,modernBalanceSettings} from './balance-modern.mjs';
@@ -36,6 +37,7 @@ import {VOTE_PACKS,VOTE_ROUNDS,votePackInfo,voteDuration} from './vote-prompts.m
 import {startRaffleCloudSync} from './raffle-cloud.mjs'
 import {startDayReminderHeartbeat} from './day-reminders.mjs'
 import {openFeed} from './feed.mjs'
+import {pulseHashIntent} from './pulse-list.mjs'
 import {rushView} from './rush-view.mjs'
 import {fruitClockEstimate} from './fruit-clock.mjs'
 import {TOWER_STYLES,towerStyle} from './rush-skill.mjs'
@@ -173,7 +175,7 @@ function feel(){
  if(room)return
  cleanup();view='feel';specialKind='feel';storage.set('view13','feel')
  document.body.dataset.game='feel';document.body.classList.add('in-match')
- specialView=openFeed(main,{profile:()=>profile,credential:()=>cloud.credential,reduced,
+ specialView=openFeed(main,{profile:()=>profile,profileScope:()=>cloud.accountId||'guest',credential:()=>cloud.credential,reduced,
   exit:()=>{storage.set('view13','normal');if(/^#(feel|pulso)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);navigate('home')},
   edit:()=>editProfile(),open:id=>{if(newGames[id])openArcade(id,{fromPulso:true});else setup(id)},
   record:s=>{const result=recordRoomProgress(s);if(result.firstCompletion)celebrateResult(result);cloud.schedule()}
@@ -781,7 +783,16 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{if(!room||pausedAt)return;if(localRoom){const before=localRoom.phase+':'+localRoom.index+':'+localRoom.rush?.seq+':'+localRoom.blind?.seq+':'+localRoom.ludo?.seq+':'+localRoom.bingo?.seq+':'+localRoom.bach?.seq+':'+localRoom.pool?.seq+':'+localRoom.domino?.seq+':'+localRoom.bowling?.seq+':'+localRoom.football?.seq+':'+localRoom.pause?.by+':'+localRoom.pause?.resumeAt+':'+localRoom.raceTourney?.seq;tick(localRoom,Date.now());const after=localRoom.phase+':'+localRoom.index+':'+localRoom.rush?.seq+':'+localRoom.blind?.seq+':'+localRoom.ludo?.seq+':'+localRoom.bingo?.seq+':'+localRoom.bach?.seq+':'+localRoom.pool?.seq+':'+localRoom.domino?.seq+':'+localRoom.bowling?.seq+':'+localRoom.football?.seq+':'+localRoom.pause?.by+':'+localRoom.pause?.resumeAt+':'+localRoom.raceTourney?.seq;if(before!==after)accept(snapshot(localRoom,'local'));}updateGameBits();},60);
 setInterval(()=>{if(token&&!polling)api('ping').catch(()=>{});},4000);
 setInterval(()=>{if(!document.hidden)cloud.schedule(0)},8000);
-window.addEventListener('hashchange',()=>{if(location.hash==='#home')navigate('home');});
+window.addEventListener('hashchange',e=>{
+ if(location.hash==='#home'){navigate('home');return}
+ const action=pulseHashIntent(location.hash,{view,room:!!room,localRoom:!!localRoom,savedRoom:!!session.get()?.token,dialogOpen:!!document.querySelector('dialog[open]'),editing:!!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')});
+ if(action==='open')feel();
+ else if(action==='blocked'){
+  // A shared link must not close an active room, editor or unfinished tool.
+  try{const old=new URL(e.oldURL);if(old.origin===location.origin)history.replaceState(history.state,'',location.pathname+location.search+old.hash)}catch{}
+  toast('Termina tu actividad o sal de la sala antes de abrir Pulso.');
+ }
+});
 navigate('home');
 let invite=new URLSearchParams(location.search).get('room')?.trim().toUpperCase()||'';
 function clearInvite(){const u=new URL(location.href);u.searchParams.delete('room');try{history.replaceState(history.state,'',u);}catch{}invite='';}
@@ -872,12 +883,17 @@ startRaffleCloudSync({credential:()=>storage.get('gq-profile-cloud-v1',{}).crede
 if(cloud.configured)cloud.sync();
 if(!navigator.onLine&&!room)connection('Sin conexión · juega en solitario. Tus puntos quedan guardados en este dispositivo.');
 if('serviceWorker'in navigator && !['localhost','127.0.0.1'].includes(location.hostname)){
- let updateReady=false,knownController=!!navigator.serviceWorker.controller,swReg;
- const update=()=>{if(updateReady&&!room&&!newGames[specialKind]&&!$('#dialog').open){location.reload();return}if(swReg&&navigator.onLine)swReg.update().catch(()=>{})};
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(knownController){updateReady=true;if(!room&&!newGames[specialKind]&&!$('#dialog').open)location.reload();else toast('Actualización lista. Se aplicará al volver al inicio.')} knownController=true});
+ let updateReady=false,knownController=!!navigator.serviceWorker.controller,swReg,reloading=false;
+ const safe=()=>canAutoApplyUpdate({view,room:!!room,localRoom:!!localRoom,dialogOpen:!!document.querySelector('dialog[open]'),hidden:document.hidden,pulsePhase:main.querySelector('[data-zumba-phase]')?.dataset.zumbaPhase||main.querySelector('[data-ft-phase]')?.dataset.ftPhase||main.querySelector('[data-frio-phase]')?.dataset.frioPhase||main.querySelector('[data-orb-phase]')?.dataset.orbPhase||main.querySelector('[data-luna-phase]')?.dataset.lunaPhase||main.querySelector('[data-cross-phase]')?.dataset.crossPhase||main.querySelector('[data-reef-phase]')?.dataset.reefPhase||main.querySelector('[data-hoop-phase]')?.dataset.hoopPhase||main.querySelector('[data-garden-phase]')?.dataset.gardenPhase||main.querySelector('[data-lights-phase]')?.dataset.lightsPhase||main.querySelector('[data-neon-phase]')?.dataset.neonPhase||main.querySelector('[data-math-phase]')?.dataset.mathPhase||main.querySelector('[data-pair-phase]')?.dataset.pairPhase||main.querySelector('[data-sl-phase]')?.dataset.slPhase||main.querySelector('[data-eco-phase]')?.dataset.ecoPhase||main.querySelector('[data-lupa-phase]')?.dataset.lupaPhase||main.querySelector('[data-wf-phase]')?.dataset.wfPhase||null,editing:!!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')});
+ const apply=()=>{if(updateReady&&!reloading&&safe()){reloading=true;location.reload();return true}return false};
+ const update=()=>{if(apply())return;if(swReg&&navigator.onLine&&!updateReady)swReg.update().catch(()=>{})};
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(knownController){updateReady=true;document.body.dataset.gqUpdate='ready';if(!apply())toast(updateMessage({view}))}knownController=true});
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;update();return navigator.serviceWorker.ready}).then(()=>{offlineReady=true;document.querySelectorAll('[data-offline-ready]').forEach(el=>el.textContent='✓ Juegos locales listos sin conexión')}).catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
- setInterval(()=>{if(!document.hidden&&!room&&!newGames[specialKind]&&!$('#dialog').open)update()},30000);
+ setInterval(()=>{if(!document.hidden&&!room)update()},30000);
+ // When an active game has finished or the user switches to a safe screen,
+ // apply the already-downloaded update without waiting for another network poll.
+ setInterval(()=>{if(updateReady)apply()},1500);
 }
 
 async function openCrossword(){try{if(room){toast('Sal de tu sala antes de abrir el crucigrama.');return;}const response=await fetch('data/cruci-chile.json');if(!response.ok)throw new Error('No se pudieron cargar los niveles.');const data=await response.json();cleanup();view='cruci';document.body.dataset.game='cruci';document.body.classList.add('in-match');window.scrollTo(0,0);specialKind='cruci';specialView=createCrossword(main,data,{onExit:()=>navigate('games'),reduced,rows:readProgress(),onComplete:(id,words,hints,stats,date)=>{const row=cruciRow(id,words,hints,stats,date);if(row&&!readProgress().some(r=>r.id===row.id&&r.completed))saveArcadeResult(row)}});}catch(e){toast(e.message);}}

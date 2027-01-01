@@ -17,7 +17,8 @@ import {applyAction} from './hosting/actions.mjs';
 import {createMatch,addPlayer,tick,snapshot,validSettings,playerLeft} from './arcade/engine.mjs';
 import {verifyRun,racePoint} from './arcade/race.mjs'
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
-const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
+const MIME={'.webp':'image/webp','.woff':'font/woff','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wav':'audio/wav','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
+const publicAttributions=new Set(['/arcade/vendor/PDF-LIB-LICENSE.txt','/arcade/media/OFL.txt','/arcade/reference/photos/credits.txt']);
 const id=()=>randomBytes(24).toString('base64url');
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>codes[randomInt(codes.length)]).join('');
@@ -93,7 +94,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQ
     }
     const origin=req.headers.origin;
     if(origin&&new URL(origin).host!==req.headers.host)return json(res,403,{error:'Origen no permitido.'});
-    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'14.1.0',maxPlayers:30,serverNow:clock()});
+    if(route==='/api/health'&&req.method==='GET')return json(res,200,{ok:true,version:'14.2.1',maxPlayers:30,serverNow:clock()});
     const ip=req.socket.remoteAddress;
     if(limited(ip,10000,60000))return json(res,429,{error:'Demasiadas solicitudes. Espera un momento.'});
     if(['/api/create','/api/join'].includes(route)&&req.method==='POST'){
@@ -156,7 +157,7 @@ export function createGameServer({clock=Date.now,maxRooms=100,profileDB=createSQ
    if(!publicRoot.includes(pathname)&&!/^\/(arcade|js|css|icons|data|audio|music)\//.test(pathname))return json(res,404,{error:'No encontrado.'});
    const file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
    if(!file.startsWith(ROOT+path.sep))return json(res,404,{error:'No encontrado.'});
-   const ext=path.extname(file);if(!MIME[ext])return json(res,404,{error:'No encontrado.'});
+   const ext=path.extname(file);if(!MIME[ext]||ext==='.txt'&&!publicAttributions.has(pathname))return json(res,404,{error:'No encontrado.'});
    const st=await stat(file);if(!st.isFile())return json(res,404,{error:'No encontrado.'});
    if(ext==='.mp3'&&req.headers.range){
      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)

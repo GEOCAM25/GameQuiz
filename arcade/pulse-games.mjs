@@ -1,15 +1,21 @@
+import {playFranco} from './pulse-franco.mjs'
+import {playPenalties} from './pulse-penalty.mjs'
+import {playPizza} from './pulse-pizza.mjs'
 import {miniGame} from './pulse-mini.mjs'
-import {pulseFrio} from './pulse-frio.mjs';
-import {pulseTrivia} from './pulse-trivia.mjs';
-import {pulseParty} from './pulse-party.mjs';
-import {pulseBalance} from './pulse-balance.mjs';
-import {pulseStroop} from './pulse-stroop.mjs';
-import {pulseImpostor} from './pulse-impostor.mjs';
-import {pulseSlide,pulseRecycle,pulseSnake} from './pulse-extra.mjs'
-import {quickQuiz,pulseQuizIds,pulseMemory,pulseReaction} from './pulse-quick.mjs'
+import {pulseFrioV2} from './pulse-frio-v2.mjs';
+import {pulseSnake} from './pulse-extra.mjs'
+import {quickQuiz,pulseQuizIds,pulseMemory} from './pulse-quick.mjs'
+import {pulseOrbita} from './pulse-orbita.mjs'
+import {pulseGarden} from './pulse-garden-gems.mjs'
+import {pulseForest} from './pulse-forest-lights.mjs'
+import {pulseNeon} from './pulse-neon-run.mjs'
+import {pulseMath} from './pulse-math-mind.mjs'
+import {pulsePairs} from './pulse-pairs-flash.mjs'
+import {pulseHoop} from './pulse-hoop-orbital.mjs'
+import {pulseReef} from './pulse-reef-v2.mjs'
+import {pulseLuna} from './pulse-luna-v2.mjs'
 import {pulseTool} from './pulse-tools.mjs'
 import {pulseTools} from './pulse-list.mjs'
-import {cakeState,cakeInfo,cakeBite,cakeUpgrade,cakeRestart} from './pulse-cake.mjs'
 import {Audio} from './audio.mjs'
 import {storage,toast} from './ui.mjs'
 import {consoleView} from './pulse-retro.mjs'
@@ -245,38 +251,6 @@ function runner(root,ctx,road){
  targets=road?[{d:-136,lane:0},{d:-295,lane:2}]:[{d:274,h:59}];paint();menu(road?'Turno de noche':'Fuga de neón','Empezar')
  return ()=>cancelAnimationFrame(frame)
 }
-function sweets(root,ctx){
- const {ui,c,cv,coords,oval,rect,sky}=canvas(root)
- cv.setAttribute('aria-label','Torta de azúcar. Toca la torta para ganar migas y completar la luna.')
- let state=cakeState(storage.get('luna-v1',{})),floatTimer;
- function draw(feedback=''){
-  const info=cakeInfo(state),stage=info.index,{total,points,power}=state;
-  sky(['#432a87','#244fa5','#843975','#244570'][stage],'#fdafbd','#ffebaf')
-  for(let i=0;i<60;i++)oval(i*199%420,i*i*163%600,1.5,1.5,'#fff9')
-  const x=210,y=300
-  oval(x,y+125,126,22,'#5f227c55')
-  // Slice down to the last bite while leaving the background intact.
-  c.save();c.beginPath();c.moveTo(x,270)
-  c.arc(x,270,300,-Math.PI/2+info.fraction*tau,Math.PI*1.5);c.closePath();c.clip()
-  oval(x,y,155,148,'#a64e39')
-  for(let i=0;i<6;i++)oval(x,y-i*12+42,155,106,i%2?'#ffca74':'#ffe9c4')
-  const cream=info.level.color
-  oval(x,y-37,156,103,cream)
-  for(let i=0;i<17;i++){const a=i*Math.PI/16;oval(x+145*Math.cos(a),y-32+Math.sin(a)*94,14,19+i%3*10,cream)}
-  oval(210,255,137,82,'#fff3e1')
-  for(let i=0;i<45;i++){const r=30+i*2;c.save();c.translate(x+r*Math.cos(2.4*i),255+r*.56*Math.sin(2.4*i));c.rotate(i);rect(-3,-7,6,14,['#ffc300','#fc5385','#683382','#51d6c2'][i%4],3);c.restore()}
-  for(let i=0;i<8;i++){const a=i*tau/8,X=x+105*Math.cos(a),Y=248+62*Math.sin(a);oval(X,Y,19,22,'#db2054');oval(X-5,Y-5,6,9,'#ff9675');oval(X,Y-20,14,6,'#39894d',.4)}
-  c.restore()
-  ui.innerHTML=`<div class="p-cake-top"><small>TORTA ${stage+1} / 4 · ${info.level.name.toUpperCase()}</small><strong>${points} <span>migas disponibles</span></strong><div class="p-cake-meter" aria-label="Progreso de la torta"><i style="width:${Math.round(info.fraction*100)}%"></i></div><span>${info.finished?'¡Completaste las cuatro tortas!':'Quedan '+Math.ceil(info.remaining/power)+' mordiscos para '+(stage===3?'ganar':'la próxima torta')}</span></div><div class="p-cake-float" role="status">${feedback}</div><div class="p-cake-bottom">${info.finished?'<b>🏆 ¡Torta espacial terminada!</b><button data-cake="restart">Jugar de nuevo</button>':'<p><strong>Toca la torta para comer.</strong> Usa tus migas para duplicar cada mordisco.</p><div><button data-cake="bite">🍰 Morder +'+power+'</button><button data-cake="upgrade" '+(!info.canUpgrade?'disabled':'')+'>'+ (power>=64?'Mordida máxima':'⚡ Doble mordida<br><small>'+info.cost+' migas</small>')+'</button></div>'}<small>Tu avance se guarda con cada toque.</small></div>`;
-  ui.querySelector('[data-cake="bite"]')?.addEventListener('click',bite);
-  ui.querySelector('[data-cake="upgrade"]')?.addEventListener('click',()=>{if(!info.canUpgrade)return;state=cakeUpgrade(state);Audio.sfx('win');draw('¡Mordida ×'+state.power+'!')});
-  ui.querySelector('[data-cake="restart"]')?.addEventListener('click',()=>{state=cakeRestart(state);draw('¡Otra partida!')});
-  storage.set('luna-v1',state)
-  clearTimeout(floatTimer);if(feedback)floatTimer=setTimeout(()=>{const f=ui.querySelector('.p-cake-float');if(f)f.textContent=''},1000)
- }
- function bite(){const before=cakeInfo(state);if(before.finished)return;Audio.unlock();state=cakeBite(state);const after=cakeInfo(state),gain=state.total-before.total;Audio.sfx(after.index!==before.index||after.finished?'win':'bite');if(!ctx.reduced)cv.animate([{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:130});draw(after.finished?'¡Misión completa!':after.index!==before.index?'¡Nueva torta de '+after.level.name+'!':'+'+gain+(gain===1?' miga':' migas'))}
- cv.onclick=e=>{const [x,y]=coords(e);if(x>=30&&x<=390&&y>=140&&y<=455)bite()};draw();return ()=>{clearTimeout(floatTimer);cv.onclick=null}
-}
 function lucky(root){
  root.innerHTML='<div class="p-lucky"><h2>Tu oráculo</h2><div class="p-orb"><strong>Elige una pregunta y mezcla</strong></div><div class="p-nums"></div><button class="pulse-btn">Mezclar</button></div>'
  const q=s=>root.querySelector(s)
@@ -314,14 +288,46 @@ function story(root,game){
  }
  page()
 }
+function lazySlideFlash(root,ctx){
+ let disposed=false,stop=null;
+ function load(){
+  root.innerHTML='<section class="p-slide-flash p-scroll" data-sl-phase="intro"><div class="sl-result sl-paused"><h2>Rompecabezas flash 3D</h2><p role="status">Preparando tus piezas…</p></div></section>';
+  import('./pulse-slide-flash.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseSlideFlash(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-slide-flash p-scroll" data-sl-phase="intro"><div class="sl-result sl-paused"><h2>No se pudieron cargar las piezas</h2><p>Comprueba la conexión e inténtalo de nuevo.</p><button class="sl-main" data-sl-retry>Reintentar</button></div></section>';root.querySelector('[data-sl-retry]').onclick=load})
+ }
+ load();return()=>{disposed=true;stop?.()}
+}
+function lazyEcoFlash(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-eco-flash p-scroll" data-eco-phase="intro"><div class="ec-result ec-paused"><h2>Clasifica y recicla 3D</h2><p role="status">Preparando la eco misión…</p></div></section>';import('./pulse-eco-flash.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseEcoFlash(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-eco-flash p-scroll" data-eco-phase="intro"><div class="ec-result ec-paused"><h2>La eco misión no pudo cargar</h2><button class="ec-main" data-ec-retry>Reintentar</button></div></section>';root.querySelector('[data-ec-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyLupa(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-lupa p-scroll" data-lupa-phase="intro"><h2>Agencia Lupa 3D</h2><p role="status">Preparando la investigación…</p></section>';import('./pulse-lupa.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseLupa(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-lupa p-scroll" data-lupa-phase="intro"><h2>No se pudo abrir la agencia</h2><button class="lu-main" data-lu-retry>Reintentar</button></section>';root.querySelector('[data-lu-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyWordsFlash(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-words-flash p-scroll" data-wf-phase="intro"><h2>Palabras amigas 3D</h2><p role="status">Preparando el libro…</p></section>';import('./pulse-words-flash.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseWordsFlash(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-words-flash p-scroll" data-wf-phase="intro"><h2>No se pudo abrir el libro</h2><button class="wf-main" data-wf-retry>Reintentar</button></section>';root.querySelector('[data-wf-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyPatterns(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-patterns p-scroll" data-pt-phase="intro"><h2>Patrones al vuelo 3D</h2><p role="status">Preparando el taller…</p></section>';import('./pulse-patterns.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulsePatterns(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-patterns p-scroll" data-pt-phase="intro"><h2>No se pudo abrir el taller</h2><button class="pt-main" data-pt-retry>Reintentar</button></section>';root.querySelector('[data-pt-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyChroma(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-chroma p-scroll" data-ch-phase="intro"><h2>Color o palabra 3D</h2><p role="status">Preparando el laboratorio…</p></section>';import('./pulse-chroma.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseChroma(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-chroma p-scroll" data-ch-phase="intro"><h2>No se pudo abrir el laboratorio</h2><button class="ch-main" data-ch-retry>Reintentar</button></section>';root.querySelector('[data-ch-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyScale(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-scale-workshop p-scroll" data-bl-phase="intro"><h2>Balanza exprés 3D</h2><p role="status">Preparando el taller…</p></section>';import('./pulse-scale.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseScale(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-scale-workshop p-scroll" data-bl-phase="intro"><h2>No se pudo abrir el taller</h2><button class="bl-main" data-bl-retry>Reintentar</button></section>';root.querySelector('[data-bl-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyFiesta(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-fiesta p-scroll" data-fx-phase="intro"><h2>Fiesta exprés 3D</h2><p role="status">Preparando el festival…</p></section>';import('./pulse-fiesta.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseFiesta(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-fiesta p-scroll"><h2>No se pudo abrir el festival</h2><button class="fx-main" data-fx-retry>Reintentar</button></section>';root.querySelector('[data-fx-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
+function lazyTriviaArena(root,ctx){
+ let disposed=false,stop=null;function load(){root.innerHTML='<section class="p-trivia-arena p-scroll" data-ta-phase="intro"><h2>Trivia exprés 3D</h2><p role="status">Preparando el concurso…</p></section>';import('./pulse-trivia-arena.mjs').then(m=>{if(!disposed&&!ctx.signal.aborted)stop=m.pulseTriviaArena(root,ctx)}).catch(()=>{if(disposed||ctx.signal.aborted)return;root.innerHTML='<section class="p-trivia-arena p-scroll"><h2>No se pudo abrir el concurso</h2><button class="ta-main" data-ta-retry>Reintentar</button></section>';root.querySelector('[data-ta-retry]').onclick=load})}load();return()=>{disposed=true;stop?.()}
+}
 export function playPulse(root,game,ctx){
  const ac=new AbortController()
  ctx.signal=ac.signal
  const mini=(r,c)=>miniGame(game,canvas(r),c)
- const init={hoops:mini,reef:mini,gems:mini,fireflies:mini,'maestro-frio':pulseFrio,'party-quick':pulseParty,'balance-quick':pulseBalance,'impostor-quick':pulseImpostor,meadow:garden,aurora,neon:runner,road:(r,c)=>runner(r,c,true),cake:sweets,luck:lucky,
-  casefile:r=>story(r,game),central:r=>story(r,game),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulseMemory,reaction:pulseReaction,snake:pulseSnake,'sliding-puzzle':pulseSlide,'eco-sort':pulseRecycle}
- if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
- const stop=game==='trivia'?pulseTrivia(root,ctx):game==='stroop'?pulseStroop(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)
+ const init={zumba:playFranco,penales:playPenalties,pizza:playPizza,hoops:pulseHoop,reef:pulseReef,gems:pulseGarden,fireflies:pulseForest,'maestro-frio':pulseFrioV2,'party-quick':lazyFiesta,'balance-quick':lazyScale,'impostor-quick':lazyLupa,meadow:garden,aurora,neon:pulseNeon,road:(r,c)=>runner(r,c,true),cake:pulseLuna,luck:lucky,
+  casefile:r=>story(r,game),central:r=>story(r,game),retro:consoleView,tv:(r,c)=>broadcast(r,game,c),radio:(r,c)=>broadcast(r,game,c),memory:pulsePairs,reaction:pulseOrbita,snake:pulseSnake,'sliding-puzzle':lazySlideFlash,'eco-sort':lazyEcoFlash}
+ if(game==='zumba')Audio.setScene('');else if(!['tv','radio','retro',...pulseTools].includes(game))Audio.setScene(['road','neon'].includes(game)?'race':'tower')
+ const stop=game==='numbers'?pulseMath(root,ctx):game==='trivia'?lazyTriviaArena(root,ctx):game==='stroop'?lazyChroma(root,ctx):game==='words'?lazyWordsFlash(root,ctx):game==='sequence'?lazyPatterns(root,ctx):pulseQuizIds.includes(game)?quickQuiz(root,game,ctx):pulseTools.includes(game)?pulseTool(root,game):init[game]?.(root,ctx)
  return {destroy(){ac.abort();stop?.()}}
 }
 

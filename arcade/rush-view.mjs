@@ -125,7 +125,7 @@ export function rushView(root,state,{send,onExit,now,reduced=false,onShare=null}
   }
   if(g.finished){finishOrWait();return;}
   startView();
-  if(count!==lastCount){if(count>0){overlay.hidden=false;overlay.innerHTML=`<b>${count}</b><span>¡Prepárate!</span>`;Audio.sfx('tap');}else if(lastCount>0){overlay.hidden=false;overlay.innerHTML='<b>¡YA!</b><span>¡Vamos!</span>';Audio.sfx('correct');overlay.style.pointerEvents="none";setTimeout(()=>{if(!closed&&now()>=g.startAt)overlay.hidden=true},350);}else overlay.hidden=true;lastCount=count;}
+  if(count!==lastCount){const crossLineup=mode==='cross'&&g.crossFair===true;if(count>0){overlay.hidden=crossLineup;overlay.innerHTML=`<b>${count}</b><span>¡Prepárate!</span>`;Audio.sfx('tap');}else if(lastCount>0){overlay.hidden=crossLineup;overlay.innerHTML='<b>¡YA!</b><span>¡Vamos!</span>';Audio.sfx('correct');overlay.style.pointerEvents="none";setTimeout(()=>{if(!closed&&now()>=g.startAt)overlay.hidden=true},350);}else overlay.hidden=true;lastCount=count;}
   frame=requestAnimationFrame(paint);
  }
  paint();

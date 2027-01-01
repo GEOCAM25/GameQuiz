@@ -1,0 +1,117 @@
+/* The directory is a scrollable surface independent of the swipe feed. */
+.pulso .directory{--surface:#181820;position:fixed;width:min(96vw,640px);max-width:96vw;max-height:min(90dvh,calc(100dvh - var(--bar-top) - env(safe-area-inset-bottom,0px) - 10px));padding:14px 14px 16px;border:1px solid #ffffff1f;background:var(--surface);box-shadow:0 20px 70px #000a;touch-action:pan-x pan-y;gap:10px;overflow:hidden}
+.pulso .directory::backdrop{background:#02020bc4;backdrop-filter:blur(7px)}
+.pulso .directory [hidden]{display:none}
+.directory header{flex:none;gap:8px;letter-spacing:-.5px}
+.directory header b{margin-right:auto;font-size:21px}
+.directory header .discover-surprise{background:#ff416c;color:#fff;font-weight:800;font-size:15px;border-radius:20px;min-height:40px;padding:0 15px;flex:none}
+.directory header .p-x{border-radius:50%;background:#ffffff13}
+.directory input{flex:none;font-size:16px}
+.discover-filters,.discover-menu{display:flex;gap:7px;min-height:42px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;flex:none}
+.discover-menu::-webkit-scrollbar,.discover-filters::-webkit-scrollbar{display:none}
+.discover-filters button,.discover-menu button{background:#2b2c36;padding:0 14px;flex:none;border-radius:24px;font-weight:650;font-size:14px;color:#e1e2ef;touch-action:pan-x}
+.discover-menu button{background:#343047;color:#f3e9ff;border-radius:12px}
+.discover-filters button[aria-pressed=true]{background:#fff;color:#15151b}
+.pulso .directory section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:14px 10px;align-content:start;padding:2px 2px 6px;min-height:0;max-height:60dvh;scrollbar-width:thin;overscroll-behavior-y:contain;touch-action:pan-y}
+.directory section button[data-post]{display:block;padding:0 0 4px;border:0;line-height:1.14;align-self:start;border-radius:12px;min-width:0;touch-action:pan-y}
+.directory section .discover-art{display:grid;place-items:center;width:100%;aspect-ratio:1.67;position:relative;background:radial-gradient(ellipse at 20% 0%,var(--tile-a),var(--tile-b));border-radius:15px;isolation:isolate;overflow:hidden}
+.discover-art i{font-style:normal;font-size:clamp(36px,12vw,62px);text-shadow:0 5px 0 #2d143760;transform:rotate(-9deg);font-weight:900}
+.directory section .discover-art>img:first-child{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.directory section :is([data-post=pizza],[data-post=penales],[data-post=maestro-frio],[data-post=cake],[data-post=reef],[data-post=sliding-puzzle]) .discover-art>img:first-child{object-fit:contain;border-radius:0}
+.directory section :is([data-post=pizza],[data-post=penales]) .discover-art>img:first-child{transform:scale(1.24);clip-path:circle(39% at center)}
+.directory section .discover-art img.discover-author{position:absolute;bottom:6px;right:6px;width:30px;height:30px;border:2px solid #fbfaff;border-radius:50%;background:var(--tile-b);box-shadow:0 3px 7px #0c052d66}
+.directory .discover-new{position:absolute;top:6px;left:5px;padding:4px 7px;font-size:12px;border-radius:12px;background:#ffef89;color:#46221a;box-shadow:0 2px 5px #28194755}
+.directory section button[data-post] b{display:block;font-size:15px;letter-spacing:-.25px;margin:8px 3px 0;text-wrap:balance}
+.directory section button[data-post] small{font-size:13px;color:#c4c5d1;margin:4px 3px 0}
+.directory section button[data-post][aria-current] small{color:#7affce;font-weight:750}
+.directory section p{grid-column:1/-1;line-height:1.5;text-align:center}
+@media(min-width:580px){.pulso .directory section{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:500px){
+ .pulso .directory{max-height:calc(100dvh - var(--bar-top) - env(safe-area-inset-bottom,0px) - 8px);padding:7px 12px;gap:5px}
+ .pulso .directory .discover-filters{min-height:37px}
+ .pulso .directory header b{font-size:18px}
+ .directory section .discover-art{aspect-ratio:2.3}
+}
+.pulso .p-tools{gap:2px;justify-content:space-between;min-height:44px}
+.pulso .p-tools button.keep{margin:0}
+.pulso .p-tools .p-zoom{margin-left:auto}.pulso .p-tools .like,.pulso .p-tools .talk{margin-right:6px}
+.pulso .p-wrap .p-tools button,.pulso .p-wrap .p-top button,.pulso .p-by .p-skip{min-width:44px;min-height:44px}
+.pulso .p-top{min-height:44px}
+.pulso .p-tools .p-zoom,.pulso .p-tools .p-sound{color:#eeeff5}
+.pulso .p-tools button small{font-variant-numeric:tabular-nums;font-size:13px;max-width:5ch;overflow:hidden;text-overflow:ellipsis}
+.pulso .p-nav{flex:none;padding:3px 5px}
+.pulso .p-nav button{min-width:44px}
+.pulso .p-by>div:nth-child(2){overflow:hidden}
+.pulso .p-by .p-creator-name{font-size:12px}
+.pulso .p-by p{margin-bottom:0}
+.pulso.p-focused :is(.p-top,.p-nav,.p-by,aside,.p-tools .like,.p-tools .talk,.p-tools .share,.p-tools .keep){display:none}
+.pulso.p-focused .p-tools{height:44px;justify-content:center;gap:18px}
+.pulso.p-focused .p-tools .p-zoom{margin:0}
+.pulso.p-focused .p-zoom:after{content:"Volver";font-size:15px;font-weight:750}
+@media(max-width:364px){
+ .pulso .p-tools{padding-inline:4px}
+ .pulso .p-wrap .p-tools button{gap:2px}
+ .pulso .p-wrap .p-tools button small{max-width:2.6ch}.pulso .p-tools .like,.pulso .p-tools .talk{margin-right:1px}
+ .pulso .p-nav{width:96%}
+ .pulso .p-nav button{min-width:40px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .pulso .p-wrap>.p-top{justify-content:flex-start}
+ .pulso .p-top:after,.pulso .p-wrap .p-top .p-logo{display:none}
+ .pulso .p-wrap aside{display:flex;flex-direction:column;align-items:center;gap:8px;top:auto;left:var(--bar-left);bottom:calc(env(safe-area-inset-bottom,0px) + 4px);width:54px}
+ .pulso .p-tools{gap:1px;justify-content:space-evenly}
+ .pulso .p-wrap .p-tools button{font-size:12px;gap:1px;min-height:40px;margin:0}
+ .pulso .p-tools button small{font-size:12px;line-height:1}
+ .pulso .p-tools .p-zoom{margin:0}
+ .pulso.p-focused .p-wrap{padding-left:var(--bar-left)}
+ .pulso.p-focused .p-wrap aside{display:none}
+ .pulso.p-focused .p-tools{height:calc(100% - var(--bar-top) - env(safe-area-inset-bottom,0px))}
+ .pulso.p-focused .p-zoom:after{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:300px){.pulso .p-wrap .p-tools button{min-height:34px}.pulso .p-tools svg{width:20px;height:20px}}
+/* Keep the entire local cartoon and provider frame above the controls. */
+.tele.is-on .p-display canvas{width:100%;height:100%;object-fit:contain}
+.tele.is-on .remote{max-height:51%;overflow-y:auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain}
+.pulso .tele .tv-dial button{display:flex;flex-direction:column;white-space:nowrap;align-items:center;justify-content:center;gap:1px}.tele .tv-dial button small{font-size:10px}
+.pulso .tele .channel button{flex:1;min-width:44px}.pulso .tele .channel button.power{flex:2.4}
+@container (aspect-ratio<=1.32){
+ .tele.is-on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-content:center;align-items:stretch;gap:14px;padding:12px 0 14px}
+ .tele.is-on .p-device{width:94%;position:relative;min-height:0;align-self:center;height:min(53cqw,100%)}
+ .tele.is-on .p-display{width:100%;height:100%;min-height:0;position:absolute;inset:0;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+ .tele.is-on .remote{max-height:57cqh;width:min(96%,380px);padding:8px 10px;gap:5px}
+ .tele.is-on .signal small{display:none}
+ .tele.is-on .tv-status{font-size:12px}
+ .tele.is-on .external{padding:6px}
+}
+@container (aspect-ratio>1.32){
+ .tele .remote,.tele.is-on .remote{max-height:96%;width:40cqw;padding:6px;gap:6px}
+ .tele .tv-dial{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tele .remote .signal small{display:none}
+ .tele .p-display,.tele.is-on .p-display{width:54cqw;height:min(30.375cqw,88cqh);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+}
+@container(height<355px){
+ .tele.is-on .remote{padding:6px;gap:4px}
+ .tele.is-on .tv-status{font-size:11px}
+}
+/* In the small feed the score and legend must not cover a lane or the player's avatar. */
+.pulso .p-stage .rush-screen.rush-cross .cross-route-line .cross-legend{position:static;transform:none;inset:auto;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px;white-space:normal;margin:0;max-width:100%;width:100%;font-size:11px;line-height:1.2;border:0;padding:4px 5px;color:white;border-radius:6px}
+.pulso .rush-screen.rush-cross .cross-modern .cross-route-line{flex-wrap:wrap;padding:3px;gap:3px}
+.pulso .p-stage .rush-screen.rush-cross .cross-modern .cross-message{white-space:normal;text-align:center}
+.pulso .p-stage .rush-screen.rush-cross .cross-modern .cross-dpad button{min-height:44px}
+@media (orientation:landscape) and (max-height:560px){
+ .pulso .p-stage .rush-screen.rush-cross .cross-game.cross-modern{grid-template-columns:minmax(82px,.68fr) minmax(0,3.3fr) minmax(140px,.85fr);padding:2px;gap:4px}
+ .pulso .p-stage .rush-screen.rush-cross .cross-modern .cross-overview{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px}
+ .pulso .p-stage .rush-screen.rush-cross .cross-modern .cross-overview>div:nth-child(3){display:none}
+ .pulso .rush-screen.rush-cross .cross-modern .cross-district{display:flex;flex-direction:column;align-items:center;gap:3px}
+ .pulso .rush-screen.rush-cross .cross-modern .cross-district strong{text-align:center}
+ .pulso .rush-screen.rush-cross .cross-modern .cross-route-line{flex-wrap:nowrap;align-items:stretch;justify-content:center;gap:5px}
+ .pulso .rush-screen.rush-cross .cross-route-line :is(b,[data-cross-hint]){max-width:100%;text-align:center;font-size:12px}
+ .pulso .p-stage .rush-screen.rush-cross .cross-route-line .cross-legend{flex-direction:column;align-items:start;padding:6px;gap:3px;font-size:12px}
+ .pulso .rush-screen.rush-cross .cross-modern .cross-stick{justify-self:center}
+ .pulso .p-stage .rush-screen.rush-cross .cross-modern .cross-own-score{font-size:12px;gap:2px;flex-wrap:wrap}
+}
+@media (orientation:portrait) and (max-height:700px){
+ .pulso .rush-screen.rush-cross .cross-modern .cross-route-line :is(b,[data-cross-hint]){display:none}
+ .pulso .p-stage .rush-screen.rush-cross .cross-game.cross-modern{gap:2px;padding:2px}
+ .pulso .p-stage .rush-screen.rush-cross .cross-controls{padding-block:3px}
+}

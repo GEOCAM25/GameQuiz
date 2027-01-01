@@ -11,7 +11,7 @@ globalThis.document={addEventListener(){}};globalThis.window={};
 const {quickQuestions,memoryDeck}=await import('../arcade/pulse-quick.mjs');
 const {slideBoard,slideMove,slideSolved,slideNeighbors,snakeMiniState,snakeMiniTurn,snakeMiniStep,recycleCards}=await import('../arcade/pulse-extra.mjs');
 test('Pulso catalog includes only instantly playable games, six channel TV and tools; creator identities are unique',()=>{
- assert.equal(stream.length,40);assert.equal(new Set(stream).size,40);assert.equal(new Set(stream.map(x=>pulseCreator(x).handle)).size,40);assert.equal(new Set(stream.map(x=>pulseCreator(x).colors.join('-'))).size,40);
+ assert.equal(stream.length,43);assert.equal(new Set(stream).size,43);assert.equal(new Set(stream.map(x=>pulseCreator(x).handle)).size,43);assert.equal(new Set(stream.map(x=>pulseCreator(x).colors.join('-'))).size,43);
  assert.ok(stream.every(x=>quick.includes(x)||Object.hasOwn(originals,x)));assert.deepEqual(pulseTools,['calculator','converter','date-counter']);assert.equal(resolvePulse('duel'),'duel-online');assert.equal(resolvePulse('snake-online'),'snake');assert.equal(resolvePulse('impostor'),'impostor-quick');
  const view=fs.readFileSync('arcade/feed.mjs','utf8');assert.doesNotMatch(view,/Crear sala|open\(game\)/);assert.match(view,/cross-controls/);assert.match(view,/p-utility-nav/);assert.match(view,/sheet\.querySelector\('input'\)/);
 });

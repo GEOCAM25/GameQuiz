@@ -390,3 +390,10 @@ body:has(.pulso){background:#030304;overflow:hidden;overscroll-behavior:none}
 @container (aspect-ratio>1.32){
  .tele .remote{max-height:98%;overflow-y:auto;touch-action:pan-y}
 }
+
+/* Keep the Pulso home button usable in the narrow landscape side rail.
+   The earlier display:none lost to the generic button selector. */
+@media(orientation:landscape) and (max-height:560px){
+ .pulso .p-top .p-logo{display:flex;width:44px;min-width:44px;max-width:44px;min-height:44px;overflow:hidden;font-size:0;letter-spacing:0;white-space:nowrap;gap:0}
+ .pulso .p-top .p-logo svg{width:26px;height:26px}
+}

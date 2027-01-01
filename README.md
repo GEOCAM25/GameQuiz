@@ -1,5 +1,12 @@
 # GameQuiz · Copa Relámpago
 
+## Versión 14.2.1 (Pulso y Zumba Fiesta)
+
+- GitHub Pages: https://geocam25.github.io/GameQuiz/
+- Sitio principal y servidor de salas: https://gamequiz-copa-relampago-rs25.drysong32.chatgpt.site/
+- Pulso incluye Zumba con Franco, Maestro del Frío, Fiesta exprés, Balanzas y Trivia, entre otros juegos rápidos. Las pantallas y el progreso local se actualizan sin borrar los datos que ya existen en el mismo origen.
+- Las dos direcciones son orígenes distintos: instala o actualiza desde el mismo enlace que usas habitualmente para conservar datos locales. No se necesita desinstalar la PWA para actualizarla.
+
 GameQuiz 9.0 reúne 19 juegos, una copa diaria y los clásicos.
 
 ## Novedades de GameQuiz 9.0

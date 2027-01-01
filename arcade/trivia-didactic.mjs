@@ -93,8 +93,8 @@ add('naturaleza','normal',`
 ¿Qué proceso mueve agua desde plantas hacia la atmósfera?|Transpiración|Sedimentación|Solidificación|Magnetización|Las plantas liberan vapor de agua, principalmente por estomas.
 `);
 add('geografia','normal',`
-¿Qué país limita al norte con Chile y al sur con Ecuador?|Perú|Argentina|Brasil|Paraguay|Perú comparte fronteras terrestres con Chile y Ecuador.
-¿Qué capital es Wellington?|Nueva Zelanda|Australia|Canadá|Islandia|Wellington es la capital de Nueva Zelanda.
+¿Qué país limita al sur con Chile y al norte con Ecuador?|Perú|Argentina|Brasil|Paraguay|Perú comparte fronteras terrestres con Chile y Ecuador.
+¿De qué país es capital Wellington?|Nueva Zelanda|Australia|Canadá|Islandia|Wellington es la capital de Nueva Zelanda.
 ¿Qué capital de Brasil fue fundada para reemplazar a Río de Janeiro como sede del gobierno?|Brasilia|São Paulo|Salvador|Recife|Brasilia fue inaugurada como capital en 1960.
 ¿Qué cordillera separa tradicionalmente parte de Europa y Asia?|Urales|Andes|Apeninos|Pirineos|Los Urales se consideran parte del límite convencional entre Europa y Asia.
 ¿Qué estrecho separa la península ibérica del norte de África?|Gibraltar|Bering|Magallanes|Dover|El estrecho de Gibraltar conecta el Mediterráneo y el Atlántico.
@@ -117,7 +117,7 @@ add('ciencia','hard',`
 ¿Qué ley establece que, a temperatura constante, la presión de un gas ideal aumenta al reducir su volumen?|Ley de Boyle|Ley de Ohm|Ley de Hooke|Ley de Coulomb|Para una cantidad fija de gas a temperatura constante, presión y volumen son inversamente proporcionales.
 ¿Qué estructuras celulares suelen traducir ARN mensajero en proteínas?|Ribosomas|Lisosomas|Membranas nucleares|Vacuolas exclusivamente|Los ribosomas ensamblan cadenas de aminoácidos siguiendo el ARN mensajero.
 ¿Qué cantidad física define el trabajo por unidad de tiempo?|Potencia|Fuerza|Presión|Densidad|La potencia mide la rapidez con que se realiza trabajo o se transfiere energía.
-¿Qué fenómeno conserva la cantidad total de materia en una reacción química cerrada ordinaria?|Conservación de masa|Expansión térmica|Refracción|Capilaridad|En una reacción química cerrada se conserva la masa total de reactivos y productos.
+¿Qué principio establece que la masa total se conserva en una reacción química cerrada ordinaria?|Conservación de masa|Expansión térmica|Refracción|Capilaridad|En una reacción química cerrada se conserva la masa total de reactivos y productos.
 ¿Qué unidad del SI mide resistencia eléctrica?|Ohmio|Amperio|Culombio|Tesla|El ohmio relaciona diferencia de potencial y corriente según la ley de Ohm.
 `);
 // Explicit mathematical families are algorithmically verified, all fresh facts.

@@ -40,7 +40,7 @@ function youtubeAPI(){
 }
 export function broadcast(root,game,{reduced=false}={}){
  const fm=game==='radio',all=fm?stations:tv;
- let n=fm?0:tv.length-1,on=false,player=null,epoch=0,muted=true,disposed=false,playTimer=0,localStop=null,short=0;
+ let n=fm?0:tv.length-1,on=!fm,player=null,epoch=0,muted=true,disposed=false,playTimer=0,localStop=null,short=0;
  root.innerHTML=`<div class="broadcast ${fm?'stereo':'tele'}">
  ${fm?'':'<div class="p-canales"><a href="https://www.tvn.cl/en-vivo" target="_blank" rel="noopener noreferrer">TVN ↗</a><a href="https://www.tvn.cl/senal-ntv" target="_blank" rel="noopener noreferrer">NTV ↗</a><a href="https://www.t13.cl/en-vivo" target="_blank" rel="noopener noreferrer">T13 ↗</a></div>'}
  <div class="p-device"><div class="p-display"></div></div>
@@ -53,7 +53,7 @@ export function broadcast(root,game,{reduced=false}={}){
  </div></div>`;
  const q=s=>root.querySelector(s),display=q('.p-display'),stage=q('.broadcast');
  function notice(text){if(!fm&&q('.tv-status'))q('.tv-status').textContent=text}
- function soundLabel(){const b=q('.tv-sound');if(!b)return;b.disabled=!on||(!player&&all[n].kind!=='local');b.textContent=on&&all[n].kind==='local'?'Siguiente corto ›':muted?'🔇 Activar sonido':'🔊 Silenciar TV';b.setAttribute('aria-pressed',String(!muted))}
+ function soundLabel(){const b=q('.tv-sound');if(!b)return;b.disabled=!on||(!player&&all[n].kind!=='local');b.textContent=on&&all[n].kind==='local'?'Siguiente corto':muted?'🔇 Activar sonido':'🔊 Silenciar TV';b.setAttribute('aria-pressed',String(!muted))}
  function destroyPlayer(){clearTimeout(playTimer);if(localStop){localStop();localStop=null}if(player){try{player.destroy()}catch{}player=null}display.replaceChildren()}
  function playShort(){
   localStop?.()

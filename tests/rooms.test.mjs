@@ -112,8 +112,8 @@ test('la versión empaquetada entrega los recursos del juego y crea salas',async
  const DB=sqlite()
  // The production worker forwards audio to the static Assets binding.
  const ASSETS={async fetch(request){const path=new URL(request.url).pathname;
-  if(path!=='/audio/pulse.mp3')return new Response(null,{status:404});
-  return new Response(readFileSync('dist/client/audio/pulse.mp3'),{headers:{'Content-Type':'audio/mpeg'}});
+  if(!['/audio/pulse.mp3','/audio/franco-pulso.mp3','/audio/franco-fiesta.mp3','/audio/franco-publico.mp3'].includes(path))return new Response(null,{status:404});
+  return new Response(readFileSync('dist/client'+path),{headers:{'Content-Type':'audio/mpeg'}});
  }};
  const load=(path,args)=>worker.fetch(new Request('https://game.local/'+path,args),{DB,ASSETS})
  const cache=JSON.parse(readFileSync('sw.js','utf8').match(/const ASSETS=(.*);/)[1])
