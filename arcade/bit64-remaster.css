@@ -1,0 +1,58 @@
+.bit64-remaster{--bit-case:#71bba6;--bit-case-light:#b1e8d2;--bit-case-dark:#286c6b;--bit-highlight:#f5ffcf;--bit-ink:#173e3f;--bit-button:#263f45;--bit-wall:#e6f5ec;background:radial-gradient(ellipse at 15% 0,#fff9d6,transparent 60%),linear-gradient(145deg,var(--bit-wall),var(--bit-case-light));color:var(--bit-ink);height:100%;width:100%;display:flex;flex-direction:column;gap:7px;padding:clamp(8px,2vw,16px);overflow:auto;overscroll-behavior:contain;font-family:system-ui,sans-serif;isolation:isolate}
+.bit64-remaster[data-bit-theme=nova]{--bit-case:#9f86e5;--bit-case-light:#d7c7fb;--bit-case-dark:#5a478e;--bit-highlight:#f8f0ff;--bit-ink:#352552;--bit-button:#46376e;--bit-wall:#e8ddfa}
+.bit64-remaster[data-bit-theme=sunset]{--bit-case:#ef997d;--bit-case-light:#ffd2b0;--bit-case-dark:#a3534e;--bit-highlight:#fff4cb;--bit-ink:#663d35;--bit-button:#75403e;--bit-wall:#fff0db}
+.bit64-remaster button,.bit64-remaster select,.bit64-load{font:inherit;min-height:44px;min-width:44px;border:0;border-radius:10px;touch-action:manipulation;color:var(--bit-ink)}
+.bit64-remaster button:focus-visible,.bit64-remaster select:focus-visible,.bit64-load:focus-within{outline:3px solid #fff;outline-offset:2px}
+.bit64-header{display:flex;justify-content:space-between;align-items:center;gap:6px}.bit64-header>div{display:flex;flex-direction:column;line-height:1}.bit64-header small{font-weight:850;letter-spacing:.12em;font-size:.64rem}.bit64-header strong{font-size:clamp(24px,6vw,35px);font-weight:950;letter-spacing:.04em;text-shadow:0 2px #fff}.bit64-header i{font-style:normal;color:var(--bit-case-dark)}.bit64-header button{font-size:.8rem;background:#fff9;padding:4px 9px;font-weight:800}
+.bit64-top,.bit64-bottom{display:grid;gap:6px;min-width:0}.bit64-cartridge{display:flex;align-items:end;gap:6px}.bit64-cartridge>label:first-child{display:grid;flex:1;min-width:0;gap:3px;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800}.bit64-cartridge select,.bit64-settings select{width:100%;background:#fffdf5;padding:5px 8px;text-transform:none;letter-spacing:0;font-weight:800;font-size:.89rem}.bit64-load{position:relative;display:grid;place-items:center;cursor:pointer;background:#fffdf5;padding:0 8px;white-space:nowrap;font-size:.78rem;font-weight:850;overflow:hidden}.bit64-load input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.bit64-shell{border:2px solid var(--bit-case-dark);border-radius:20px 20px 30px 20px;background:linear-gradient(146deg,var(--bit-case-light),var(--bit-case) 55%,var(--bit-case-dark));padding:8px;box-shadow:inset 0 2px 5px #fff9,inset 0 -4px 5px #0002,0 4px 0 var(--bit-case-dark);display:grid;gap:5px;min-width:0}
+.bit64-brand{display:flex;justify-content:space-between;gap:4px;font-size:.62rem;font-weight:900;letter-spacing:.1em}.bit64-brand span:first-child{color:var(--bit-ink)}.bit64-brand span:first-letter{color:#d6503e}.bit64-screen{position:relative;border:7px solid #303c48;border-radius:10px;background:#14352e;padding:2px;isolation:isolate;box-shadow:0 2px 0 #fff4,inset 0 2px 4px #0008;overflow:hidden}.bit64-screen canvas{display:block;image-rendering:pixelated;width:100%;height:auto;aspect-ratio:2/1}.bit64-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0014 0 1px,transparent 1px 4px);opacity:.4}.bit64-remaster.no-scan .bit64-scan{display:none}.bit64-status{display:flex;justify-content:space-between;gap:6px;padding:0 4px;font-weight:900;font-size:.8rem}.bit64-status span:last-child{color:#7f283b;letter-spacing:.05em}.bit64-shell p{margin:0;text-align:center;color:#fff;background:var(--bit-case-dark);border-radius:9px;font-size:.77rem;min-height:19px;padding:2px 5px;font-weight:750}
+.bit64-bottom>p{margin:2px 4px;font-size:.78rem;line-height:1.2;font-weight:650;text-align:center;min-height:27px}
+.bit64-pad{display:grid;gap:5px;touch-action:none;user-select:none;-webkit-user-select:none}.bit64-pad button{background:linear-gradient(#ffffff16,#0002),var(--bit-button);box-shadow:0 3px 0 #142b39;color:white;font-size:1.1rem;font-weight:850;border-radius:12px;padding:4px;touch-action:none}.bit64-pad button.pressed,.bit64-pad button:active{transform:translateY(2px);box-shadow:0 1px 0 #142b39;background:var(--bit-case-dark)}.bit64-pad[data-layout=pair]{grid-template-columns:repeat(2,1fr)}.bit64-pad[data-layout=digits],.bit64-pad[data-layout=hex]{grid-template-columns:repeat(4,minmax(44px,1fr))}.bit64-pad[data-layout=dpad]{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,44px);max-width:260px;width:100%;margin:auto}.bit64-pad[data-layout=dpad] button:nth-child(1){grid-column:2;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(2){grid-column:1;grid-row:2}.bit64-pad[data-layout=dpad] button:nth-child(3){grid-column:3;grid-row:2}.bit64-pad[data-layout=dpad] button:nth-child(4){grid-column:2;grid-row:2}
+.bit64-actions{display:grid;grid-template-columns:1fr 1.2fr;gap:7px;margin-top:3px}.bit64-actions button{background:#fffaf6;font-weight:850;font-size:.84rem;padding:5px;box-shadow:0 2px 0 #0002}.bit64-actions button:last-child{background:var(--bit-ink);color:#fff}.bit64-settings{display:grid;gap:7px;border-radius:13px;background:#ffffffbd;padding:9px}.bit64-settings[hidden]{display:none}.bit64-settings h3{font-size:.94rem;margin:0}.bit64-settings>label{display:grid;gap:4px;font-size:.76rem;font-weight:750}.bit64-settings>button{background:#fff;border:1px solid var(--bit-case-dark);font-size:.8rem}.bit64-settings small{font-size:.72rem;line-height:1.35}.bit64-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.bit64-themes button{display:grid;gap:3px;place-items:center;background:#fff;border:2px solid transparent;font-size:.78rem;padding:5px;font-weight:850}.bit64-themes button[aria-pressed=true]{border-color:var(--bit-case-dark);background:var(--bit-case-light)}.bit64-themes img{width:100%;height:clamp(45px,10vw,95px);object-fit:contain}
+@media(max-width:350px){.bit64-remaster{padding:6px;gap:5px}.bit64-screen{border-width:4px}.bit64-shell{padding:6px}.bit64-bottom>p{font-size:.71rem}.bit64-cartridge>label:first-child{font-size:.62rem}}
+@media(orientation:landscape) and (max-height:450px){.bit64-remaster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 12px;align-content:start;padding:5px 9px}.bit64-header{grid-column:1/-1}.bit64-header strong{font-size:22px}.bit64-shell{padding:5px}.bit64-screen{border-width:4px;max-width:300px;width:100%;margin:auto}.bit64-top,.bit64-bottom{align-content:start}.bit64-top{grid-column:1}.bit64-bottom{grid-column:2}.bit64-bottom>p{font-size:.75rem;margin:0}.bit64-cartridge>label:first-child{font-size:.65rem}.bit64-pad[data-layout=hex]{grid-template-columns:repeat(4,1fr)}.bit64-settings{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.bit64-pad button{transform:none!important}}
+.bit64-model{height:44px;min-width:0;max-width:100px;object-fit:contain;filter:drop-shadow(0 2px 2px #0003);margin-left:auto}
+.bit64-remaster.settings-open .bit64-top,.bit64-remaster.settings-open .bit64-bottom>p,.bit64-remaster.settings-open .bit64-pad,.bit64-remaster.settings-open .bit64-actions{display:none}
+.bit64-remaster.settings-open .bit64-bottom{display:block;grid-column:1/-1}
+.bit64-settings{position:relative;min-width:0;right:auto;top:auto;background:#ffffffdb}
+.bit64-themes button{min-width:0;width:100%;height:auto;overflow-wrap:normal;word-break:normal}
+.bit64-themes img{max-width:100%;height:clamp(55px,18vw,105px)}
+.bit64-remaster,.bit64-remaster *{box-sizing:border-box}
+.bit64-remaster{container:bitconsole / size}
+@container bitconsole (max-width:450px) and (max-height:570px){
+ .bit64-header strong{font-size:23px}.bit64-header small{font-size:.56rem}
+ .bit64-screen{display:flex;justify-content:center}
+ .bit64-screen canvas{height:auto;width:min(100%,calc(69cqh));max-height:182px;object-fit:contain}
+ .bit64-bottom>p{min-height:0;font-size:.74rem}
+ .bit64-model{max-width:79px}
+}
+@container bitconsole (max-width:450px) and (max-height:430px){
+ .bit64-header strong{font-size:20px}.bit64-header small{font-size:.52rem}.bit64-model{height:35px;max-width:57px}
+ .bit64-cartridge>label:first-child{font-size:0;gap:0}.bit64-cartridge select{font-size:.78rem}
+ .bit64-shell{padding:4px;gap:3px;border-radius:11px}.bit64-brand{font-size:.52rem;line-height:1}
+ .bit64-screen{border-width:3px;padding:1px}
+ .bit64-screen canvas{width:min(100%,calc(43cqh));max-height:90px}
+ .bit64-status{font-size:.68rem}.bit64-shell p{min-height:16px;font-size:.66rem;line-height:1.1}
+ .bit64-bottom>p{font-size:.67rem;margin:0;line-height:1.1}
+ .bit64-pad[data-layout=dpad]{max-width:none;grid-template-columns:repeat(4,1fr);grid-template-rows:44px}
+ .bit64-pad[data-layout=dpad] button:nth-child(1){grid-column:2;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(2){grid-column:1;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(3){grid-column:4;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(4){grid-column:3;grid-row:1}
+ .bit64-actions{margin:1px 0}.bit64-top,.bit64-bottom{gap:4px}
+ .bit64-settings{gap:4px;padding:6px}.bit64-themes img{height:50px}.bit64-settings small{font-size:.67rem}
+ .is-playing>.bit64-header,.is-playing .bit64-cartridge{display:none}
+ .is-playing .bit64-screen canvas{width:min(100%,calc(68cqh));max-height:120px}
+}
+.bit64-remaster{--bit-lcd:#14352e}.bit64-remaster[data-bit-theme=nova]{--bit-lcd:#241e43}.bit64-remaster[data-bit-theme=sunset]{--bit-lcd:#422329}.bit64-screen{background:var(--bit-lcd)}
+@container bitconsole (max-width:450px) and (max-height:570px){
+ .bit64-pad[data-layout=dpad]{max-width:none;grid-template-columns:repeat(4,1fr);grid-template-rows:44px}
+ .bit64-pad[data-layout=dpad] button:nth-child(1){grid-column:2;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(2){grid-column:1;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(3){grid-column:4;grid-row:1}.bit64-pad[data-layout=dpad] button:nth-child(4){grid-column:3;grid-row:1}
+}
+@container bitconsole (max-width:450px) and (max-height:370px){
+ .bit64-screen canvas{width:min(100%,calc(33cqh));max-height:62px}
+ .bit64-brand{display:none}.bit64-shell p{min-height:14px;font-size:.62rem}
+ .bit64-bottom{display:flex;flex-direction:column;gap:3px}
+ .bit64-actions{order:-1}
+ .bit64-bottom>p{font-size:.65rem}
+ .is-playing .bit64-screen canvas{width:min(100%,calc(65cqh));max-height:113px}
+}

@@ -14,7 +14,7 @@ export const originals={
  tv:['Televisión','Seis cortos automáticos y cinco señales de noticias y dibujos.','TV'],
  neon:['Fuga de neón','Fuga de neón 3D: salta, deslízate, esquiva drones y recoge cristales en tres misiones.','Arcade'],
  aurora:['Aurora Austral · Taller de luz','Pinta, anima y guarda paisajes australes; aprende colores y une estrellas.','Arte y ciencia'],
- retro:['Bit 64','Consola CHIP-8 y cartuchos locales.','Retro'],
+ retro:['Bit 64 · Consola de bolsillo','Cuatro cartuchos originales, tres carcasas y tus ROM locales.','Retro'],
  radio:['Sintonía','Elige una radio chilena.','Radio'],
  cake:['Luna de azúcar','Pastelería lunar: mezcla, bate, hornea, decora, reparte porciones y sirve pedidos. Incluye comer cuatro tortas.','Didáctico'],
  casefile:['El último tren · Archivo del andén','Examina pruebas, ordena horarios y resuelve cuatro misterios con el inspector.','Misterio didáctico'],
