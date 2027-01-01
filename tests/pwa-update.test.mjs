@@ -17,3 +17,8 @@ test('Jardín protects study, active rounds, feedback and classic play from auto
  for(const phase of ['help','study','play','flight','feedback','done','classic'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
  assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
 })
+
+test('Aurora protects drafts, gallery, export and challenge feedback from automatic reload',()=>{
+ for(const phase of ['editor','gallery','export','challenge','done','classic','help'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
+ assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
+})

@@ -13,7 +13,7 @@ export const originals={
  meadow:['Jardín de margaritas','Cuenta pétalos, ayuda a los polinizadores y recuerda el riego. Incluye Me quiere… clásico.','Didáctico'],
  tv:['Televisión','Seis cortos automáticos y cinco señales de noticias y dibujos.','TV'],
  neon:['Fuga de neón','Fuga de neón 3D: salta, deslízate, esquiva drones y recoge cristales en tres misiones.','Arcade'],
- aurora:['Aurora austral','Dibuja luz en el cielo y guarda tu obra.','Taller'],
+ aurora:['Aurora Austral · Taller de luz','Pinta, anima y guarda paisajes australes; aprende colores y une estrellas.','Arte y ciencia'],
  retro:['Bit 64','Consola CHIP-8 y cartuchos locales.','Retro'],
  radio:['Sintonía','Elige una radio chilena.','Radio'],
  cake:['Luna de azúcar','Pastelería lunar: mezcla, bate, hornea, decora, reparte porciones y sirve pedidos. Incluye comer cuatro tortas.','Didáctico'],

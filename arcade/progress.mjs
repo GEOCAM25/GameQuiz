@@ -44,7 +44,7 @@ const names=Object.fromEntries(MODES.map(m=>[m.id,m.name]));
 const n=x=>Number.isFinite(+x)?Math.max(0,Math.floor(+x)):0;
 const valid=x=>x&&typeof x.id==='string'&&typeof x.mode==='string';
 const pretty=x=>n(x).toLocaleString('es-CL');
-export const progressMode=r=>r.cup?'Copa Relámpago':r.mode==='duel'?'Duelo en mesa':r.mode==='zumba'?'Zumba con Franco':r.mode==='penales'?'Penales de barrio':r.mode==='pizza'?'Pizzería festival':r.mode==='road'?'Turno de noche':r.mode==='meadow'?'Jardín de margaritas':names[r.mode]||r.mode;
+export const progressMode=r=>r.cup?'Copa Relámpago':r.mode==='duel'?'Duelo en mesa':r.mode==='zumba'?'Zumba con Franco':r.mode==='penales'?'Penales de barrio':r.mode==='pizza'?'Pizzería festival':r.mode==='aurora'?'Aurora Austral':r.mode==='road'?'Turno de noche':r.mode==='meadow'?'Jardín de margaritas':names[r.mode]||r.mode;
 const normalizeName=s=>String(s||'').trim().toLocaleLowerCase('es-CL').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 
 function duelRow(row,profile={}){
@@ -76,6 +76,7 @@ export function upsertProgress(row,store=storage){
  if(i<0&&row.completed&&row.startedAt){i=records.findIndex(r=>r.id.startsWith('legacy:')&&r.mode===row.mode&&r.key7===row.key7&&r.score===row.score&&r.total===row.total&&r.date>=row.startedAt&&r.date<=row.startedAt+180000);}
  const prior=i<0?null:records[i];
  if(prior&&!row.completed&&prior.completed&&row.total<=prior.total)return {row:prior,firstCompletion:false};
+ if(prior&&row.mode==='aurora'&&row.id.startsWith('aurora:daily-')&&row.score<prior.score)return {row:prior,firstCompletion:false};
  const firstCompletion=row.completed&&!prior?.completed;
  if(prior){
   row.date=prior.date||row.date;

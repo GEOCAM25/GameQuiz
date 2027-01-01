@@ -205,3 +205,11 @@ test('Jardín de margaritas · every original render and module is ready offline
  for(const path of files){const r=await h.dispatch(path);assert.equal(r.status,200,path);assert.equal(Buffer.compare(Buffer.from(await r.arrayBuffer()),readFileSync(path.split('?')[0])),0,path)}
  assert.equal(h.calls.length,calls)
 })
+
+test('Aurora Austral · canvas, educational challenges and three original landscapes work offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ for(const route of ['arcade/aurora-core.mjs?v='+version,'arcade/pulse-aurora.mjs?v='+version,'arcade/aurora-austral.css?v='+version,...[0,1,2].map(i=>'arcade/media/aurora-austral-scene-'+i+'.webp')]){
+  const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0]))
+ }
+ assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})

@@ -514,3 +514,18 @@ test('Turno de noche: replay, score recalculation, leaderboard and privacy',asyn
   assert.equal(sync.rows.length,1);const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].ndPerfect,1);assert.ok(!JSON.stringify(pub).includes('nightDeliveryStats'))
  }
 })
+
+test('Aurora Austral: deterministic proof, rank and drawings remain private',async t=>{
+ const {auroraTasks,auroraDailySeed,auroraProgressRow}=await import('../arcade/aurora-core.mjs')
+ const day='2027-01-01',seed=auroraDailySeed(day)
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  function match(id,good){const answers=auroraTasks(seed).map(task=>task.kind==='choice'?(good?task.answer:(task.answer+1)%3):task.points.map((_,i)=>good?i:task.points.length-1-i));return auroraProgressRow({rules:1,mode:'diario',day,seed,answers},'aurora:'+id,now-1000)}
+  const gold=match('private-gold',true),silver=match('private-silver',false)
+  const a=await create('Aurora Uno',[{...gold,score:999999,art:{private:'hidden-art'}}]),b=await create('Aurora Dos',[silver]);await create('Aurora privada',[match('private-third',true)],{shareProgress:false})
+  assert.equal(a.rows[0].score,900);assert.equal(a.rows[0].correct,6);assert.equal(a.summary.bestGames[0].auPerfect,1)
+  const rank=await get('leaderboard?mode=aurora',{credential:a.credential});assert.ok(rank.players.some(p=>p.name===a.profile.name));assert.equal(rank.players[0].name,a.profile.name);assert.equal(rank.players[0].score,900);assert.ok(!rank.players.some(p=>p.name==='Aurora privada'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[gold,{...gold,id:'aurora:invalid123',auroraStats:{...gold.auroraStats,answers:[]}}]}});assert.equal(sync.rows.length,1)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].auDaily,1);for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-art'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('auroraStats'))
+ }
+})
