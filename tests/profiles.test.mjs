@@ -529,3 +529,19 @@ test('Aurora Austral: deterministic proof, rank and drawings remain private',asy
   const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].auDaily,1);for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-art'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('auroraStats'))
  }
 })
+
+test('El último tren: proof, daily canonical id, private leaderboard and medals',async t=>{
+ const {trainTasks,trainDailySeed,trainDailyCase,trainProgressRow}=await import('../arcade/train-case-core.mjs')
+ const day='2027-01-01',seed=trainDailySeed(day),caseId=trainDailyCase(day)
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  const match=(id,good)=>trainProgressRow({rules:1,mode:'diario',day,seed,caseId,answers:trainTasks(caseId,seed).map(t=>({answer:good?t.correct:t.kind==='choice'?(t.correct+1)%3:t.correct.slice().reverse(),hint:false}))},'train:'+id,now-1000)
+  const gold=match('private-gold',true),weak=match('private-weak',false)
+  const a=await create('Inspector Uno',[{...gold,score:999999,notes:'hidden-text'}]);await create('Inspector Dos',[weak]);await create('Inspector Privado',[gold],{shareProgress:false})
+  assert.equal(a.rows[0].score,800);assert.equal(a.summary.bestGames[0].tcPerfect,1)
+  const rank=await get('leaderboard?mode=casefile',{credential:a.credential});assert.equal(rank.players[0].name,a.profile.name);assert.equal(rank.players[0].score,800);assert.ok(!rank.players.some(x=>x.name==='Inspector Privado'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[weak,{...gold,id:'train:invalid123'},{...gold,trainCaseStats:{...gold.trainCaseStats,answers:[]}}]}});assert.equal(sync.rows.length,1);assert.equal(sync.rows[0].score,800)
+  const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].tcDaily,1);assert.equal(pub.summary.bestGames[0].tcTimeline,1)
+  for(const v of [a.rows,rank,pub])assert.ok(!JSON.stringify(v).includes('hidden-text'));for(const v of [rank,pub])assert.ok(!JSON.stringify(v).includes('trainCaseStats'))
+ }
+})

@@ -17,7 +17,7 @@ export const originals={
  retro:['Bit 64','Consola CHIP-8 y cartuchos locales.','Retro'],
  radio:['Sintonía','Elige una radio chilena.','Radio'],
  cake:['Luna de azúcar','Pastelería lunar: mezcla, bate, hornea, decora, reparte porciones y sirve pedidos. Incluye comer cuatro tortas.','Didáctico'],
- casefile:['El último tren','Cruza las pistas y resuelve el misterio.','Historias'],
+ casefile:['El último tren · Archivo del andén','Examina pruebas, ordena horarios y resuelve cuatro misterios con el inspector.','Misterio didáctico'],
  road:['Turno de noche · Repartos turbo','Recoge paquetes, entrega pedidos, evita obstáculos y activa el turbo de puntos. Incluye clásico.','Arcade'],
  luck:['Oráculo','Mezcla tu suerte del día.','Azar'],
  central:['Central de rescate','Resuelve llamadas ficticias.','Historias'],

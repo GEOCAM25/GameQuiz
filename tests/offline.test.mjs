@@ -213,3 +213,11 @@ test('Aurora Austral · canvas, educational challenges and three original landsc
  }
  assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
 })
+
+test('El último tren · complete cases, original scenes and evidence available offline',async()=>{
+ const h=harness();await h.event('install');await h.event('activate');h.offline();const prior=h.calls.length
+ for(const route of ['arcade/train-case-core.mjs?v='+version,'arcade/pulse-train-case.mjs?v='+version,'arcade/train-case.css?v='+version,...['scene-0','scene-1','scene-2','clock','bag','ticket','note','inspector'].map(i=>'arcade/media/train-case-'+i+'.webp')]){
+  const r=await h.dispatch(route);assert.equal(r.status,200,route);assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(route.split('?')[0]))
+ }
+ assert.equal(h.calls.length,prior);assert.equal(h.dispatch('api/profile/sync',{method:'POST',headers:{Authorization:'Bearer test'}}),undefined)
+})

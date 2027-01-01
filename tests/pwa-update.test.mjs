@@ -22,3 +22,8 @@ test('Aurora protects drafts, gallery, export and challenge feedback from automa
  for(const phase of ['editor','gallery','export','challenge','done','classic','help'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
  assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
 })
+
+test('El último tren protects active evidence, timeline, feedback and review from automatic reload',()=>{
+ for(const phase of ['brief','task','feedback','done','review','classic','help'])assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:phase}),false)
+ assert.equal(canAutoApplyUpdate({view:'feel',pulsePhase:'intro'}),true)
+})
