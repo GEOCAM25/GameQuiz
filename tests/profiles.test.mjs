@@ -498,3 +498,19 @@ test('Jardín de margaritas: exact proof, private controls and public medals',as
   assert.equal(sync.rows.length,1);const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].mgBestPerfect,6);assert.ok(!JSON.stringify(pub).includes('"proof"'))
  }
 })
+
+test('Turno de noche: replay, score recalculation, leaderboard and privacy',async t=>{
+ const {createNight,nightMove,tickNight,nightRowTicks,NIGHT_COUNTDOWN,nightObstacles}=await import('../arcade/night-delivery-core.mjs')
+ const {nightProgressRow}=await import('../arcade/night-delivery-progress.mjs')
+ for(const memory of [false,true]){
+  const {create,get,now,db}=setup(t,{memory})
+  function match(id,good){let g=tickNight(createNight({seed:41}),NIGHT_COUNTDOWN);while(!g.finished){const r=g.rows[g.index];g=nightMove(g,good?r.target:r.cells.findIndex(x=>nightObstacles.includes(x)));g=tickNight(g,nightRowTicks(g))}return nightProgressRow(g,'night:'+id,now-1000)}
+  const gold=match('private-gold',true),silver=match('private-silver',false)
+  const a=await create('Repartidor uno',[{...gold,score:999999}]),b=await create('Repartidor dos',[silver]);await create('Repartidor privado',[match('private-third',true)],{shareProgress:false})
+  assert.equal(a.rows[0].score,gold.score);assert.equal(a.rows[0].correct,3);assert.equal(a.summary.bestGames[0].ndDeliveries,3)
+  const rank=await get('leaderboard?mode=road',{credential:a.credential});assert.deepEqual(rank.players.map(p=>p.name),[a.profile.name,b.profile.name]);assert.equal(rank.players[0].score,gold.score)
+  assert.ok(!JSON.stringify(rank).includes('private-gold'));assert.ok(!JSON.stringify(rank).includes('nightDeliveryStats'))
+  const sync=await get('sync',{credential:a.credential,body:{rows:[gold,{...gold,id:'night:invalid123',nightDeliveryStats:{...gold.nightDeliveryStats,rows:[]}}]}})
+  assert.equal(sync.rows.length,1);const pub=await publicProfile(db,a.credential);assert.equal(pub.summary.bestGames[0].ndPerfect,1);assert.ok(!JSON.stringify(pub).includes('nightDeliveryStats'))
+ }
+})

@@ -84,7 +84,7 @@ export async function roomAPI(request,db,bank,clock=Date.now) {
 }
 async function handleRoom(request,db,bank,clock){
   const url=new URL(request.url), route=url.pathname.slice(5)
-  if(route==='health')return json({ok:Boolean(db),maxPlayers:30,version:'14.2.5',serverNow:clock()})
+  if(route==='health')return json({ok:Boolean(db),maxPlayers:30,version:'14.2.6',serverNow:clock()})
   if(!db)return fail('El servicio de salas no está disponible.',503)
   const post=['race','create','join','action'].includes(route)
   if((post&&request.method!=='POST')||(!post&&(route!=='state'||request.method!=='GET')))return fail('Ruta no disponible.',404)

@@ -18,7 +18,7 @@ export const originals={
  radio:['Sintonía','Elige una radio chilena.','Radio'],
  cake:['Luna de azúcar','Pastelería lunar: mezcla, bate, hornea, decora, reparte porciones y sirve pedidos. Incluye comer cuatro tortas.','Didáctico'],
  casefile:['El último tren','Cruza las pistas y resuelve el misterio.','Historias'],
- road:['Turno de noche','Cambia de carril y evita el tráfico.','Arcade'],
+ road:['Turno de noche · Repartos turbo','Recoge paquetes, entrega pedidos, evita obstáculos y activa el turbo de puntos. Incluye clásico.','Arcade'],
  luck:['Oráculo','Mezcla tu suerte del día.','Azar'],
  central:['Central de rescate','Resuelve llamadas ficticias.','Historias'],
  'duel-online':['Duelo relámpago','Cinco preguntas rápidas contra la máquina, sin sala.','Didáctico'],
