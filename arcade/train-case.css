@@ -36,3 +36,4 @@
  .tc-evidence-strip .tc-evidence{min-height:44px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px}
  .tc-evidence img{width:24px;height:24px}.tc-evidence small{font-size:10px}.tc-evidence-head{gap:3px}.tc-evidence-head button{padding:3px 5px}.tc-detail{min-height:40px;padding:5px}.tc-detail p{font-size:13px}
 }
+.tc-legacy-view{position:absolute;inset:0;overflow:hidden}

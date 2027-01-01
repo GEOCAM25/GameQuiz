@@ -77,7 +77,7 @@ export function playTrainCase(root,ctx,classic){
  function resultAgain(){
   const s=normalizeTrainStats({rules:1,mode:mode==='diario'?'diario':'reto',caseId,seed,day,answers});if(!s)return menu();renderResult(s)
  }
- function openClassic(){phase='classic';legacyAbort=new AbortController();legacyStop=classic(root,{...ctx,signal:legacyAbort.signal});const b=document.createElement('button');b.className='tc-classic-back';b.textContent='Volver a expedientes';b.onclick=menu;root.append(b)}
+ function openClassic(){phase='classic';legacyAbort=new AbortController();const inner=document.createElement('div');inner.className='tc-legacy-view';inner.dataset.trainPhase='classic';root.replaceChildren(inner);legacyStop=classic(inner,{...ctx,signal:legacyAbort.signal});const b=document.createElement('button');b.className='tc-classic-back';b.textContent='Volver a expedientes';b.onclick=menu;root.append(b)}
  root.addEventListener('click',e=>{
   if(dead||ctx.paused()||phase==='classic')return;const b=e.target.closest('button');if(!b||b.disabled)return;Audio.unlock();const d=b.dataset
   if(phase==='intro'&&d.mode){mode=d.mode;if(mode==='diario')caseId=trainDailyCase(dayKey());menu();return}
